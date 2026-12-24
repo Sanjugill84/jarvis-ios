@@ -8,7 +8,6 @@ struct ChatView: View {
     @State private var inputText = ""
     @State private var isStreaming = false
     @State private var streamingText = ""
-    @State private var scrollProxy: ScrollViewProxy?
     @State private var showingVoice = false
 
     var body: some View {
@@ -36,34 +35,20 @@ struct ChatView: View {
             Divider()
 
             // Messages
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 12) {
-                        if let conv = appState.activeConversation {
-                            ForEach(conv.messages) { message in
-                                MessageBubble(message: message)
-                                    .id(message.id)
-                            }
-                            if isStreaming {
-                                MessageBubble(
-                                    message: Message(text: streamingText, isUser: false)
-                                )
-                                .id("streaming")
-                            }
+            ScrollView {
+                LazyVStack(spacing: 12) {
+                    if let conv = appState.activeConversation {
+                        ForEach(conv.messages) { message in
+                            MessageBubble(message: message)
+                        }
+                        if isStreaming {
+                            MessageBubble(
+                                message: Message(text: streamingText, isUser: false)
+                            )
                         }
                     }
-                    .padding(.horizontal)
                 }
-                .onChange(of: appState.activeConversation?.messages.count) { _ in
-                    if let last = appState.activeConversation?.messages.last {
-                        withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
-                    }
-                }
-                .onChange(of: isStreaming) { _ in
-                    if isStreaming {
-                        withAnimation { proxy.scrollTo("streaming", anchor: .bottom) }
-                    }
-                }
+                .padding(.horizontal)
             }
 
             Divider()
@@ -93,6 +78,18 @@ struct ChatView: View {
         }
         .navigationTitle("JARVIS")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // Connect SwiftData context to MemoryManager
+            appState.memoryManager.setup(context: modelContext)
+            // Ensure we have an active conversation
+            if appState.activeConversation == nil {
+                if let existing = appState.conversations.first {
+                    appState.activeConversation = existing
+                } else {
+                    appState.startNewConversation()
+                }
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 HStack {

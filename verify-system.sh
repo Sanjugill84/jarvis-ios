@@ -39,20 +39,32 @@ else
     fail "Hermes gateway not reachable"
 fi
 
-# 3. jarvis-mcp server
+# 3. jarvis-mcp server + REST bridge
 echo ""
-echo "--- 3. JARVIS MCP Server (port 8765) ---"
+echo "--- 3. JARVIS MCP Server (port 8765) + REST Bridge (port 8766) ---"
 TOKEN=$(grep '^JARVIS_AGENT_TOKEN=' /home/sanju/jarvis-agent/.env 2>/dev/null | cut -d= -f2-)
 if curl -s -m 5 -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8765/health 2>/dev/null | grep -q '"status":"ok"'; then
-    pass "jarvis-mcp health endpoint OK"
+    pass "jarvis-mcp health endpoint OK (port 8765)"
 else
-    fail "jarvis-mcp health endpoint failed"
+    fail "jarvis-mcp health endpoint failed (port 8765)"
 fi
 
-if curl -s -m 5 -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8765/tasks 2>/dev/null | grep -q '"tasks"'; then
-    pass "jarvis-mcp tasks endpoint OK"
+if curl -s -m 5 http://127.0.0.1:8766/health 2>/dev/null | grep -q '"status":"ok"'; then
+    pass "MCP REST bridge health endpoint OK (port 8766)"
 else
-    fail "jarvis-mcp tasks endpoint failed"
+    fail "MCP REST bridge health endpoint failed (port 8766) — start with: cd ~/jarvis-mcp && python3 rest_bridge.py"
+fi
+
+if curl -s -m 5 -X POST http://127.0.0.1:8766/mcp/call -H "Content-Type: application/json" -d '{"tool":"kali_health"}' 2>/dev/null | grep -q '"success":true'; then
+    pass "MCP REST bridge kali_health call OK"
+else
+    fail "MCP REST bridge kali_health call failed"
+fi
+
+if curl -s -m 5 http://100.83.76.48:8766/health 2>/dev/null | grep -q '"status":"ok"'; then
+    pass "MCP REST bridge reachable via Tailscale (100.83.76.48:8766)"
+else
+    fail "MCP REST bridge not reachable via Tailscale"
 fi
 
 # 4. jarvis-agi project

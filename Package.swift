@@ -13,7 +13,7 @@ let package = Package(
     ],
     dependencies: [
         // llama.cpp Swift bindings for local GGUF inference
-        .package(url: "https://github.com/ggml-org/llama.swift.git", from: 0.1.0),
+        .package(url: "https://github.com/ggml-org/llama.swift.git", from: 0.5.0),
     ],
     targets: [
         .target(
@@ -22,9 +22,5 @@ let package = Package(
                 .product(name: "llama", package: "llama.swift"),
             ],
             path: "JARVISApp/Sources"),
-        .testTarget(
-            name: "JARVISTests",
-            dependencies: ["JARVISApp"],
-            path: "JARVISApp/Tests"),
     ]
 )

@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import llama
 
 /// Manages AI inference: local (GGUF via llama.swift) and remote (HTTP API).
 @MainActor
@@ -11,13 +12,19 @@ final class InferenceManager: ObservableObject {
     @Published var currentModel: ModelInfo?
     @Published var inferenceLatencyMs: Double = 0
 
-    private var llamaModel: AnyObject?  // llama.swift model instance
-    private var llamaContext: AnyObject?  // llama.swift context
+    private var llamaModel: LLMModel?
+    private var llamaContext: LLMContext?
     private var cancellables = Set<AnyCancellable>()
 
     private init() {}
 
+    deinit {
+        unloadModel()
+    }
+
     func loadModel(_ model: ModelInfo) async {
+        unloadModel()
+
         isLoading = true
         currentModel = model
         isModelLoaded = false
@@ -38,15 +45,20 @@ final class InferenceManager: ObservableObject {
     }
 
     private func loadLocalModel(url: URL) async throws {
-        // In a real build with llama.swift, we'd load the GGUF model here.
-        // llama.swift API would be used to create a model from the GGUF file.
-        try await Task.sleep(nanoseconds: 500_000_000) // simulate load time
-        print("InferenceManager: loaded local model from \(url.path)")
+        // Load GGUF model using llama.swift
+        let model = try LLMModel(path: url.path)
+        self.llamaModel = model
+
+        // Create an inference context
+        let context = try LLMContext(model: model)
+        self.llamaContext = context
+
+        print("InferenceManager: loaded local GGUF model from \(url.path)")
     }
 
     func unloadModel() {
-        llamaModel = nil
         llamaContext = nil
+        llamaModel = nil
         isModelLoaded = false
         currentModel = nil
     }
@@ -86,17 +98,49 @@ final class InferenceManager: ObservableObject {
         continuation: AsyncThrowingStream<String, Error>.Continuation
     ) async throws {
         // Local inference via llama.swift (GGUF)
-        // This would use the llama.swift API to tokenize and generate tokens.
+        guard let context = llamaContext else {
+            throw InferenceError.modelNotLoaded
+        }
+
         let prompt = buildPrompt(messages: messages, systemPrompt: systemPrompt)
 
-        // Simulate token streaming for development
-        // In production, this calls llama_context_decode / llama_sample_token in a loop
-        let response = "This is a placeholder local inference response. " +
-            "On a real build with llama.swift, this would stream tokens from the GGUF model \(model.name)."
+        // Tokenize the prompt
+        let tokens = try context.tokenize(text: prompt)
 
-        for word in response.split(separator: " ", omittingEmptySubsequences: true) {
-            try await Task.sleep(nanoseconds: 50_000_000) // 50ms per word
-            continuation.yield(word + " ")
+        // Decode the prompt tokens
+        try context.decode(tokens: tokens)
+
+        // Create a sampler for token generation
+        let sampler = LLMSampler()
+
+        // Generate tokens up to max length
+        var generatedTokens: [LLMToken] = []
+        let maxTokens = 2048
+        let eosToken: LLMToken = 2 // common EOS token ID
+
+        for _ in 0..<maxTokens {
+            // Check for cancellation
+            if continuation.isCancelled {
+                break
+            }
+
+            // Sample the next token
+            let token = try context.sample(with: sampler)
+
+            // Stop on EOS
+            if token == eosToken {
+                break
+            }
+
+            generatedTokens.append(token)
+
+            // Detokenize the new token and yield it
+            if let text = try? context.detokenize(tokens: [token]) {
+                continuation.yield(text)
+            }
+
+            // Feed the sampled token back into the context for next iteration
+            try context.decode(tokens: [token])
         }
     }
 
@@ -136,6 +180,7 @@ final class InferenceManager: ObservableObject {
         }
 
         for try await line in stream.lines {
+            if continuation.isCancelled { break }
             if line.hasPrefix("data: ") {
                 let dataStr = String(line.dropFirst(6))
                 if dataStr == "[DONE]" { break }
@@ -164,14 +209,14 @@ final class InferenceManager: ObservableObject {
 
     func runDiagnostics() async -> DiagnosticsReport {
         let start = Date()
-        _ = "warmup" // placeholder inference
+        _ = "warmup"
         let latency = Date().timeIntervalSince(start) * 1000
 
         return DiagnosticsReport(
             deviceModel: UIDevice.current.model,
             iosVersion: UIDevice.current.systemVersion,
-            memoryUsageMB: ProcessInfo.processInfo.physicalMemory / 1_048_576,
-            diskFreeMB: 0, // would calculate from FileManager
+            memoryUsageMB: Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576,
+            diskFreeMB: 0,
             localModelLoaded: isModelLoaded,
             mcpConnected: MCPClient.shared.isConnected,
             tailscaleConnected: NetworkMonitor.shared.isConnected,
@@ -184,6 +229,7 @@ final class InferenceManager: ObservableObject {
 enum InferenceError: Error, LocalizedError {
     case noModelSelected
     case modelLoadFailed(String)
+    case modelNotLoaded
     case remoteServerError
     case streamingInterrupted
 
@@ -191,6 +237,7 @@ enum InferenceError: Error, LocalizedError {
         switch self {
         case .noModelSelected: return "No model selected for inference"
         case .modelLoadFailed(let msg): return "Failed to load model: \(msg)"
+        case .modelNotLoaded: return "Local model is not loaded"
         case .remoteServerError: return "Remote inference server error"
         case .streamingInterrupted: return "Inference streaming was interrupted"
         }

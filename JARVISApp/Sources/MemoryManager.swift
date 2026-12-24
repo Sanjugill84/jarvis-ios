@@ -6,13 +6,12 @@ import SwiftData
 final class MemoryManager: ObservableObject {
     static let shared = MemoryManager()
 
-    private var modelContainer: ModelContainer?
     private var modelContext: ModelContext?
 
     private init() {}
 
-    func setup(container: ModelContainer, context: ModelContext) {
-        self.modelContainer = container
+    /// Connect the SwiftData model context from SwiftUI's environment.
+    func setup(context: ModelContext) {
         self.modelContext = context
     }
 
@@ -20,7 +19,9 @@ final class MemoryManager: ObservableObject {
     func loadConversations() -> [Conversation] {
         guard let context = modelContext else { return [] }
         do {
-            let descriptor = FetchDescriptor<Conversation>(sortBy: [SortDescriptor(\Conversation.updatedAt, order: .reverse)])
+            let descriptor = FetchDescriptor<Conversation>(
+                sortBy: [SortDescriptor(\Conversation.updatedAt, order: .reverse)]
+            )
             return try context.fetch(descriptor)
         } catch {
             print("MemoryManager: failed to load conversations: \(error)")
@@ -28,40 +29,40 @@ final class MemoryManager: ObservableObject {
         }
     }
 
-    /// Save conversations to persistent storage.
-    func saveConversations(_ conversations: [Conversation]) {
+    /// Save changes to persistent storage.
+    func save() {
         guard let context = modelContext else { return }
-        for conv in conversations {
-            context.insert(conv)
-        }
         do {
             try context.save()
         } catch {
-            print("MemoryManager: failed to save conversations: \(error)")
+            print("MemoryManager: failed to save: \(error)")
         }
     }
 
-    /// Add a message to a conversation.
+    /// Add a message to a conversation and persist.
     func addMessage(_ message: Message, to conversation: Conversation) {
         guard let context = modelContext else { return }
         context.insert(message)
         conversation.messages.append(message)
         conversation.updatedAt = Date()
-        do {
-            try context.save()
-        } catch {
-            print("MemoryManager: failed to add message: \(error)")
-        }
+        save()
     }
 
-    /// Delete a conversation.
+    /// Create and persist a new conversation.
+    func createConversation(title: String) -> Conversation {
+        guard let context = modelContext else {
+            return Conversation(title: title)
+        }
+        let conv = Conversation(title: title)
+        context.insert(conv)
+        save()
+        return conv
+    }
+
+    /// Delete a conversation and persist.
     func deleteConversation(_ conversation: Conversation) {
         guard let context = modelContext else { return }
         context.delete(conversation)
-        do {
-            try context.save()
-        } catch {
-            print("MemoryManager: failed to delete conversation: \(error)")
-        }
+        save()
     }
 }

@@ -64,6 +64,11 @@ final class ModelManager: ObservableObject {
 
         try FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)
 
+        // Create the file if it doesn't exist
+        if !FileManager.default.fileExists(atPath: destinationURL.path) {
+            FileManager.default.createFile(atPath: destinationURL.path, contents: nil)
+        }
+
         var received: Int64 = 0
         let fileHandle = try FileHandle(forWritingTo: destinationURL)
 
