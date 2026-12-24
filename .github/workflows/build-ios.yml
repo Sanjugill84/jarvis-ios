@@ -1,0 +1,44 @@
+name: Build JARVIS iOS App
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          sudo xcode-select -switch /Applications/Xcode_16.app
+          xcodebuild -version
+
+      - name: Install dependencies (Swift Package Manager)
+        run: swift package resolve
+
+      - name: Build for iOS (release)
+        run: swift build -c release --target JARVISApp
+
+      - name: Generate Xcode project
+        run: swift package generate-xcodeproj
+
+      - name: Build .app for iOS device
+        run: |
+          xcodebuild -scheme JARVISApp -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' archive -archivePath ./build/JARVISApp.xcarchive
+
+      - name: Export .ipa
+        run: |
+          mkdir -p ./build/export
+          xcodebuild -exportArchive -archivePath ./build/JARVISApp.xcarchive -exportOptionsPlist ./ExportOptions.plist -exportPath ./build/export
+
+      - name: Upload .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVISApp-ipa
+          path: ./build/export/*.ipa

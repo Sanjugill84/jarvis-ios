@@ -1,0 +1,125 @@
+import Foundation
+
+/// Model management: download, import, load, and list GGUF/MLX models.
+@MainActor
+final class ModelManager: ObservableObject {
+    static let shared = ModelManager()
+
+    @Published var availableModels: [ModelInfo] = []
+    @Published var downloadsInProgress: [String: Double] = [:] // modelId -> progress 0-1
+    @Published var selectedModel: ModelInfo?
+
+    private let modelsDirectory: URL
+
+    private init() {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        self.modelsDirectory = docs.appendingPathComponent("Models", isDirectory: true)
+        try? FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)
+        loadModelsFromDisk()
+    }
+
+    private func loadModelsFromDisk() {
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: modelsDirectory, includingPropertiesForKeys: nil) else { return }
+
+        var models: [ModelInfo] = []
+        for url in urls where url.pathExtension == "gguf" {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            let name = url.deletingPathExtension().lastPathComponent
+            models.append(ModelInfo(
+                id: name,
+                name: name,
+                format: .gguf,
+                sizeMB: Double(size) / 1_048_576,
+                isLocal: true,
+                isLoaded: false,
+                localURL: url,
+                downloadURL: nil,
+                contextLength: 4096,
+                supportsVision: false,
+                supportsTools: false
+            ))
+        }
+        availableModels = models
+    }
+
+    func selectModel(_ model: ModelInfo) {
+        selectedModel = model
+    }
+
+    /// Download a model from a URL.
+    func downloadModel(from urlString: String, modelId: String) async throws {
+        guard let url = URL(string: urlString) else { return }
+
+        downloadsInProgress[modelId] = 0.0
+
+        let (asyncBytes, response) = try await URLSession.shared.bytes(from: url)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw ModelError.downloadFailed
+        }
+
+        let expectedLength = httpResponse.expectedContentLength
+        let destinationURL = modelsDirectory.appendingPathComponent("\(modelId).gguf")
+
+        try FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)
+
+        var received: Int64 = 0
+        let fileHandle = try FileHandle(forWritingTo: destinationURL)
+
+        for try await chunk in asyncBytes.bytes {
+            try fileHandle.write(contentsOf: chunk)
+            received += Int64(chunk.count)
+            if expectedLength > 0 {
+                let progress = Double(received) / Double(expectedLength)
+                await MainActor.run {
+                    self.downloadsInProgress[modelId] = progress
+                }
+            }
+        }
+
+        try fileHandle.close()
+
+        await MainActor.run {
+            self.downloadsInProgress.removeValue(forKey: modelId)
+            self.loadModelsFromDisk()
+        }
+    }
+
+    /// Import a model from the Files app (document picker URL).
+    func importModel(from url: URL) async throws {
+        let destURL = modelsDirectory.appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.copyItem(at: url, to: destURL)
+        await MainActor.run {
+            self.loadModelsFromDisk()
+        }
+    }
+
+    func deleteModel(_ model: ModelInfo) throws {
+        guard let url = model.localURL else { return }
+        try FileManager.default.removeItem(at: url)
+        loadModelsFromDisk()
+    }
+
+    var localModels: [ModelInfo] {
+        availableModels.filter { $0.isLocal }
+    }
+
+    var remoteModels: [ModelInfo] {
+        availableModels.filter { !$0.isLocal }
+    }
+}
+
+enum ModelError: Error, LocalizedError {
+    case downloadFailed
+    case importFailed
+    case invalidModel
+
+    var errorDescription: String? {
+        switch self {
+        case .downloadFailed: return "Model download failed"
+        case .importFailed: return "Model import failed"
+        case .invalidModel: return "Invalid model file"
+        }
+    }
+}

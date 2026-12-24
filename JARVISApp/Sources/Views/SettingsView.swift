@@ -1,0 +1,91 @@
+import SwiftUI
+
+/// App settings: voice, connection mode, remote endpoints.
+struct SettingsView: View {
+    @EnvironmentObject var appState: AppState
+
+    var body: some View {
+        List {
+            Section("Voice") {
+                Toggle("Enable Voice", isOn: $appState.voiceEnabled)
+                Toggle("Voice Chat Mode", isOn: Binding(
+                    get: { appState.voiceManager.isListening },
+                    set: { _ in }
+                ))
+                .disabled(true)
+                Text("Speech synthesis and recognition via AVFoundation")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            Section("Connection Mode") {
+                Picker("Mode", selection: $appState.connectionMode) {
+                    ForEach(AppState.ConnectionMode.allCases, id: \.self) { mode in
+                        Text(mode.rawValue.capitalized).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            Section("Remote MCP Server") {
+                TextField("MCP Server URL", text: Binding(
+                    get: { appState.mcpClient.serverURL ?? "" },
+                    set: { _ in }
+                ))
+                .disabled(true)
+
+                Button("Connect to JARVIS MCP") {
+                    appState.mcpClient.connectToJarvisMCP()
+                }
+                .disabled(appState.mcpConnected)
+
+                if appState.mcpConnected {
+                    Button("Disconnect MCP") {
+                        appState.mcpClient.disconnect()
+                    }
+                    .foregroundColor(.red)
+                }
+
+                if let error = appState.mcpError, !error.isEmpty {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                }
+            }
+
+            Section("Available MCP Tools") {
+                if appState.mcpClient.availableTools.isEmpty {
+                    Text("No tools discovered.")
+                        .foregroundColor(.secondary)
+                        .italic()
+                } else {
+                    ForEach(appState.mcpClient.availableTools) { tool in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tool.name)
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                            Text(tool.description)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+
+            Section("About") {
+                HStack {
+                    Text("App Version")
+                    Spacer()
+                    Text("1.0.0").foregroundColor(.secondary)
+                }
+                HStack {
+                    Text("Build")
+                    Spacer()
+                    Text("Native iOS • iOS 26").foregroundColor(.secondary)
+                }
+            }
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
