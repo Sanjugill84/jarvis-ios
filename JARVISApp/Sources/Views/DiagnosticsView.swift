@@ -6,11 +6,24 @@ struct DiagnosticsView: View {
     @State private var report: DiagnosticsReport?
     @State private var isRunning = false
 
+    private let deviceModel: String
+    private let iOSVersion: String
+
+    init() {
+        #if os(iOS)
+        self.deviceModel = UIDevice.current.model
+        self.iOSVersion = UIDevice.current.systemVersion
+        #else
+        self.deviceModel = "macOS"
+        self.iOSVersion = "N/A"
+        #endif
+    }
+
     var body: some View {
         List {
             Section("Device") {
-                DiagnosticRow(label: "Model", value: UIDevice.current.model)
-                DiagnosticRow(label: "iOS Version", value: UIDevice.current.systemVersion)
+                DiagnosticRow(label: "Model", value: deviceModel)
+                DiagnosticRow(label: "iOS Version", value: iOSVersion)
                 DiagnosticRow(label: "Interface", value: appState.networkMonitor.interfaceType.rawValue)
                 DiagnosticRow(label: "Online", value: appState.isOnline ? "Yes" : "No")
             }

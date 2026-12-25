@@ -95,7 +95,7 @@ struct MCPView: View {
                         Text(result)
                             .font(.system(.caption, design: .monospaced))
                             .padding(8)
-                            .background(Color(.systemGray6))
+                            .background(Color(uiColor: .systemGray6))
                             .cornerRadius(8)
                             .textSelection(.enabled)
                     }

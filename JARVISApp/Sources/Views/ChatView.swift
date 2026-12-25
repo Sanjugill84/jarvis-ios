@@ -177,7 +177,7 @@ struct MessageBubble: View {
             VStack(alignment: message.isUser ? .trailing : .leading, spacing: 2) {
                 Text(message.text)
                     .padding(10)
-                    .background(message.isUser ? Color.blue : Color(.systemGray6))
+                    .background(message.isUser ? Color.blue : Color(uiColor: .systemGray6))
                     .foregroundColor(message.isUser ? .white : .primary)
                     .cornerRadius(12)
                 Text(message.timestamp, style: .time)
