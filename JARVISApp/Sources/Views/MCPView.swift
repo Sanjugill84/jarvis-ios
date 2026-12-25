@@ -15,7 +15,7 @@ struct MCPView: View {
             Section("Connect to MCP Server") {
                 TextField("Server URL (e.g. http://100.83.76.48:8765/mcp)",
                           text: $serverURL)
-                .autocapitalization(TextField.AutocapitalizationType.never)
+                .autocapitalization(.never)
                 .autocorrectionDisabled()
 
                 SecureField("Auth Token (optional)", text: $authToken)
