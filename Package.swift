@@ -13,7 +13,7 @@ let package = Package(
     ],
     dependencies: [
         // llama.cpp Swift bindings for local GGUF inference
-        .package(url: "https://github.com/ggml-org/llama.swift.git", from: "0.5.0"),
+        .package(path: "./Dependencies/llama.swift"),
     ],
     targets: [
         .target(

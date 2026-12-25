@@ -29,7 +29,12 @@ jobs:
 
       - name: Install dependencies (Swift Package Manager)
         run: |
-          git config --global url."https://x-access-token:${{ secrets.GH_PAT }}@github.com/".insteadOf "https://github.com/"
+          # Download llama.swift as a public tarball (no authentication needed)
+          mkdir -p Dependencies
+          curl -L -s -o llama.swift.tar.gz https://github.com/ggml-org/llama.swift/archive/refs/tags/v0.5.0.tar.gz
+          tar -xzf llama.swift.tar.gz -C Dependencies/
+          mv Dependencies/llama.swift-0.5.0 Dependencies/llama.swift
+          rm llama.swift.tar.gz
           swift package resolve
 
       - name: Build for iOS (release)
