@@ -17,6 +17,8 @@ final class AppState: ObservableObject {
     @Published var mcpError: String?
     @Published var voiceEnabled = true
     @Published var diagnostics: DiagnosticsReport?
+    @Published var toolCallingEnabled = true
+    @Published var webResearchSources: [WebSource] = []
 
     let inferenceManager = InferenceManager.shared
     let mcpClient = MCPClient.shared

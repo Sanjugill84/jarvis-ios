@@ -110,7 +110,6 @@ struct AnyCodable: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        // Simplified: store as string representation
         if let str = try? container.decode(String.self, forKey: .value) {
             self.value = str
         } else if let int = try? container.decode(Int.self, forKey: .value) {
@@ -136,4 +135,73 @@ struct AnyCodable: Codable {
     private enum CodingKeys: String, CodingKey {
         case value
     }
+}
+
+// MARK: - Tool Calling Architecture
+
+/// A tool call requested by the local model during inference.
+struct ToolCall: Identifiable, Codable {
+    let id: String
+    let toolName: String
+    let arguments: [String: AnyCodable]
+    let timestamp: Date
+    let sourceURL: String?      // Source URL if the tool fetched a webpage
+    let retrievalTimestamp: Date? // When the tool result was retrieved
+}
+
+/// Result of a tool call execution.
+struct ToolResult: Identifiable, Codable {
+    let id: String
+    let toolCallId: String
+    let toolName: String
+    let success: Bool
+    let output: String?
+    let error: String?
+    let sources: [WebSource]?    // Web sources referenced in the result
+    let timestamp: Date
+}
+
+/// A web source retrieved during research.
+struct WebSource: Identifiable, Codable {
+    let id: String
+    let title: String
+    let url: String
+    let snippet: String?
+    let fetchedContent: String?
+    let retrievedAt: Date
+    let fetchSuccess: Bool
+}
+
+/// Tool call result verification status.
+enum ToolVerificationStatus: String, Codable, CaseIterable {
+    case pending = "pending"
+    case verified = "verified"
+    case failed = "failed"
+    case offline = "offline"
+}
+
+/// Security policy for tool execution.
+struct ToolSecurityPolicy {
+    /// Maximum number of web search results per call
+    static let maxSearchResults = 5
+    /// Maximum number of sources for multi-source research
+    static let maxResearchSources = 3
+    /// Request timeout in seconds
+    static let requestTimeout: TimeInterval = 15.0
+    /// Maximum fetch bytes per webpage
+    static let maxFetchBytes = 200_000
+    /// Allowlisted domains for website fetching
+    static let allowlistedDomains: Set<String> = [
+        "en.wikipedia.org", "wikipedia.org",
+        "developer.mozilla.org", "docs.python.org",
+        "github.com", "stackoverflow.com",
+        "news.ycombinator.com",
+        "bbc.com", "reuters.com", "apnews.com",
+        "nature.com", "science.org",
+        "arxiv.org",
+    ]
+    /// Whether shell execution is allowed (always false for security)
+    static let allowShellExecution = false
+    /// Maximum tool calls per conversation turn
+    static let maxToolCallsPerTurn = 3
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// App settings: voice, connection mode, remote endpoints.
+/// App settings: voice, connection mode, remote endpoints, tool calling.
 @MainActor
 struct SettingsView: View {
     @EnvironmentObject var appState: AppState
@@ -36,6 +36,32 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+            }
+
+            Section("Tool Calling & Web Research") {
+                Toggle("Enable Tool Calling", isOn: $appState.toolCallingEnabled)
+                Text("Allows the local model to use web search, website fetch, and multi-source research via MCP server.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                HStack {
+                    Image(systemName: appState.mcpConnected ? "checkmark.circle.fill" : "xmark.circle")
+                        .foregroundColor(appState.mcpConnected ? .green : .red)
+                    Text(appState.mcpConnected ? "MCP Server Connected" : "MCP Server Disconnected")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+
+                if appState.mcpConnected {
+                    HStack {
+                        Image(systemName: "globe")
+                            .foregroundColor(.blue)
+                            .font(.caption2)
+                        Text("Connected via Tailscale HTTPS")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
             }
 
             Section("Remote MCP Server") {
@@ -94,6 +120,18 @@ struct SettingsView: View {
                         }
                     }
                 }
+            }
+
+            Section("Security") {
+                Text("No shell execution or arbitrary device access.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text("Website fetching restricted to allowlisted domains.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text("MCP auth token stored in iOS Keychain.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
 
             Section("About") {

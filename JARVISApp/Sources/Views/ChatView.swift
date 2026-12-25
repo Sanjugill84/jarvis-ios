@@ -2,6 +2,8 @@ import SwiftUI
 import SwiftData
 
 /// Main chat interface with streaming responses, voice, and persistent history.
+/// Supports tool calling: the local model can request web search, website fetch,
+/// and multi-source research via the MCP server.
 struct ChatView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.modelContext) private var modelContext
@@ -9,6 +11,8 @@ struct ChatView: View {
     @State private var isStreaming = false
     @State private var streamingText = ""
     @State private var showingVoice = false
+    @State private var showingResearchPanel = false
+    @State private var toolCallCount = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,6 +37,28 @@ struct ChatView: View {
             .padding()
 
             Divider()
+
+            // Tool calling status bar
+            if appState.toolCallingEnabled && appState.mcpConnected {
+                HStack {
+                    Image(systemName: "globe")
+                        .foregroundColor(.blue)
+                        .font(.caption2)
+                    Text("Web research: ON")
+                        .font(.caption2)
+                        .foregroundColor(.blue)
+                    Spacer()
+                    if toolCallCount > 0 {
+                        Text("\(toolCallCount) tool call(s)")
+                            .font(.caption2)
+                            .foregroundColor(.green)
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 4)
+                .background(Color.blue.opacity(0.1))
+                .cornerRadius(6)
+            }
 
             // Messages
             ScrollView {
@@ -104,8 +130,29 @@ struct ChatView: View {
                             .foregroundColor(.orange)
                             .font(.caption)
                     }
+
+                    // Research panel toggle
+                    Button(action: { showingResearchPanel.toggle() }) {
+                        Image(systemName: "magnifyingglass.circle")
+                            .foregroundColor(appState.mcpConnected ? .blue : .gray)
+                            .font(.caption)
+                    }
+                    .disabled(!appState.mcpConnected)
+
+                    if appState.mcpConnected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                            .font(.caption2)
+                    } else {
+                        Image(systemName: "xmark.circle")
+                            .foregroundColor(.red)
+                            .font(.caption2)
+                    }
                 }
             }
+        }
+        .sheet(isPresented: $showingResearchPanel) {
+            ResearchPanelView(sources: appState.webResearchSources)
         }
     }
 
@@ -138,19 +185,38 @@ struct ChatView: View {
         inputText = ""
         isStreaming = true
         streamingText = ""
+        toolCallCount = 0
 
         Task {
             do {
                 let messages = appState.activeConversation?.messages ?? []
                 let model = appState.currentModel
 
+                var fullResponse = ""
+
                 for try await chunk in appState.inferenceManager.streamChat(
                     messages: messages,
                     systemPrompt: appState.activeConversation?.systemPrompt,
                     model: model,
-                    connectionMode: appState.connectionMode
+                    connectionMode: appState.connectionMode,
+                    enableToolCalling: appState.toolCallingEnabled
                 ) {
                     streamingText += chunk
+                    fullResponse += chunk
+                }
+
+                // Count tool calls made during this response
+                toolCallCount = ToolCallManager.shared.completedToolResults.count
+
+                // Save web research sources to app state
+                if !ToolCallManager.shared.completedToolResults.isEmpty {
+                    var allSources: [WebSource] = []
+                    for result in ToolCallManager.shared.completedToolResults {
+                        if let sources = result.sources {
+                            allSources.append(contentsOf: sources)
+                        }
+                    }
+                    appState.webResearchSources = allSources
                 }
 
                 // Save assistant message
@@ -190,6 +256,58 @@ struct MessageBubble: View {
             if !message.isUser {
                 Spacer()
             }
+        }
+    }
+}
+
+/// Research panel showing web sources from tool calls.
+struct ResearchPanelView: View {
+    let sources: [WebSource]
+
+    var body: some View {
+        NavigationView {
+            List {
+                if sources.isEmpty {
+                    Text("No web research sources yet.")
+                        .foregroundColor(.secondary)
+                        .italic()
+                } else {
+                    Section("Web Sources") {
+                        ForEach(sources) { source in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(source.title)
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                Text(source.url)
+                                    .font(.caption)
+                                    .foregroundColor(.blue)
+                                if let snippet = source.snippet, !snippet.isEmpty {
+                                    Text(snippet)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                                HStack {
+                                    Image(systemName: source.fetchSuccess ? "checkmark.circle" : "xmark.circle")
+                                        .foregroundColor(source.fetchSuccess ? .green : .red)
+                                        .font(.caption2)
+                                    Text(source.fetchSuccess ? "Fetched" : "Fetch failed")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                    Spacer()
+                                    Text(source.retrievedAt, style: .relative)
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Research Sources")
+#if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+#endif
         }
     }
 }

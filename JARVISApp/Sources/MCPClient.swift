@@ -53,7 +53,8 @@ final class MCPClient: ObservableObject {
     /// Try connecting to each candidate URL in sequence until one succeeds.
     func connectToJarvisMCP(token: String? = nil) {
         let candidates = [
-            "https://kali.tail11a785.ts.net",   // Tailscale HTTPS Serve (preferred, port 443)
+            "https://jarvis-ec2.taildddc83.ts.net",   // EC2 VM via Tailscale HTTPS funnel (preferred, port 443)
+            "https://kali.tail11a785.ts.net",   // Tailscale HTTPS Serve (fallback, port 443)
             "http://100.83.76.48:8766",         // Kali Tailscale IP (fallback)
             "http://192.168.0.198:8766",        // Kali LAN IP (fallback)
         ]

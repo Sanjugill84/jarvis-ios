@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// MCP client view: connect to servers, browse tools, and execute calls.
+/// Includes web research tools (web_search, website_fetch, multi_source_research)
+/// when connected to the EC2 MCP server via Tailscale HTTPS.
 struct MCPView: View {
     @EnvironmentObject var appState: AppState
     @State private var serverURL = ""
@@ -9,11 +11,12 @@ struct MCPView: View {
     @State private var selectedTool: MCPTool?
     @State private var toolResult: String?
     @State private var isCalling = false
+    @State private var showingResearchTools = false
 
     var body: some View {
         List {
             Section("Connect to MCP Server") {
-                TextField("Server URL (e.g. http://100.83.76.48:8765/mcp)",
+                TextField("Server URL (e.g. https://jarvis-ec2.taildddc83.ts.net)",
                           text: $serverURL)
 
                 SecureField("Auth Token (optional)", text: $authToken)
@@ -24,7 +27,7 @@ struct MCPView: View {
                 }
                 .disabled(appState.mcpConnected)
 
-                Button("Connect to JARVIS MCP (Laptop)") {
+                Button("Connect to JARVIS MCP (EC2)") {
                     appState.mcpClient.connectToJarvisMCP(token: authToken.isEmpty ? nil : authToken)
                 }
                 .disabled(appState.mcpConnected)
@@ -48,6 +51,17 @@ struct MCPView: View {
                         .font(.caption)
                         .foregroundColor(.orange)
                 }
+
+                if appState.mcpConnected {
+                    HStack {
+                        Image(systemName: "globe")
+                            .foregroundColor(.blue)
+                            .font(.caption2)
+                        Text("Connected via Tailscale HTTPS")
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
+                    }
+                }
             }
 
             Section("Discovered Tools") {
@@ -56,12 +70,25 @@ struct MCPView: View {
                         .foregroundColor(.secondary)
                         .italic()
                 } else {
-                    ForEach(appState.mcpClient.availableTools) { tool in
-                        ToolRow(tool: tool, isSelected: selectedTool?.id == tool.id)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                selectedTool = tool
-                            }
+                    let webTools = appState.mcpClient.availableTools.filter {
+                        ["web_search", "website_fetch", "multi_source_research"].contains($0.name)
+                    }
+                    let otherTools = appState.mcpClient.availableTools.filter {
+                        !["web_search", "website_fetch", "multi_source_research"].contains($0.name)
+                    }
+
+                    if !webTools.isEmpty {
+                        WebResearchToolsSection(tools: webTools)
+                    }
+
+                    if !otherTools.isEmpty {
+                        ForEach(otherTools) { tool in
+                            ToolRow(tool: tool, isSelected: selectedTool?.id == tool.id)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    selectedTool = tool
+                                }
+                        }
                     }
                 }
             }
@@ -119,6 +146,38 @@ struct MCPView: View {
         }
         return result
     }
+}
+
+/// Section showing web research tools with descriptions.
+struct WebResearchToolsSection: View {
+    let tools: [MCPTool]
+
+    var body: some View {
+        ForEach(tools) { tool in
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(tool.name)
+                        .font(.subheadline)
+                        .fontWeight(.medium)
+                        .foregroundColor(.blue)
+                    Spacer()
+                    if selectedToolId == tool.id {
+                        Image(systemName: "checkmark")
+                            .foregroundColor(.blue)
+                    }
+                }
+                Text(tool.description)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                selectedToolId = tool.id
+            }
+        }
+    }
+
+    @State private var selectedToolId: String?
 }
 
 struct ToolRow: View {
