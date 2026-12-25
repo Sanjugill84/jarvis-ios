@@ -55,7 +55,7 @@ else
     fail "MCP REST bridge health endpoint failed (port 8766) — start with: cd ~/jarvis-mcp && python3 rest_bridge.py"
 fi
 
-if curl -s -m 5 -X POST http://127.0.0.1:8766/mcp/call -H "Content-Type: application/json" -d '{"tool":"kali_health"}' 2>/dev/null | grep -q '"success":true'; then
+if curl -s -m 5 -X POST http://127.0.0.1:8766/mcp/call -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d '{"tool":"kali_health"}' 2>/dev/null | grep -q '"success":true'; then
     pass "MCP REST bridge kali_health call OK"
 else
     fail "MCP REST bridge kali_health call failed"
@@ -65,6 +65,36 @@ if curl -s -m 5 http://100.83.76.48:8766/health 2>/dev/null | grep -q '"status":
     pass "MCP REST bridge reachable via Tailscale (100.83.76.48:8766)"
 else
     fail "MCP REST bridge not reachable via Tailscale"
+fi
+
+if curl -s -m 5 --insecure https://kali.tail11a785.ts.net/health 2>/dev/null | grep -q '"status":"ok"'; then
+    pass "MCP REST bridge reachable via Tailscale HTTPS Serve (kali.tail11a785.ts.net)"
+else
+    fail "MCP REST bridge not reachable via Tailscale HTTPS Serve"
+fi
+
+if curl -s -m 5 --insecure -H "Authorization: Bearer $TOKEN" https://kali.tail11a785.ts.net/mcp/tools 2>/dev/null | grep -q '"tools"'; then
+    pass "MCP tools list via HTTPS Serve with auth"
+else
+    fail "MCP tools list via HTTPS Serve failed"
+fi
+
+if curl -s -m 5 --insecure -X POST https://kali.tail11a785.ts.net/mcp/call -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d '{"tool":"kali_health"}' 2>/dev/null | grep -q '"success":true'; then
+    pass "MCP kali_health via HTTPS Serve with auth"
+else
+    fail "MCP kali_health via HTTPS Serve failed"
+fi
+
+if curl -s -m 5 --insecure -X POST https://kali.tail11a785.ts.net/mcp/call -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" -d '{"tool":"kali_tasks"}' 2>/dev/null | grep -q '"success":true'; then
+    pass "MCP kali_tasks via HTTPS Serve with auth"
+else
+    fail "MCP kali_tasks via HTTPS Serve failed"
+fi
+
+if curl -s -m 5 -o /dev/null -w "%{http_code}" -H "Authorization: Bearer wrongtoken" http://127.0.0.1:8766/mcp/tools 2>/dev/null | grep -q "401"; then
+    pass "MCP REST bridge rejects invalid token (401)"
+else
+    fail "MCP REST bridge does not reject invalid token"
 fi
 
 # 4. jarvis-agi project

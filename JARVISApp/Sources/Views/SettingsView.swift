@@ -34,8 +34,15 @@ struct SettingsView: View {
                 ))
                 .disabled(true)
 
+                SecureField("MCP Auth Token", text: Binding(
+                    get: { MCPClient.authToken ?? "" },
+                    set: { MCPClient.authToken = $0 }
+                ))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+
                 Button("Connect to JARVIS MCP") {
-                    appState.mcpClient.connectToJarvisMCP()
+                    appState.mcpClient.connectToJarvisMCP(token: MCPClient.authToken)
                 }
                 .disabled(appState.mcpConnected)
 
