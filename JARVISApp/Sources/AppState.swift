@@ -31,7 +31,8 @@ final class AppState: ObservableObject {
 
     func initialize() {
         // Restore conversations from persistent memory
-        conversations = memoryManager.loadConversations()
+        memoryManager.loadIntoCache()
+        conversations = memoryManager.allConversations
 
         // Load available models
         availableModels = modelManager.availableModels

@@ -12,16 +12,11 @@ let package = Package(
             name: "JARVISApp",
             targets: ["JARVISApp"]),
     ],
-    dependencies: [
-        // llama.cpp Swift bindings for local GGUF inference
-        .package(path: "./Dependencies/llama.swift"),
-    ],
+    dependencies: [],
     targets: [
         .target(
             name: "JARVISApp",
-            dependencies: [
-                .product(name: "LlamaSwift", package: "llama.swift"),
-            ],
+            dependencies: [],
             path: "JARVISApp/Sources"
         ),
     ]

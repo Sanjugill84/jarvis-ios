@@ -1,10 +1,8 @@
 import SwiftUI
-import SwiftData
 
 /// Main chat interface with streaming responses, voice, and persistent history.
 struct ChatView: View {
     @EnvironmentObject var appState: AppState
-    @Environment(\.modelContext) private var modelContext
     @State private var inputText = ""
     @State private var isStreaming = false
     @State private var streamingText = ""
@@ -81,8 +79,6 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
 #endif
         .onAppear {
-            // Connect SwiftData context to MemoryManager
-            appState.memoryManager.setup(context: modelContext)
             // Ensure we have an active conversation
             if appState.activeConversation == nil {
                 if let existing = appState.conversations.first {
