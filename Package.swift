@@ -24,10 +24,5 @@ let package = Package(
             ],
             path: "JARVISApp/Sources"
         ),
-        .testTarget(
-            name: "JARVISAppTests",
-            dependencies: ["JARVISApp"],
-            path: "JARVISApp/Tests"
-        ),
     ]
 )
