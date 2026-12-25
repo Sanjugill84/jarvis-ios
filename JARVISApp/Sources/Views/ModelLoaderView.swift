@@ -66,7 +66,9 @@ struct ModelLoaderView: View {
             }
         }
         .navigationTitle("Models")
+#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+#endif
         .fileImporter(
             isPresented: $showingImport,
             allowedContentTypes: [.item],

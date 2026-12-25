@@ -13,7 +13,7 @@ struct SettingsView: View {
                     set: { appState.voiceEnabled = $0 }
                 ))
                 Toggle("Voice Chat Mode", isOn: Binding<Bool>(
-                    get: { appState.voiceManager.isListening },
+                    get: { Bool(appState.voiceManager.isListening) },
                     set: { _ in }
                 ))
                 .disabled(true)
