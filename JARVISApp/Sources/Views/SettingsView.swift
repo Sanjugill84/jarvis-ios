@@ -8,14 +8,18 @@ struct SettingsView: View {
     var body: some View {
         List {
             Section("Voice") {
-                Toggle("Enable Voice", isOn: Binding(
-                    get: { appState.voiceEnabled },
-                    set: { appState.voiceEnabled = $0 }
-                ))
-                Toggle("Voice Chat Mode", isOn: Binding<Bool>(
-                    get: { Bool(appState.voiceManager.isListening) },
-                    set: { _ in }
-                ))
+                HStack {
+                    Text("Enable Voice")
+                    Spacer()
+                    Text(appState.voiceEnabled ? "On" : "Off")
+                        .foregroundColor(appState.voiceEnabled ? .green : .secondary)
+                }
+                HStack {
+                    Text("Voice Chat Mode")
+                    Spacer()
+                    Text(appState.voiceManager.isListening ? "Listening" : "Idle")
+                        .foregroundColor(appState.voiceManager.isListening ? .red : .secondary)
+                }
                 .disabled(true)
                 Text("Speech synthesis and recognition via AVFoundation")
                     .font(.caption)
