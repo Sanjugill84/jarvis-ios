@@ -81,7 +81,34 @@ public struct ToolResult: Identifiable, Codable {
     }
 }
 
-/// Manages tool call parsing and execution.
+/// A web source retrieved during a tool call.
+public struct WebSource: Identifiable, Codable {
+    public let id: String
+    public let title: String
+    public let url: String
+    public let snippet: String?
+    public let fetchedContent: String?
+    public let retrievedAt: Date
+    public let fetchSuccess: Bool
+
+    public init(id: String = UUID().uuidString,
+                title: String,
+                url: String,
+                snippet: String? = nil,
+                fetchedContent: String? = nil,
+                retrievedAt: Date = Date(),
+                fetchSuccess: Bool = false) {
+        self.id = id
+        self.title = title
+        self.url = url
+        self.snippet = snippet
+        self.fetchedContent = fetchedContent
+        self.retrievedAt = retrievedAt
+        self.fetchSuccess = fetchSuccess
+    }
+}
+
+/// Coordinates tool call parsing and execution.
 @MainActor
 public final class ToolCallManager {
     public static let shared = ToolCallManager()
