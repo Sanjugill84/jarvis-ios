@@ -85,7 +85,7 @@ struct ModelLoaderView: View {
                 let urlText = downloadURLText
                 Task {
                     try? await appState.modelManager.downloadModel(
-                        from: urlText, modelId: urlText.lastPathComponent)
+                        from: urlText, modelId: (urlText as NSString).lastPathComponent)
                 }
             }
         } message: {
