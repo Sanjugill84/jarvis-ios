@@ -4,8 +4,8 @@ import PackageDescription
 let package = Package(
     name: "JARVISApp",
     platforms: [
-        .macOS("13.3"),
-        .iOS("15.0")
+        .macOS("14.0"),
+        .iOS("17.0")
     ],
     products: [
         .executable(

@@ -68,7 +68,7 @@ final class InferenceManager: ObservableObject {
         messages: [Message],
         systemPrompt: String?,
         model: ModelInfo?,
-        connectionMode: AppState.ConnectionMode
+        connectionMode: ConnectionMode,
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             Task {
@@ -110,9 +110,6 @@ final class InferenceManager: ObservableObject {
         // Decode the prompt tokens
         try context.decode(tokens: tokens)
 
-        // Create a sampler for token generation
-        let sampler = LLMSampler()
-
         // Generate tokens up to max length
         var generatedTokens: [LLMToken] = []
         let maxTokens = 2048
@@ -120,12 +117,12 @@ final class InferenceManager: ObservableObject {
 
         for _ in 0..<maxTokens {
             // Check for cancellation
-            if continuation.isCancelled {
+            if Task.isCancelled {
                 break
             }
 
             // Sample the next token
-            let token = try context.sample(with: sampler)
+            let token = try context.sample()
 
             // Stop on EOS
             if token == eosToken {
@@ -180,7 +177,7 @@ final class InferenceManager: ObservableObject {
         }
 
         for try await line in stream.lines {
-            if continuation.isCancelled { break }
+            if Task.isCancelled { break }
             if line.hasPrefix("data: ") {
                 let dataStr = String(line.dropFirst(6))
                 if dataStr == "[DONE]" { break }
@@ -212,9 +209,17 @@ final class InferenceManager: ObservableObject {
         _ = "warmup"
         let latency = Date().timeIntervalSince(start) * 1000
 
+        #if os(iOS)
+        let deviceModel = UIDevice.current.model
+        let iosVersion = UIDevice.current.systemVersion
+        #else
+        let deviceModel = "macOS"
+        let iosVersion = "N/A"
+        #endif
+
         return DiagnosticsReport(
-            deviceModel: UIDevice.current.model,
-            iosVersion: UIDevice.current.systemVersion,
+            deviceModel: deviceModel,
+            iosVersion: iosVersion,
             memoryUsageMB: Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576,
             diskFreeMB: 0,
             localModelLoaded: isModelLoaded,

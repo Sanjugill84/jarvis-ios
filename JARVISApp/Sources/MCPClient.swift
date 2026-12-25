@@ -51,7 +51,7 @@ final class MCPClient: ObservableObject {
     }
 
     /// Try connecting to each candidate URL in sequence until one succeeds.
-    func connectToJarvisMCP(token: String? = nil) {
+    async func connectToJarvisMCP(token: String? = nil) {
         let candidates = [
             "https://kali.tail11a785.ts.net",   // Tailscale HTTPS Serve (preferred, port 443)
             "http://100.83.76.48:8766",         // Kali Tailscale IP (fallback)
@@ -143,7 +143,7 @@ final class MCPClient: ObservableObject {
                 try await self.fetchTools(baseURL: baseURL, token: token)
             }
             group.addTask {
-                try await Task.sleep(nanoseconds: Int64(timeout * 1_000_000_000))
+                try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
                 throw MCPError.requestTimeout
             }
             try await group.next()

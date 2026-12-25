@@ -31,7 +31,7 @@ struct SettingsView: View {
 
             Section("Connection Mode") {
                 Picker("Mode", selection: $appState.connectionMode) {
-                    ForEach(AppState.ConnectionMode.allCases, id: \.self) { mode in
+                    ForEach(ConnectionMode.allCases, id: \.self) { mode in
                         Text(mode.rawValue.capitalized).tag(mode)
                     }
                 }

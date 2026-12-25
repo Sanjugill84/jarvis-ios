@@ -92,6 +92,7 @@ struct ChatView: View {
                 }
             }
         }
+#if os(iOS)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 HStack {
@@ -107,6 +108,7 @@ struct ChatView: View {
                 }
             }
         }
+#endif
     }
 
     private func toggleVoice() {

@@ -72,7 +72,7 @@ final class ModelManager: ObservableObject {
         var received: Int64 = 0
         let fileHandle = try FileHandle(forWritingTo: destinationURL)
 
-        for try await chunk in asyncBytes.bytes {
+        for try await chunk in asyncBytes {
             try fileHandle.write(contentsOf: chunk)
             received += Int64(chunk.count)
             if expectedLength > 0 {
