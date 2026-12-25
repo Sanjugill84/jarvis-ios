@@ -77,7 +77,9 @@ struct ChatView: View {
             .padding()
         }
         .navigationTitle("JARVIS")
+#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+#endif
         .onAppear {
             // Connect SwiftData context to MemoryManager
             appState.memoryManager.setup(context: modelContext)
@@ -177,7 +179,7 @@ struct MessageBubble: View {
             VStack(alignment: message.isUser ? .trailing : .leading, spacing: 2) {
                 Text(message.text)
                     .padding(10)
-                    .background(message.isUser ? Color.blue : Color(uiColor: .systemGray6))
+                    .background(message.isUser ? Color.blue : Color.gray.opacity(0.2))
                     .foregroundColor(message.isUser ? .white : .primary)
                     .cornerRadius(12)
                 Text(message.timestamp, style: .time)

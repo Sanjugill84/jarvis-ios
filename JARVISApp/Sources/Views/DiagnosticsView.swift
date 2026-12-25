@@ -79,7 +79,9 @@ struct DiagnosticsView: View {
             }
         }
         .navigationTitle("Diagnostics")
+#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+#endif
     }
 
     private var dateFormatter: DateFormatter {

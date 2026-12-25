@@ -55,7 +55,7 @@ struct SettingsView: View {
                         }
                     }
                 ))
-                .textInputAutocapitalization(.never)
+                .autocapitalization(.never)
                 .autocorrectionDisabled()
 
                 Button("Connect to JARVIS MCP") {
@@ -110,6 +110,8 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+#endif
     }
 }

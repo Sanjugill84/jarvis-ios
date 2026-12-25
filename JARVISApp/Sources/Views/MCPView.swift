@@ -95,7 +95,7 @@ struct MCPView: View {
                         Text(result)
                             .font(.system(.caption, design: .monospaced))
                             .padding(8)
-                            .background(Color(uiColor: .systemGray6))
+                            .background(Color.gray.opacity(0.2))
                             .cornerRadius(8)
                             .textSelection(.enabled)
                     }
@@ -103,7 +103,9 @@ struct MCPView: View {
             }
         }
         .navigationTitle("MCP Client")
+#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+#endif
     }
 
     private func parseJSONArguments(_ text: String) -> [String: AnyCodable] {
