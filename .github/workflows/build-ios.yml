@@ -28,14 +28,7 @@ jobs:
           xcodebuild -version
 
       - name: Install dependencies (Swift Package Manager)
-        run: |
-          # Download llama.swift as a public tarball (no authentication needed)
-          mkdir -p Dependencies
-          curl -fL --retry 5 --retry-delay 10 -s -o llama.swift.tar.gz https://github.com/ggml-org/llama.swift/archive/refs/heads/main.tar.gz
-          tar -xzf llama.swift.tar.gz -C Dependencies/
-          mv Dependencies/llama.swift-main Dependencies/llama.swift
-          rm llama.swift.tar.gz
-          swift package resolve
+        run: swift package resolve
 
       - name: Build for iOS (release)
         run: swift build -c release --target JARVISApp

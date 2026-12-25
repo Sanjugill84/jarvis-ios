@@ -1,6 +1,6 @@
 import Foundation
 import Combine
-import llama
+import LlamaSwift
 
 /// Manages AI inference: local (GGUF via llama.swift) and remote (HTTP API).
 @MainActor
