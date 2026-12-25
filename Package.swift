@@ -5,7 +5,7 @@ let package = Package(
     name: "JARVISApp",
     platforms: [
         .macOS("13.3"),
-        .iOS("15.0")
+        .iOS("16.4")
     ],
     products: [
         .executable(

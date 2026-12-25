@@ -294,9 +294,17 @@ final class InferenceManager: ObservableObject {
         _ = "warmup"
         let latency = Date().timeIntervalSince(start) * 1000
 
+        #if os(iOS)
+        let deviceModel = UIDevice.current.model
+        let iosVersion = UIDevice.current.systemVersion
+        #else
+        let deviceModel = "macOS"
+        let iosVersion = "N/A"
+        #endif
+
         return DiagnosticsReport(
-            deviceModel: UIDevice.current.model,
-            iosVersion: UIDevice.current.systemVersion,
+            deviceModel: deviceModel,
+            iosVersion: iosVersion,
             memoryUsageMB: Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576,
             diskFreeMB: 0,
             localModelLoaded: isModelLoaded,
