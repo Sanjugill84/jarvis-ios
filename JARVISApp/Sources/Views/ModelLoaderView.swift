@@ -84,7 +84,7 @@ struct ModelLoaderView: View {
             Button("Download") {
                 Task {
                     try? await appState.modelManager.downloadModel(
-                        from: downloadURLText.wrappedValue, modelId: downloadURLText.wrappedValue.lastPathComponent)
+                        from: downloadURLText, modelId: downloadURLText.lastPathComponent)
                 }
             }
         } message: {

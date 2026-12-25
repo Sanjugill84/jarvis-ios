@@ -8,7 +8,10 @@ struct SettingsView: View {
     var body: some View {
         List {
             Section("Voice") {
-                Toggle("Enable Voice", isOn: $appState.voiceEnabled)
+                Toggle("Enable Voice", isOn: Binding(
+                    get: { appState.voiceEnabled },
+                    set: { appState.voiceEnabled = $0 }
+                ))
                 Toggle("Voice Chat Mode", isOn: Binding(
                     get: { appState.voiceManager.isListening },
                     set: { _ in }
