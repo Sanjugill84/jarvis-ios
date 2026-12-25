@@ -6,8 +6,8 @@ struct SettingsView: View {
     @EnvironmentObject var appState: AppState
 
     var body: some View {
-        let voiceEnabled = appState.voiceEnabled.wrappedValue
-        let isListening = appState.voiceManager.isListening.wrappedValue
+        let voiceEnabled = appState.voiceEnabled
+        let isListening = appState.voiceManager.isListening
 
         List {
             Section("Voice") {
