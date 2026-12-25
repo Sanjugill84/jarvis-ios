@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// App settings: voice, connection mode, remote endpoints.
+@MainActor
 struct SettingsView: View {
     @EnvironmentObject var appState: AppState
 
