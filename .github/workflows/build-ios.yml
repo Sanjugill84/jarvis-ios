@@ -28,7 +28,9 @@ jobs:
           xcodebuild -version
 
       - name: Install dependencies (Swift Package Manager)
-        run: swift package resolve
+        run: |
+          git config --global url."https://x-access-token:${GITHUB_TOKEN}@github.com/".insteadOf "https://github.com/"
+          swift package resolve
 
       - name: Build for iOS (release)
         run: swift build -c release --target JARVISApp
