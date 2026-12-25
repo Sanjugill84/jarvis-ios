@@ -25,7 +25,9 @@ struct MCPView: View {
                 .disabled(appState.mcpConnected)
 
                 Button("Connect to JARVIS MCP (Laptop)") {
-                    appState.mcpClient.connectToJarvisMCP(token: authToken.isEmpty ? nil : authToken)
+                    Task {
+                        await appState.mcpClient.connectToJarvisMCP(token: authToken.isEmpty ? nil : authToken)
+                    }
                 }
                 .disabled(appState.mcpConnected)
 

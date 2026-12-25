@@ -2,7 +2,9 @@ import Foundation
 import Combine
 import LlamaSwift
 
-/// Manages AI inference: local (GGUF via llama.swift) and remote (HTTP API).
+/// Manages AI inference: local (GGUF via llama.cpp) and remote (HTTP API).
+/// Supports tool calling: the local model can request web search, website fetch,
+/// and multi-source research via the MCP server.
 @MainActor
 final class InferenceManager: ObservableObject {
     static let shared = InferenceManager()
@@ -38,14 +40,14 @@ final class InferenceManager: ObservableObject {
             }
             isModelLoaded = true
         } catch {
-            print("InferenceManager: failed to load model: \(error)")
+            print("InferenceManager: failed to load model: \\(error)")
         }
 
         isLoading = false
     }
 
     private func loadLocalModel(url: URL) async throws {
-        // Load GGUF model using llama.swift
+        // Load GGUF model using llama.cpp C API via LlamaCppWrapper
         let model = try LLMModel(path: url.path)
         self.llamaModel = model
 
@@ -53,7 +55,7 @@ final class InferenceManager: ObservableObject {
         let context = try LLMContext(model: model)
         self.llamaContext = context
 
-        print("InferenceManager: loaded local GGUF model from \(url.path)")
+        print("InferenceManager: loaded local GGUF model from \\(url.path)")
     }
 
     func unloadModel() {
@@ -64,11 +66,14 @@ final class InferenceManager: ObservableObject {
     }
 
     /// Send a message and stream the response via async stream.
+    /// If tool calling is enabled, checks for tool calls in model output,
+    /// executes them via MCP, and feeds results back to the model.
     func streamChat(
         messages: [Message],
         systemPrompt: String?,
         model: ModelInfo?,
         connectionMode: ConnectionMode,
+        enableToolCalling: Bool = true
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             Task {
@@ -76,12 +81,28 @@ final class InferenceManager: ObservableObject {
                     switch connectionMode {
                     case .local, .hybrid:
                         if let model = model, model.isLocal {
-                            try await streamLocal(messages: messages, systemPrompt: systemPrompt, model: model, continuation: continuation)
+                            try await streamLocal(
+                                messages: messages,
+                                systemPrompt: systemPrompt,
+                                model: model,
+                                continuation: continuation,
+                                enableToolCalling: enableToolCalling
+                            )
                         } else {
-                            try await streamRemote(messages: messages, systemPrompt: systemPrompt, model: model, continuation: continuation)
+                            try await streamRemote(
+                                messages: messages,
+                                systemPrompt: systemPrompt,
+                                model: model,
+                                continuation: continuation
+                            )
                         }
                     case .remote:
-                        try await streamRemote(messages: messages, systemPrompt: systemPrompt, model: model, continuation: continuation)
+                        try await streamRemote(
+                            messages: messages,
+                            systemPrompt: systemPrompt,
+                            model: model,
+                            continuation: continuation
+                        )
                     }
                     continuation.finish()
                 } catch {
@@ -95,14 +116,21 @@ final class InferenceManager: ObservableObject {
         messages: [Message],
         systemPrompt: String?,
         model: ModelInfo,
-        continuation: AsyncThrowingStream<String, Error>.Continuation
+        continuation: AsyncThrowingStream<String, Error>.Continuation,
+        enableToolCalling: Bool
     ) async throws {
-        // Local inference via llama.swift (GGUF)
+        // Local inference via llama.cpp C API (GGUF)
         guard let context = llamaContext else {
             throw InferenceError.modelNotLoaded
         }
 
-        let prompt = buildPrompt(messages: messages, systemPrompt: systemPrompt)
+        // Build system prompt with tool calling instructions if enabled
+        var fullSystemPrompt = systemPrompt ?? ""
+        if enableToolCalling && MCPClient.shared.isConnected {
+            fullSystemPrompt = ToolCallManager.toolCallingSystemPrompt + "\n\n" + fullSystemPrompt
+        }
+
+        let prompt = buildPrompt(messages: messages, systemPrompt: fullSystemPrompt)
 
         // Tokenize the prompt
         let tokens = try context.tokenize(text: prompt)
@@ -112,6 +140,7 @@ final class InferenceManager: ObservableObject {
 
         // Generate tokens up to max length
         var generatedTokens: [LLMToken] = []
+        var fullOutput = ""
         let maxTokens = 2048
         let eosToken: LLMToken = 2 // common EOS token ID
 
@@ -131,13 +160,63 @@ final class InferenceManager: ObservableObject {
 
             generatedTokens.append(token)
 
-            // Detokenize the new token and yield it
+            // Detokenize the new token, accumulate output, and yield it
             if let text = try? context.detokenize(tokens: [token]) {
+                fullOutput += text
                 continuation.yield(text)
             }
 
             // Feed the sampled token back into the context for next iteration
             try context.decode(tokens: [token])
+        }
+
+        // After generation, check for tool calls if enabled
+        if enableToolCalling && MCPClient.shared.isConnected {
+            let (calls, cleanText) = ToolCallManager.shared.parseToolCalls(from: fullOutput)
+
+            if !calls.isEmpty {
+                // Execute tool calls
+                let results = await ToolCallManager.shared.executeToolCalls(calls)
+
+                // Build follow-up prompt with tool results
+                var followUp = "\n\nTool results:\n"
+                for result in results {
+                    if result.success, let output = result.output {
+                        followUp += "\(result.toolName): \(output)\n"
+                        if let sources = result.sources, !sources.isEmpty {
+                            followUp += "Sources:\n"
+                            for source in sources {
+                                followUp += "  - \(source.title): \(source.url)\n"
+                            }
+                        }
+                    } else {
+                        followUp += "\(result.toolName): Error - \(result.error ?? "unknown error")\n"
+                    }
+                }
+                followUp += "\nBased on the tool results above, provide a complete answer with source citations.\n"
+
+                // Feed follow-up back to the model for final answer
+                let followUpPrompt = prompt + followUp
+                let followUpTokens = try context.tokenize(text: followUpPrompt)
+                try context.decode(tokens: followUpTokens)
+
+                var finalOutput = ""
+                for _ in 0..<maxTokens {
+                    if Task.isCancelled { break }
+                    let token = try context.sample()
+                    if token == eosToken { break }
+                    generatedTokens.append(token)
+                    if let text = try? context.detokenize(tokens: [token]) {
+                        finalOutput += text
+                        continuation.yield(text)
+                    }
+                    try context.decode(tokens: [token])
+                }
+            } else {
+                // No tool calls, replace output with clean text
+                let (_, cleanText) = ToolCallManager.shared.parseToolCalls(from: fullOutput)
+                _ = cleanText
+            }
         }
     }
 
@@ -147,7 +226,7 @@ final class InferenceManager: ObservableObject {
         model: ModelInfo?,
         continuation: AsyncThrowingStream<String, Error>.Continuation
     ) async throws {
-        // Remote inference via HTTP API (Tailscale/LAN or cloud)
+        // Remote inference via HTTP API (Tailscale/LAN or cloud REST bridge)
         guard let model = model else {
             throw InferenceError.noModelSelected
         }
@@ -241,7 +320,7 @@ enum InferenceError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noModelSelected: return "No model selected for inference"
-        case .modelLoadFailed(let msg): return "Failed to load model: \(msg)"
+        case .modelLoadFailed(let msg): return "Failed to load model: \\(msg)"
         case .modelNotLoaded: return "Local model is not loaded"
         case .remoteServerError: return "Remote inference server error"
         case .streamingInterrupted: return "Inference streaming was interrupted"

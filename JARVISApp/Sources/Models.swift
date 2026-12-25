@@ -1,9 +1,7 @@
 import Foundation
-import SwiftData
 
 /// A chat message in a conversation.
-@Model
-final class Message {
+final class Message: Codable, Identifiable {
     var id: UUID
     var text: String
     var isUser: Bool
@@ -27,13 +25,12 @@ final class Message {
 }
 
 /// A conversation containing messages.
-@Model
-final class Conversation {
+final class Conversation: Codable, Identifiable {
     var id: UUID
     var title: String
     var createdAt: Date
     var updatedAt: Date
-    @Relationship(deleteRule: .cascade) var messages: [Message] = []
+    var messages: [Message] = []
     var systemPrompt: String?
     var connectionMode: String?
     var modelId: String?
@@ -110,7 +107,6 @@ struct AnyCodable: Codable {
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        // Simplified: store as string representation
         if let str = try? container.decode(String.self, forKey: .value) {
             self.value = str
         } else if let int = try? container.decode(Int.self, forKey: .value) {

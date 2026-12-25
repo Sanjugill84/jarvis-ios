@@ -31,7 +31,8 @@ final class AppState: ObservableObject {
 
     func initialize() {
         // Restore conversations from persistent memory
-        conversations = memoryManager.loadConversations()
+        memoryManager.loadIntoCache()
+        conversations = memoryManager.allConversations
 
         // Load available models
         availableModels = modelManager.availableModels
@@ -67,13 +68,13 @@ final class AppState: ObservableObject {
     }
 
     func startNewConversation() {
-        let conv = appState.memoryManager.createConversation(title: "New Conversation")
+        let conv = memoryManager.createConversation(title: "New Conversation")
         conversations.insert(conv, at: 0)
         activeConversation = conv
     }
 
     func deleteConversation(_ conv: Conversation) {
-        appState.memoryManager.deleteConversation(conv)
+        memoryManager.deleteConversation(conv)
         conversations.removeAll { $0.id == conv.id }
         if activeConversation?.id == conv.id {
             activeConversation = conversations.first
