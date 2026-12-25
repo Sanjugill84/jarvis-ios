@@ -31,7 +31,7 @@ jobs:
         run: |
           # Download llama.swift as a public tarball (no authentication needed)
           mkdir -p Dependencies
-          curl -fL -s -o llama.swift.tar.gz https://github.com/ggml-org/llama.swift/archive/refs/heads/main.tar.gz
+          curl -fL --retry 5 --retry-delay 10 -s -o llama.swift.tar.gz https://github.com/ggml-org/llama.swift/archive/refs/heads/main.tar.gz
           tar -xzf llama.swift.tar.gz -C Dependencies/
           mv Dependencies/llama.swift-main Dependencies/llama.swift
           rm llama.swift.tar.gz
