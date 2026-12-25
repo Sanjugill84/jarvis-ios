@@ -51,6 +51,7 @@ final class VoiceManager: ObservableObject {
 
         stopListening()
 
+#if os(iOS)
         let audioSession = AVAudioSession.sharedInstance()
         do {
             try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
@@ -59,6 +60,7 @@ final class VoiceManager: ObservableObject {
             print("VoiceManager: Audio session error: \(error)")
             return
         }
+#endif
 
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         guard let recognitionRequest = recognitionRequest else { return }
@@ -96,8 +98,10 @@ final class VoiceManager: ObservableObject {
         recognitionRequest = nil
         isListening = false
 
+#if os(iOS)
         do {
             try AVAudioSession.sharedInstance().setActive(false)
         } catch {}
+#endif
     }
 }
