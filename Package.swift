@@ -8,7 +8,7 @@ let package = Package(
         .iOS("15.0")
     ],
     products: [
-        .library(
+        .executable(
             name: "JARVISApp",
             targets: ["JARVISApp"]),
     ],
