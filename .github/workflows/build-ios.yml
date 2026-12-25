@@ -8,7 +8,7 @@ on:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - name: Checkout repository
@@ -16,7 +16,6 @@ jobs:
 
       - name: Select latest Xcode
         run: |
-          # List available Xcode versions and select the latest
           echo "Available Xcode versions:"
           ls /Applications/Xcode*.app 2>/dev/null || echo "No Xcode apps in /Applications"
           XCODE_PATH=$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)
@@ -37,9 +36,18 @@ jobs:
       - name: Generate Xcode project
         run: swift package generate-xcodeproj
 
+      - name: Set up code signing
+        if: env.APPLE_ID != ''
+        run: |
+          security create-keychain -p "" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "" build.keychain
+          echo "${{ secrets.APPLE_ID_PASSWORD }}" | security add-internet-account -U -x -w -p "" -s "appleid" -a "${{ secrets.APPLE_ID }}" -r "iCloud" build.keychain
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain
+
       - name: Build .app for iOS device
         run: |
-          xcodebuild -scheme JARVISApp -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' archive -archivePath ./build/JARVISApp.xcarchive
+          xcodebuild -scheme JARVISApp -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' archive -archivePath ./build/JARVISApp.xcarchive -allowProvisioningUpdates DEVELOPMENT_TEAM="${{ secrets.DEVELOPMENT_TEAM }}" CODE_SIGN_STYLE=Automatic
 
       - name: Export .ipa
         run: |
