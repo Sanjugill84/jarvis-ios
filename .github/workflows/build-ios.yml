@@ -16,7 +16,16 @@ jobs:
 
       - name: Select latest Xcode
         run: |
-          sudo xcode-select -switch /Applications/Xcode_16.app
+          # List available Xcode versions and select the latest
+          echo "Available Xcode versions:"
+          ls /Applications/Xcode*.app 2>/dev/null || echo "No Xcode apps in /Applications"
+          XCODE_PATH=$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)
+          if [ -n "$XCODE_PATH" ]; then
+            echo "Using Xcode: $XCODE_PATH"
+            sudo xcode-select -switch "$XCODE_PATH"
+          else
+            echo "No Xcode found, using default xcode-select path"
+          fi
           xcodebuild -version
 
       - name: Install dependencies (Swift Package Manager)
