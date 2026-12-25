@@ -4,11 +4,10 @@ import PackageDescription
 let package = Package(
     name: "JARVISApp",
     platforms: [
-        .macOS("13.3"),
-        .iOS("15.0")
+        .iOS("16.4")
     ],
     products: [
-        .executable(
+        .library(
             name: "JARVISApp",
             targets: ["JARVISApp"]),
     ],
@@ -17,7 +16,7 @@ let package = Package(
         .package(path: "./Dependencies/llama.swift"),
     ],
     targets: [
-        .executableTarget(
+        .target(
             name: "JARVISApp",
             dependencies: [
                 .product(name: "LlamaSwift", package: "llama.swift"),
