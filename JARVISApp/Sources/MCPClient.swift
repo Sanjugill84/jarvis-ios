@@ -51,7 +51,7 @@ final class MCPClient: ObservableObject {
     }
 
     /// Try connecting to each candidate URL in sequence until one succeeds.
-    async func connectToJarvisMCP(token: String? = nil) {
+    func connectToJarvisMCP(token: String? = nil) async {
         let candidates = [
             "https://jarvis-ec2.taildddc83.ts.net",   // EC2 VM via Tailscale HTTPS funnel (preferred, port 443)
             "https://kali.tail11a785.ts.net",   // Tailscale HTTPS Serve (fallback, port 443)

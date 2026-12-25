@@ -98,7 +98,7 @@ struct MCPToolResult: Codable {
 
 // MARK: - Type erasure for Codable dictionaries
 
-struct AnyCodable: Codable {
+public struct AnyCodable: Codable {
     let value: Any
 
     init(_ value: Any) {

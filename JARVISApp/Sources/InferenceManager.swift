@@ -20,7 +20,7 @@ final class InferenceManager: ObservableObject {
 
     private init() {}
 
-    deinit {
+    @MainActor deinit {
         unloadModel()
     }
 

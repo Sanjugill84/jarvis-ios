@@ -8,25 +8,6 @@
 
 import Foundation
 
-/// System prompt that instructs the model on how to request tool calls.
-/// The model should emit XML-tagged tool calls which this manager parses.
-public let toolCallingSystemPrompt = """
-You have access to the following tools. When you need to use a tool, emit a tool call in this exact XML format:
-
-<TOOL_CALL>
-<tool>tool_name</tool>
-<arguments>{"param": "value"}</arguments>
-</TOOL_CALL>
-
-Available tools:
-- web_search: Search the web for information. Arguments: {"query": "search query", "max_results": 5}
-- website_fetch: Fetch and read a webpage. Arguments: {"url": "https://example.com"}
-- multi_source_research: Research a topic across multiple sources. Arguments: {"query": "research topic", "max_sources": 3}
-
-Only use tools when the user asks for current information, web research, or facts you don't know.
-Always include source URLs in your answers when using web tools.
-"""
-
 /// A tool call requested by the model during inference.
 public struct ToolCall: Identifiable, Codable {
     public let id: String
@@ -113,6 +94,24 @@ public struct WebSource: Identifiable, Codable {
 public final class ToolCallManager {
     public static let shared = ToolCallManager()
 
+    /// System prompt that instructs the model on how to request tool calls.
+    public static let toolCallingSystemPrompt = """
+You have access to the following tools. When you need to use a tool, emit a tool call in this exact XML format:
+
+<TOOL_CALL>
+<tool>tool_name</tool>
+<arguments>{\"param\": \"value\"}</arguments>
+</TOOL_CALL>
+
+Available tools:
+- web_search: Search the web for information. Arguments: {"query": "search query", "max_results": 5}
+- website_fetch: Fetch and read a webpage. Arguments: {"url": "https://example.com"}
+- multi_source_research: Research a topic across multiple sources. Arguments: {"query": "research topic", "max_sources": 3}
+
+Only use tools when the user asks for current information, web research, or facts you don't know.
+Always include source URLs in your answers when using web tools.
+"""
+
     /// Completed tool call results from the current conversation turn.
     public var completedToolResults: [ToolResult] = []
 
@@ -159,7 +158,9 @@ public final class ToolCallManager {
                     calls.append(call)
 
                     // Add text before this tool call to clean parts
-                    let beforeMatch = text[lastEnd..<match.range.lowerBound]
+                    let startIdx = text.index(text.startIndex, offsetBy: lastEnd)
+                    let endIdx = match.range.lowerBound
+                    let beforeMatch = text[startIdx..<endIdx]
                     if !beforeMatch.isEmpty {
                         cleanParts.append(String(beforeMatch))
                     }
@@ -169,7 +170,8 @@ public final class ToolCallManager {
 
             // Add remaining text after last match
             if lastEnd < text.utf16.count {
-                let afterMatch = text[lastEnd..<text.endIndex]
+                let startIdx = text.index(text.startIndex, offsetBy: lastEnd)
+                let afterMatch = text[startIdx..<text.endIndex]
                 cleanParts.append(String(afterMatch))
             }
         } else {

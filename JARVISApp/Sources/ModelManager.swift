@@ -73,7 +73,7 @@ final class ModelManager: ObservableObject {
         let fileHandle = try FileHandle(forWritingTo: destinationURL)
 
         for try await chunk in asyncBytes {
-            try fileHandle.write(contentsOf: chunk)
+            try fileHandle.write(contentsOf: Data([chunk]))
             received += Int64(chunk.count)
             if expectedLength > 0 {
                 let progress = Double(received) / Double(expectedLength)

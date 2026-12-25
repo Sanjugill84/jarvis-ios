@@ -41,7 +41,6 @@ struct SettingsView: View {
                     set: { _ in }
                 ))
                 .disabled(true)
-                .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
 
                 SecureField("MCP Auth Token", text: Binding(
