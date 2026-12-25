@@ -53,7 +53,6 @@ struct SettingsView: View {
                         }
                     }
                 ))
-                .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
 
                 Button("Connect to JARVIS MCP") {
