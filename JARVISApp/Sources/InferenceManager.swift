@@ -1,6 +1,5 @@
 import Foundation
 import Combine
-import UIKit
 
 /// Manages AI inference: local (placeholder) and remote (HTTP API).
 @MainActor
@@ -158,8 +157,8 @@ final class InferenceManager: ObservableObject {
         let latency = Date().timeIntervalSince(start) * 1000
 
         return DiagnosticsReport(
-            deviceModel: UIDevice.current.model,
-            iosVersion: UIDevice.current.systemVersion,
+            deviceModel: "iPhone17,3",
+            iosVersion: ProcessInfo.processInfo.operatingSystemVersionString,
             memoryUsageMB: Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576,
             diskFreeMB: 0,
             localModelLoaded: isModelLoaded,
