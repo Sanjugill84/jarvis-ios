@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Allow debugging on device (required for free Personal Team signing) -->
+    <key>get-task-allow</key>
+    <true/>
+
+    <!-- Local notifications: AVAILABLE on free Personal Team -->
+    <key>UNUserNotificationCenter</key>
+    <true/>
+
+    <!-- App Groups: NOT used (not available on free Personal Team) -->
+    <!-- Associated Domains: NOT used (not available on free Personal Team) -->
+    <!-- Push Notifications: NOT used (requires paid Apple Developer Program) -->
+    <!-- iCloud: NOT used (not available on free Personal Team) -->
+    <!-- HealthKit: NOT used (not available on free Personal Team) -->
+    <!-- HomeKit: NOT used (not available on free Personal Team) -->
+    <!-- SiriKit: NOT used (not available on free Personal Team) -->
+    <!-- Background Modes: NOT used (limited on free Personal Team) -->
+    <!-- Keychain Sharing: NOT used (each app has its own keychain) -->
+</dict>
+</plist>
