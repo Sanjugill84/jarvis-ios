@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 
 /// Manages AI inference: local (placeholder) and remote (HTTP API).
 @MainActor
@@ -48,7 +49,7 @@ final class InferenceManager: ObservableObject {
         messages: [Message],
         systemPrompt: String?,
         model: ModelInfo?,
-        connectionMode: AppState.ConnectionMode
+        connectionMode: ConnectionMode
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
             Task {
@@ -84,7 +85,6 @@ final class InferenceManager: ObservableObject {
             "from the GGUF model \(model.name) running on-device via the A19 Neural Engine."
 
         for word in response.split(separator: " ", omittingEmptySubsequences: true) {
-            if continuation.isCancelled { break }
             try await Task.sleep(nanoseconds: 50_000_000) // 50ms per word
             continuation.yield(word + " ")
         }
@@ -126,7 +126,6 @@ final class InferenceManager: ObservableObject {
         }
 
         for try await line in stream.lines {
-            if continuation.isCancelled { break }
             if line.hasPrefix("data: ") {
                 let dataStr = String(line.dropFirst(6))
                 if dataStr == "[DONE]" { break }

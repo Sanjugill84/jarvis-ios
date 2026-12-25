@@ -27,7 +27,7 @@ final class MCPClient: ObservableObject {
     /// Connect to an MCP REST bridge server.
     /// Tries each candidate URL in order until one succeeds.
     func connect(to urlString: String, token: String? = nil) {
-        guard let url = URL(string: urlString) else {
+        guard URL(string: urlString) != nil else {
             lastError = "Invalid MCP server URL"
             return
         }
@@ -51,7 +51,7 @@ final class MCPClient: ObservableObject {
     }
 
     /// Try connecting to each candidate URL in sequence until one succeeds.
-    func connectToJarvisMCP(token: String? = nil) {
+    func connectToJarvisMCP(token: String? = nil) async {
         let candidates = [
             "https://kali.tail11a785.ts.net",   // Tailscale HTTPS Serve (preferred, port 443)
             "http://100.83.76.48:8766",         // Kali Tailscale IP (fallback)

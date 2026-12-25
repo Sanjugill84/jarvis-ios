@@ -58,7 +58,9 @@ struct SettingsView: View {
                 .autocorrectionDisabled()
 
                 Button("Connect to JARVIS MCP") {
-                    appState.mcpClient.connectToJarvisMCP(token: MCPKeychain.load())
+                    Task {
+                        await appState.mcpClient.connectToJarvisMCP(token: MCPKeychain.load())
+                    }
                 }
                 .disabled(appState.mcpConnected)
 
