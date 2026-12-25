@@ -6,22 +6,19 @@ struct SettingsView: View {
     @EnvironmentObject var appState: AppState
 
     var body: some View {
-        let voiceEnabled = appState.voiceEnabled
-        let isListening = appState.voiceManager.isListening
-
         List {
             Section("Voice") {
                 HStack {
                     Text("Enable Voice")
                     Spacer()
-                    Text(voiceEnabled ? "On" : "Off")
-                        .foregroundColor(voiceEnabled ? .green : .secondary)
+                    Text(appState.voiceEnabled ? "On" : "Off")
+                        .foregroundColor(appState.voiceEnabled ? .green : .secondary)
                 }
                 HStack {
                     Text("Voice Chat Mode")
                     Spacer()
-                    Text(isListening ? "Listening" : "Idle")
-                        .foregroundColor(isListening ? .red : .secondary)
+                    Text(appState.voiceManager.isListening ? "Listening" : "Idle")
+                        .foregroundColor(appState.voiceManager.isListening ? .red : .secondary)
                 }
                 .disabled(true)
                 Text("Speech synthesis and recognition via AVFoundation")
@@ -44,6 +41,8 @@ struct SettingsView: View {
                     set: { _ in }
                 ))
                 .disabled(true)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
 
                 SecureField("MCP Auth Token", text: Binding(
                     get: { MCPKeychain.load() ?? "" },
@@ -55,11 +54,11 @@ struct SettingsView: View {
                         }
                     }
                 ))
-                .autocapitalization(.never)
+                .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
 
                 Button("Connect to JARVIS MCP") {
-                    appState.mcpClient.connectToJarvisMCP(token: MCPClient.authToken)
+                    appState.mcpClient.connectToJarvisMCP(token: MCPKeychain.load())
                 }
                 .disabled(appState.mcpConnected)
 
@@ -110,8 +109,6 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
-#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-#endif
     }
 }
