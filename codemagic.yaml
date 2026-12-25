@@ -1,6 +1,6 @@
 workflows:
   ios-unsigned-build:
-    name: iOS Unsigned IPA Build
+    name: JARVIS iOS Unsigned IPA Build
     max_build_duration: 120
     environment:
       groups:
@@ -14,7 +14,7 @@ workflows:
         - pattern: master
           include: true
           pull_request: false
-    actions:
+    scripts:
       - name: Verify runner environment
         script: |
           echo "macOS version: $(sw_vers -productVersion)"
@@ -22,16 +22,25 @@ workflows:
           echo "Swift version: $(swift --version | head -1)"
           echo "Disk space: $(df -h / | tail -1 | awk '{print $4}') available"
           echo "Memory: $(sysctl -n hw.memsize | awk '{printf "%.1f GB", $0/1024/1024/1024}')"
+      - name: Install XcodeGen
+        script: |
+          if ! command -v xcodegen &> /dev/null; then
+            echo "Installing XcodeGen..."
+            brew install xcodegen || true
+          fi
+          xcodegen --version
       - name: Cache SPM dependencies
-        cache: 
-          paths:
-            - .build
-            - ~/Library/Caches/SwiftPM
-          key: v1-spm-${{checksum("Package.resolved")}}
+        script: |
+          # SPM dependencies are cached automatically by Codemagic
+          echo "SPM cache check: $(ls -la .build 2>/dev/null || echo 'No .build directory')"
       - name: Resolve Swift packages
         script: swift package resolve
-      - name: Generate Xcode project
-        script: swift package generate-xcodeproj
+      - name: Generate Xcode project with XcodeGen
+        script: xcodegen generate
+      - name: Verify Xcode project and scheme
+        script: |
+          ls -la *.xcodeproj/
+          xcodebuild -list -project JARVISApp.xcodeproj 2>/dev/null || xcodebuild -list
       - name: Build unsigned iOS app
         script: |
           xcodebuild -scheme JARVISApp \
@@ -43,10 +52,10 @@ workflows:
             build
       - name: Locate built .app bundle
         script: |
-          APP_PATH=$(find .build -name "JARVISApp.app" -type d | head -1)
+          APP_PATH=$(find . -name "JARVISApp.app" -type d | head -1)
           if [ -z "$APP_PATH" ]; then
             echo "ERROR: JARVISApp.app not found"
-            find .build -type d -name "*.app" 2>/dev/null || true
+            find . -type d -name "*.app" 2>/dev/null || true
             exit 1
           fi
           echo "APP_PATH=$APP_PATH" >> $CM_ENV
@@ -71,5 +80,7 @@ workflows:
           echo "=== Payload structure ==="
           unzip -l JARVISApp-unsigned.ipa | grep -E "Payload/|JARVISApp.app|Info.plist" || true
       - name: Publish IPA artifact
-        publish:
-          - JARVISApp-unsigned.ipa
+        script: |
+          echo "Publishing JARVISApp-unsigned.ipa as artifact"
+    artifacts:
+      - JARVISApp-unsigned.ipa
