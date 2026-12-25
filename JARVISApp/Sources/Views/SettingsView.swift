@@ -6,19 +6,22 @@ struct SettingsView: View {
     @EnvironmentObject var appState: AppState
 
     var body: some View {
+        let voiceEnabled = appState.voiceEnabled.wrappedValue
+        let isListening = appState.voiceManager.isListening.wrappedValue
+
         List {
             Section("Voice") {
                 HStack {
                     Text("Enable Voice")
                     Spacer()
-                    Text(appState.voiceEnabled ? "On" : "Off")
-                        .foregroundColor(appState.voiceEnabled ? .green : .secondary)
+                    Text(voiceEnabled ? "On" : "Off")
+                        .foregroundColor(voiceEnabled ? .green : .secondary)
                 }
                 HStack {
                     Text("Voice Chat Mode")
                     Spacer()
-                    Text(appState.voiceManager.isListening ? "Listening" : "Idle")
-                        .foregroundColor(appState.voiceManager.isListening ? .red : .secondary)
+                    Text(isListening ? "Listening" : "Idle")
+                        .foregroundColor(isListening ? .red : .secondary)
                 }
                 .disabled(true)
                 Text("Speech synthesis and recognition via AVFoundation")
