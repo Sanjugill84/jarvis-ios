@@ -35,8 +35,14 @@ struct SettingsView: View {
                 .disabled(true)
 
                 SecureField("MCP Auth Token", text: Binding(
-                    get: { MCPClient.authToken ?? "" },
-                    set: { MCPClient.authToken = $0 }
+                    get: { MCPKeychain.load() ?? "" },
+                    set: { newValue in
+                        if newValue.isEmpty {
+                            MCPKeychain.delete()
+                        } else {
+                            MCPKeychain.store(newValue)
+                        }
+                    }
                 ))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

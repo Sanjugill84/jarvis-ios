@@ -31,20 +31,6 @@
 				<key>NSRequiresCertificateTransparency</key>
 				<false/>
 			</dict>
-			<key>100.83.76.48</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
-				<key>NSIncludesSubdomains</key>
-				<true/>
-			</dict>
-			<key>192.168.0.198</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
-				<key>NSIncludesSubdomains</key>
-				<true/>
-			</dict>
 		</dict>
 	</dict>
 	<key>LSRequiresIPhoneOS</key>

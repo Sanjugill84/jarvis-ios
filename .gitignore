@@ -1,0 +1,43 @@
+# JARVIS iOS App — .gitignore
+
+# Credentials and secrets
+.env
+.env.*
+*.env
+secrets/
+*.key
+*.pem
+*.p12
+*.cert
+*.mobileprovision
+
+# macOS / Xcode
+.DS_Store
+*.xcuserstate
+xcuserdata/
+*.xccheckout
+build/
+DerivedData/
+*.xcscmblueprint
+
+# Swift Package Manager
+.build/
+.checkouts/
+Package.resolved
+
+# iOS build artifacts
+*.ipa
+*.app
+*.dSYM
+
+# Swift
+.swiftpm/
+
+# Logs
+*.log
+verify-system.sh
+rest_bridge.py
+
+# Temporary
+*.tmp
+*.temp

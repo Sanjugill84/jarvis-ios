@@ -169,8 +169,8 @@ final class MCPClient: ObservableObject {
         request.timeoutInterval = requestTimeout
         request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
 
-        // Send auth token if configured
-        if let token = MCPClient.authToken, !token.isEmpty {
+        // Send auth token from Keychain if configured
+        if let token = MCPKeychain.load(), !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
@@ -197,8 +197,7 @@ final class MCPClient: ObservableObject {
         }
     }
 
-    /// Stored auth token for MCP bridge requests.
-    static var authToken: String? = nil
+    /// Stored auth token for MCP bridge requests — kept in iOS Keychain via MCPKeychain.
 }
 
 /// Error codes specific to HTTP/status handling.
