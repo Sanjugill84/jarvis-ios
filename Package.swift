@@ -17,11 +17,12 @@ let package = Package(
         .package(path: "./Dependencies/llama.swift"),
     ],
     targets: [
-        .target(
+        .executableTarget(
             name: "JARVISApp",
             dependencies: [
                 .product(name: "LlamaSwift", package: "llama.swift"),
             ],
-            path: "JARVISApp/Sources"),
+            path: "JARVISApp/Sources"
+        ),
     ]
 )
