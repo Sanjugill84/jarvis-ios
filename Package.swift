@@ -1,11 +1,14 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+let macOSVersion: SupportedPlatform.MacOSVersion = .v13_3
+let iOSVersion: SupportedPlatform.iOSVersion = .v15
+
 let package = Package(
     name: "JARVISApp",
     platforms: [
-        SupportedPlatform.macOS(SupportedPlatform.MacOSVersion.v13_3),
-        SupportedPlatform.iOS(SupportedPlatform.iOSVersion.v15)
+        SupportedPlatform.macOS(macOSVersion),
+        SupportedPlatform.iOS(iOSVersion)
     ],
     products: [
         .library(
