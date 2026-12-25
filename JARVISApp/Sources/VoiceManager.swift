@@ -1,11 +1,10 @@
 import Foundation
-import AVFoundation
+@preconcurrency import AVFoundation
 import Speech
 
 /// Voice interaction: text-to-speech and speech-to-text using AVFoundation.
 @MainActor
 final class VoiceManager: ObservableObject {
-    static let shared = VoiceManager()
 
     @Published var isSpeaking = false
     @Published var isListening = false
