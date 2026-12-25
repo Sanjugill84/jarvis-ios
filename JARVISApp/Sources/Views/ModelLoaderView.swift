@@ -82,9 +82,10 @@ struct ModelLoaderView: View {
             TextField("Model URL", text: $downloadURLText)
             Button("Cancel", role: .cancel) { }
             Button("Download") {
+                let urlText = downloadURLText
                 Task {
                     try? await appState.modelManager.downloadModel(
-                        from: downloadURLText, modelId: downloadURLText.lastPathComponent)
+                        from: urlText, modelId: urlText.lastPathComponent)
                 }
             }
         } message: {
