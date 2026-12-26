@@ -77,13 +77,9 @@ struct MCPView: View {
                     Button("Call Tool") {
                         isCalling = true
                         Task {
-                            do {
-                                let args = parseJSONArguments(toolArguments)
-                                let result = await appState.mcpClient.callTool(tool.name, arguments: args)
-                                toolResult = result.output ?? result.error ?? "No output"
-                            } catch {
-                                toolResult = "Error: \(error.localizedDescription)"
-                            }
+                            let args = parseJSONArguments(toolArguments)
+                            let result = await appState.mcpClient.callTool(tool.name, arguments: args)
+                            toolResult = result.output ?? result.error ?? "No output"
                             isCalling = false
                         }
                     }

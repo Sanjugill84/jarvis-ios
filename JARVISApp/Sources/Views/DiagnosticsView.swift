@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// System diagnostics: model status, MCP connection, network, inference latency.
 struct DiagnosticsView: View {

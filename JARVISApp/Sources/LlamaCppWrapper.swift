@@ -33,7 +33,7 @@ public final class LLMModel {
     /// - Parameter path: Filesystem path to a .gguf model file.
     /// - Throws: LlamaError if the model cannot be loaded.
     public init(path: String) throws {
-        var params = llama_model_default_params()
+        let params = llama_model_default_params()
         guard let model = llama_model_load_from_file(path, params) else {
             throw LlamaError.modelLoadFailed(path: path)
         }
@@ -58,6 +58,8 @@ public final class LLMContext {
     public let model: LLMModel
     /// The vocabulary for this context (retained for tokenization/detokenization).
     public let vocab: OpaquePointer
+    /// Next KV-cache position to use when decoding tokens.
+    private var nextPosition: llama_pos = 0
 
     /// Create an inference context from a model.
     /// - Parameters:
@@ -90,9 +92,18 @@ public final class LLMContext {
     /// - Throws: LlamaError if tokenization fails.
     public func tokenize(text: String, addBos: Bool = true) throws -> [LLMToken] {
         let cText = text.nulTerminatedUTF8
-        var tokens = [LLMToken](repeating: 0, count: text.utf8.count + 4)
-        let count = cText.withUnsafeBufferPointer { ptr in
+        var tokens = [LLMToken](repeating: 0, count: max(16, text.utf8.count + 4))
+        var count = cText.withUnsafeBufferPointer { ptr in
             llama_tokenize(vocab, ptr.baseAddress!, Int32(ptr.count), &tokens, Int32(tokens.count), addBos, false)
+        }
+        if count < 0 {
+            // llama_tokenize returns the negative of the required capacity.
+            let needed = Int(-count)
+            guard needed > 0 else { throw LlamaError.tokenizationFailed }
+            tokens = [LLMToken](repeating: 0, count: needed)
+            count = cText.withUnsafeBufferPointer { ptr in
+                llama_tokenize(vocab, ptr.baseAddress!, Int32(ptr.count), &tokens, Int32(tokens.count), addBos, false)
+            }
         }
         if count < 0 {
             throw LlamaError.tokenizationFailed
@@ -107,38 +118,78 @@ public final class LLMContext {
     /// - Returns: The detokenized text string.
     /// - Throws: LlamaError if detokenization fails.
     public func detokenize(tokens: [LLMToken], addBos: Bool = false) throws -> String {
-        var text = [CChar](repeating: 0, count: tokens.count * 4 + 1)
-        let count = tokens.withUnsafeBufferPointer { ptr in
+        guard !tokens.isEmpty else { return "" }
+        var text = [CChar](repeating: 0, count: max(16, tokens.count * 4 + 1))
+        var count = tokens.withUnsafeBufferPointer { ptr in
             llama_detokenize(vocab, ptr.baseAddress!, Int32(tokens.count), &text, Int32(text.count), false, false)
+        }
+        if count < 0 {
+            // llama_detokenize returns the negative of the required capacity.
+            let needed = Int(-count)
+            guard needed > 0 else { throw LlamaError.detokenizationFailed }
+            text = [CChar](repeating: 0, count: needed)
+            count = tokens.withUnsafeBufferPointer { ptr in
+                llama_detokenize(vocab, ptr.baseAddress!, Int32(tokens.count), &text, Int32(text.count), false, false)
+            }
         }
         if count < 0 {
             throw LlamaError.detokenizationFailed
         }
-        return String(cString: text)
+        let bytes = text[0..<Int(count)].map { UInt8(bitPattern: $0) }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
-    // MARK: - Encoding (prompt evaluation)
+    // MARK: - Decoding (prompt evaluation + token generation)
 
-    /// Encode (evaluate) a batch of tokens through the model.
+    /// Clear the KV cache and reset position tracking.
+    /// Call before starting a fresh conversation turn or prompt.
+    public func reset() {
+        if let mem = llama_get_memory(pointer) {
+            llama_memory_clear(mem, true)
+        }
+        nextPosition = 0
+    }
+
+    /// Evaluate (decode) a batch of tokens through the model using the
+    /// b13368 extended-batch API (llama_process + llama_batch_ext_*).
+    /// Positions are tracked sequentially in `nextPosition`.
     /// - Parameter tokens: The tokens to evaluate.
-    /// - Throws: LlamaError if encoding fails.
-    public func encode(tokens: [LLMToken]) throws {
-        var batch = llama_batch_ext_init(Int32(tokens.count), 0, 1)
-        defer { llama_batch_ext_free(&batch) }
+    /// - Throws: LlamaError if decoding fails.
+    public func decode(tokens: [LLMToken]) throws {
+        guard !tokens.isEmpty else { return }
+        guard let batch = llama_batch_ext_init(pointer) else {
+            throw LlamaError.decodeFailed(code: -1)
+        }
+        defer { llama_batch_ext_free(batch) }
 
         for (i, token) in tokens.enumerated() {
-            batch.token[i] = token
-            batch.pos[i] = Int32(i)
-            batch.seq_id[i] = Int32(0)
-            batch.n_seq_id[i] = 1
-            batch.logits[i] = (i == tokens.count - 1) ? 1 : 0
+            let idx = llama_batch_ext_add_token(batch, 0, token)
+            if idx < 0 {
+                throw LlamaError.decodeFailed(code: Int(idx))
+            }
+            var pos: llama_pos = nextPosition + llama_pos(i)
+            if !llama_batch_ext_set_pos(batch, idx, &pos) {
+                throw LlamaError.decodeFailed(code: -1)
+            }
         }
-        batch.n_tokens = Int32(tokens.count)
+        let lastIdx = Int32(tokens.count - 1)
+        _ = llama_batch_ext_set_output_logits(batch, lastIdx, true)
 
-        let result = llama_encode(pointer, batch)
+        let result = llama_process(pointer, LLAMA_PROCESS_TYPE_DECODE, batch)
         if result != 0 {
             throw LlamaError.decodeFailed(code: Int(result))
         }
+        nextPosition += llama_pos(tokens.count)
+    }
+
+    /// Whether a token marks end of generation (EOS/EOT/other end-of-generation tokens).
+    public func isEndOfGeneration(_ token: LLMToken) -> Bool {
+        llama_vocab_is_eog(vocab, token)
+    }
+
+    /// Backwards-compatible alias for `decode(tokens:)`.
+    public func encode(tokens: [LLMToken]) throws {
+        try decode(tokens: tokens)
     }
 
     // MARK: - Sampling (greedy / argmax)
@@ -147,7 +198,7 @@ public final class LLMContext {
     /// - Returns: The sampled LLMToken.
     /// - Throws: LlamaError if sampling fails.
     public func sample() throws -> LLMToken {
-        guard let logits = llama_get_logits(pointer) else {
+        guard let logits = llama_get_logits_ith(pointer, -1) else {
             throw LlamaError.decodeFailed(code: -1)
         }
         let nVocab = Int(llama_vocab_n_tokens(vocab))
@@ -228,32 +279,33 @@ public enum LlamaError: Error, LocalizedError {
 private extension String {
     /// The UTF-8 bytes of the string with a null terminator.
     var nulTerminatedUTF8: [CChar] {
-        var bytes = self.utf8CString
-        // utf8CString already includes a null terminator
-        return bytes
+        Array(self.utf8CString)
     }
 }
 
-// MARK: - C function declarations (imported from the "llama" module)
+// MARK: - C API reference (imported from the "llama" module)
 
-/// These functions are imported from the llama.cpp C module via
-// @_exported @preconcurrency import llama in LlamaSwift.
-// They are declared here for documentation purposes; the actual
-// implementations are provided by the llama binary target.
+// These declarations document the llama.cpp b13368 C API used above. The
+// actual symbols come from the llama-cpp XCFramework through LlamaSwift.
 //
-//   public func llama_model_load_from_file(_ path: UnsafePointer<CChar>, _ params: llama_model_params) -> OpaquePointer?
-//   public func llama_model_free(_ model: OpaquePointer)
-//   public func llama_init_from_model(_ model: OpaquePointer, _ params: llama_context_params) -> OpaquePointer?
-//   public func llama_free(_ ctx: OpaquePointer)
-//   public func llama_model_default_params() -> llama_model_params
-//   public func llama_context_default_params() -> llama_context_params
-//   public func llama_model_get_vocab(_ model: OpaquePointer) -> OpaquePointer?
-//   public func llama_tokenize(_ vocab: OpaquePointer, _ text: UnsafePointer<CChar>, _ text_len: Int32, _ tokens: UnsafeMutablePointer<llama_token>, _ n_tokens_max: Int32, _ add_special: Bool, _ parse_special: Bool) -> Int32
-//   public func llama_detokenize(_ vocab: OpaquePointer, _ tokens: UnsafePointer<llama_token>, _ n_tokens: Int32, _ text: UnsafeMutablePointer<CChar>, _ text_len_max: Int32, _ remove_special: Bool, _ unparse_special: Bool) -> Int32
-//   public func llama_encode(_ ctx: OpaquePointer, _ batch: llama_batch_ext) -> Int32
-//   public func llama_batch_ext_init(_ n_tokens: Int32, _ embd: Int32, _ n_seq_max: Int32) -> llama_batch_ext
-//   public func llama_batch_ext_free(_ batch: UnsafeMutablePointer<llama_batch_ext>)
-//   public func llama_get_logits(_ ctx: OpaquePointer) -> UnsafeMutablePointer<Float>?
-//   public func llama_vocab_n_tokens(_ vocab: OpaquePointer) -> Int32
-//   public func llama_vocab_bos(_ vocab: OpaquePointer) -> LLMToken
-//   public func llama_vocab_eos(_ vocab: OpaquePointer) -> LLMToken
+//   llama_model_default_params() -> llama_model_params
+//   llama_model_load_from_file(path: UnsafePointer<CChar>, params: llama_model_params) -> OpaquePointer?
+//   llama_model_free(model: OpaquePointer)
+//   llama_context_default_params() -> llama_context_params
+//   llama_init_from_model(model: OpaquePointer, params: llama_context_params) -> OpaquePointer?
+//   llama_free(ctx: OpaquePointer)
+//   llama_model_get_vocab(model: OpaquePointer) -> OpaquePointer?
+//   llama_tokenize(vocab, text, text_len, tokens, n_tokens_max, add_special, parse_special) -> Int32
+//   llama_detokenize(vocab, tokens, n_tokens, text, text_len_max, remove_special, unparse_special) -> Int32
+//   llama_batch_ext_init(ctx: OpaquePointer) -> OpaquePointer?
+//   llama_batch_ext_free(batch: OpaquePointer)
+//   llama_batch_ext_add_token(batch, seq_id, id) -> Int32
+//   llama_batch_ext_set_pos(batch, idx, pos) -> Bool
+//   llama_batch_ext_set_output_logits(batch, idx, value) -> Bool
+//   llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch) -> Int32
+//   llama_get_logits_ith(ctx, i) -> UnsafeMutablePointer<Float>?
+//   llama_get_memory(ctx) -> llama_memory_t
+//   llama_memory_clear(mem, data: Bool)
+//   llama_vocab_n_tokens(vocab) -> Int32
+//   llama_vocab_is_eog(vocab, token) -> Bool
+//   llama_vocab_eos(vocab) -> llama_token

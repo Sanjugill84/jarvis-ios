@@ -1,6 +1,9 @@
 import Foundation
 import Combine
 import LlamaSwift
+#if os(iOS)
+import UIKit
+#endif
 
 /// Manages AI inference: local (GGUF via llama.cpp) and remote (HTTP API).
 /// Supports tool calling: the local model can request web search, website fetch,
@@ -40,7 +43,7 @@ final class InferenceManager: ObservableObject {
             }
             isModelLoaded = true
         } catch {
-            print("InferenceManager: failed to load model: \\(error)")
+            print("InferenceManager: failed to load model: \(error)")
         }
 
         isLoading = false
@@ -55,7 +58,7 @@ final class InferenceManager: ObservableObject {
         let context = try LLMContext(model: model)
         self.llamaContext = context
 
-        print("InferenceManager: loaded local GGUF model from \\(url.path)")
+        print("InferenceManager: loaded local GGUF model from \(url.path)")
     }
 
     func unloadModel() {
@@ -135,14 +138,14 @@ final class InferenceManager: ObservableObject {
         // Tokenize the prompt
         let tokens = try context.tokenize(text: prompt)
 
-        // Decode the prompt tokens
+        // Start a fresh turn: clear KV cache, then decode the prompt tokens
+        context.reset()
         try context.decode(tokens: tokens)
 
         // Generate tokens up to max length
         var generatedTokens: [LLMToken] = []
         var fullOutput = ""
         let maxTokens = 2048
-        let eosToken: LLMToken = 2 // common EOS token ID
 
         for _ in 0..<maxTokens {
             // Check for cancellation
@@ -153,8 +156,8 @@ final class InferenceManager: ObservableObject {
             // Sample the next token
             let token = try context.sample()
 
-            // Stop on EOS
-            if token == eosToken {
+            // Stop on end-of-generation token
+            if context.isEndOfGeneration(token) {
                 break
             }
 
@@ -198,13 +201,14 @@ final class InferenceManager: ObservableObject {
                 // Feed follow-up back to the model for final answer
                 let followUpPrompt = prompt + followUp
                 let followUpTokens = try context.tokenize(text: followUpPrompt)
+                context.reset()
                 try context.decode(tokens: followUpTokens)
 
                 var finalOutput = ""
                 for _ in 0..<maxTokens {
                     if Task.isCancelled { break }
                     let token = try context.sample()
-                    if token == eosToken { break }
+                    if context.isEndOfGeneration(token) { break }
                     generatedTokens.append(token)
                     if let text = try? context.detokenize(tokens: [token]) {
                         finalOutput += text
@@ -320,7 +324,7 @@ enum InferenceError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noModelSelected: return "No model selected for inference"
-        case .modelLoadFailed(let msg): return "Failed to load model: \\(msg)"
+        case .modelLoadFailed(let msg): return "Failed to load model: \(msg)"
         case .modelNotLoaded: return "Local model is not loaded"
         case .remoteServerError: return "Remote inference server error"
         case .streamingInterrupted: return "Inference streaming was interrupted"

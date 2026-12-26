@@ -2,13 +2,17 @@ name: Build JARVIS iOS App
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   workflow_dispatch:
+
+concurrency:
+  group: jarvis-ios-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -17,45 +21,70 @@ jobs:
       - name: Select latest Xcode
         run: |
           echo "Available Xcode versions:"
-          ls /Applications/Xcode*.app 2>/dev/null || echo "No Xcode apps in /Applications"
-          XCODE_PATH=$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          XCODE_PATH=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$XCODE_PATH" ]; then
             echo "Using Xcode: $XCODE_PATH"
             sudo xcode-select -switch "$XCODE_PATH"
-          else
-            echo "No Xcode found, using default xcode-select path"
           fi
           xcodebuild -version
+          echo "macOS: $(sw_vers -productVersion)"
 
-      - name: Install dependencies (Swift Package Manager)
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Resolve Swift packages
         run: swift package resolve
 
-      - name: Build for iOS (release)
-        run: swift build -c release --target JARVISApp
-
       - name: Generate Xcode project
-        run: swift package generate-xcodeproj
+        run: xcodegen generate
 
-      - name: Set up code signing
-        if: env.APPLE_ID != ''
+      - name: Build unsigned iOS app
         run: |
-          security create-keychain -p "" build.keychain
-          security default-keychain -s build.keychain
-          security unlock-keychain -p "" build.keychain
-          echo "${{ secrets.APPLE_ID_PASSWORD }}" | security add-internet-account -U -x -w -p "" -s "appleid" -a "${{ secrets.APPLE_ID }}" -r "iCloud" build.keychain
-          security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain
+          set -o pipefail
+          xcodebuild \
+            -project JARVISApp.xcodeproj \
+            -scheme JARVISApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build
 
-      - name: Build .app for iOS device
+      - name: Package unsigned IPA
         run: |
-          xcodebuild -scheme JARVISApp -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' archive -archivePath ./build/JARVISApp.xcarchive -allowProvisioningUpdates DEVELOPMENT_TEAM="${{ secrets.DEVELOPMENT_TEAM }}" CODE_SIGN_STYLE=Automatic
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name 'JARVISApp.app' -type d | head -1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: JARVISApp.app not found"
+            find build -name '*.app' -type d 2>/dev/null || true
+            exit 1
+          fi
+          echo "APP_PATH=$APP_PATH"
+          rm -rf Payload JARVISApp-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/JARVISApp.app
+          zip -r -X JARVISApp-unsigned.ipa Payload/
+          shasum -a 256 JARVISApp-unsigned.ipa
+          unzip -l JARVISApp-unsigned.ipa
 
-      - name: Export .ipa
+      - name: Verify IPA structure
         run: |
-          mkdir -p ./build/export
-          xcodebuild -exportArchive -archivePath ./build/JARVISApp.xcarchive -exportOptionsPlist ./ExportOptions.plist -exportPath ./build/export
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/JARVISApp.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" Payload/JARVISApp.app/Info.plist
+          file Payload/JARVISApp.app/JARVIS || file Payload/JARVISApp.app/JARVISApp || true
+          codesign -dv Payload/JARVISApp.app 2>&1 || true
 
-      - name: Upload .ipa artifact
+      - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: JARVISApp-ipa
-          path: ./build/export/*.ipa
+          name: JARVISApp-unsigned-ipa-${{ github.run_id }}
+          path: JARVISApp-unsigned.ipa
+          if-no-files-found: error

@@ -72,9 +72,25 @@ final class ModelManager: ObservableObject {
         var received: Int64 = 0
         let fileHandle = try FileHandle(forWritingTo: destinationURL)
 
-        for try await chunk in asyncBytes {
-            try fileHandle.write(contentsOf: Data([chunk]))
-            received += Int64(chunk.count)
+        var buffer = Data()
+        buffer.reserveCapacity(65536)
+        for try await byte in asyncBytes {
+            buffer.append(byte)
+            if buffer.count >= 65536 {
+                try fileHandle.write(contentsOf: buffer)
+                received += Int64(buffer.count)
+                buffer.removeAll(keepingCapacity: true)
+                if expectedLength > 0 {
+                    let progress = Double(received) / Double(expectedLength)
+                    await MainActor.run {
+                        self.downloadsInProgress[modelId] = progress
+                    }
+                }
+            }
+        }
+        if !buffer.isEmpty {
+            try fileHandle.write(contentsOf: buffer)
+            received += Int64(buffer.count)
             if expectedLength > 0 {
                 let progress = Double(received) / Double(expectedLength)
                 await MainActor.run {

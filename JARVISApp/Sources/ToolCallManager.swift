@@ -129,7 +129,7 @@ Always include source URLs in your answers when using web tools.
         let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators, .caseInsensitive])
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
 
-        var lastEnd = 0
+        var lastEnd = text.startIndex
         var cleanParts: [String] = []
 
         if let matches = regex?.matches(in: text, options: [], range: range) {
@@ -158,20 +158,20 @@ Always include source URLs in your answers when using web tools.
                     calls.append(call)
 
                     // Add text before this tool call to clean parts
-                    let startIdx = text.index(text.startIndex, offsetBy: lastEnd)
-                    let endIdx = match.range.lowerBound
-                    let beforeMatch = text[startIdx..<endIdx]
-                    if !beforeMatch.isEmpty {
-                        cleanParts.append(String(beforeMatch))
+                    let endIdx = Range(match.range, in: text)?.lowerBound ?? text.endIndex
+                    if lastEnd < endIdx {
+                        let beforeMatch = text[lastEnd..<endIdx]
+                        if !beforeMatch.isEmpty {
+                            cleanParts.append(String(beforeMatch))
+                        }
                     }
-                    lastEnd = match.range.upperBound
+                    lastEnd = Range(match.range, in: text)?.upperBound ?? text.endIndex
                 }
             }
 
             // Add remaining text after last match
-            if lastEnd < text.utf16.count {
-                let startIdx = text.index(text.startIndex, offsetBy: lastEnd)
-                let afterMatch = text[startIdx..<text.endIndex]
+            if lastEnd < text.endIndex {
+                let afterMatch = text[lastEnd..<text.endIndex]
                 cleanParts.append(String(afterMatch))
             }
         } else {

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Model management: view, download, import, and select AI models.
 struct ModelLoaderView: View {

@@ -101,11 +101,11 @@ struct MCPToolResult: Codable {
 public struct AnyCodable: Codable {
     let value: Any
 
-    init(_ value: Any) {
+    public init(_ value: Any) {
         self.value = value
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         if let str = try? container.decode(String.self, forKey: .value) {
             self.value = str
@@ -118,7 +118,7 @@ public struct AnyCodable: Codable {
         }
     }
 
-    func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         if let str = value as? String {
             try container.encode(str, forKey: .value)

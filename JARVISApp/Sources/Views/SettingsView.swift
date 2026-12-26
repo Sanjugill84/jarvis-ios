@@ -47,9 +47,9 @@ struct SettingsView: View {
                     get: { MCPKeychain.load() ?? "" },
                     set: { newValue in
                         if newValue.isEmpty {
-                            MCPKeychain.delete()
+                            _ = MCPKeychain.delete()
                         } else {
-                            MCPKeychain.store(newValue)
+                            _ = MCPKeychain.store(newValue)
                         }
                     }
                 ))
@@ -109,6 +109,8 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+#endif
     }
 }
