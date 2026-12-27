@@ -1,6 +1,5 @@
 name: JARVISApp
 options:
-  bundleIdPrefix: com.sanju
   deploymentTarget:
     iOS: 17.0
   createIntermediateGroups: true
@@ -8,6 +7,8 @@ options:
 settings:
   base:
     INFOPLIST_FILE: JARVISApp/ios/Resources/Info.plist
+    PRODUCT_BUNDLE_IDENTIFIER: com.sanju.jarvis.agi
+    PRODUCT_NAME: JARVIS
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: ""
     CODE_SIGNING_ALLOWED: NO
