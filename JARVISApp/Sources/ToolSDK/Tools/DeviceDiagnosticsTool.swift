@@ -10,6 +10,10 @@
 
 import Foundation
 
+#if os(iOS)
+import UIKit
+#endif
+
 public class DeviceDiagnosticsInput: ToolInput {
     public override init() { super.init() }
     public required init(from decoder: Decoder) throws { try super.init(from: decoder) }
@@ -92,7 +96,6 @@ public final class DeviceDiagnosticsTool: JARVISTool {
         let startTime = Date()
 
         #if os(iOS)
-        import UIKit
         let device = UIDevice.current
         let batteryLevel = device.batteryLevel
         let batteryState: String
@@ -179,7 +182,7 @@ public struct DeviceDiagnosticsToolTestSuite: JARVISToolTestSuite {
                 toolId: Self.toolType.toolId,
                 testName: testCase.name,
                 passed: passed,
-                error: passed ? nil : "Expected success, got failure: \(result.error ?? \"unknown\")",
+                error: passed ? nil : "Expected success, got failure: \(result.error ?? "unknown")",
                 durationMs: duration
             ))
         }

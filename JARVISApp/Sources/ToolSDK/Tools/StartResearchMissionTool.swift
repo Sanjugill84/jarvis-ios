@@ -153,7 +153,7 @@ public struct StartResearchMissionToolTestSuite: JARVISToolTestSuite {
                 toolId: Self.toolType.toolId,
                 testName: testCase.name,
                 passed: passed,
-                error: passed ? nil : "Expected success=\(testCase.expectedSuccess), got success=\(result.success). Error: \(result.error ?? \"none\")",
+                error: passed ? nil : "Expected success=\(testCase.expectedSuccess), got success=\(result.success). Error: \(result.error ?? "none")",
                 durationMs: duration
             ))
         }

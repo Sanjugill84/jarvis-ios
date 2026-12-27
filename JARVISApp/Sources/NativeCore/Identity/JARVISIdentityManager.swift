@@ -8,6 +8,10 @@
 //
 
 import Foundation
+
+#if os(iOS)
+import UIKit
+#endif
 import CryptoKit
 
 /// JARVIS device identity — uniquely identifies this iPhone installation.
@@ -104,7 +108,6 @@ public final class JARVISIdentityManager: ObservableObject, Sendable {
     /// Create a new device identity.
     private func createDeviceIdentity() -> JARVISDeviceIdentity {
         #if os(iOS)
-        import UIKit
         let deviceName = UIDevice.current.name
         let deviceModel = UIDevice.current.model
         let iosVersion = UIDevice.current.systemVersion
