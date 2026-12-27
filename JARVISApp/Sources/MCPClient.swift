@@ -6,8 +6,8 @@ import Combine
 /// This is a CUSTOM REST client — NOT native MCP JSON-RPC.
 ///
 /// Architecture:
-///   iOS App  →  HTTPS/Tailscale  →  REST Bridge (Python/FastAPI)  →  jarvis-mcp server
-///   (Swift)                 (port 8766)          (kali 100.83.76.48)
+///   iOS App  →  HTTPS/Tailscale →  REST Bridge (Python/FastAPI)  →  jarvis-mcp server
+///   (Swift)                 (port 8766)          (kali 100.83.76.48 Tailscale / 172.20.10.4 LAN)
 @MainActor
 final class MCPClient: ObservableObject {
     static let shared = MCPClient()
@@ -55,8 +55,8 @@ final class MCPClient: ObservableObject {
         let candidates = [
             "https://jarvis-ec2.taildddc83.ts.net",   // EC2 VM via Tailscale HTTPS funnel (preferred, port 443)
             "https://kali.tail11a785.ts.net",   // Tailscale HTTPS Serve (fallback, port 443)
-            "http://100.83.76.48:8766",         // Kali Tailscale IP (fallback)
-            "http://192.168.0.198:8766",        // Kali LAN IP (fallback)
+            "http://172.20.10.4:8766",          // Kali LAN IP (fallback, port 8766) — requires ATS exception + iPhone on same Wi-Fi
+            // NOTE: "http://100.83.76.48:8766" removed — cleartext HTTP to Tailscale IP is blocked by ATS when NSAllowsArbitraryLoads=false; use the https://kali.tail11a785.ts.net fallback instead
         ]
 
         var lastErr: Error?
