@@ -155,6 +155,7 @@ public struct ToolExecutionResult: Codable, Sendable {
 // MARK: - Tool Protocol
 
 /// Every JARVIS tool conforms to this protocol.
+@preconcurrency
 public protocol JARVISTool: Sendable {
     /// Unique tool identifier (reverse-DNS style).
     static var toolId: String { get }
