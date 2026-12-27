@@ -34,8 +34,8 @@ public struct DeviceCapability: Codable, Sendable, Identifiable {
     public let requiresPaidDeveloper: Bool  // Requires paid Apple Developer Program
     public let jailbreakRequired: Bool      // Requires jailbreak
     public let notes: String
-    public let lastVerified: Date?
-    public let verificationSource: String?  // How it was verified
+    public var lastVerified: Date?
+    public var verificationSource: String?  // How it was verified
 
     public init(id: String, category: CapabilityCategory, name: String,
                 description: String, status: CapabilityVerificationStatus,
@@ -72,6 +72,7 @@ public enum CapabilityCategory: String, Codable, Sendable, CaseIterable {
     case vision = "vision"
     case localAI = "local_ai"
     case remoteAI = "remote_ai"
+    case network = "network"
     case notifications = "notifications"
     case background = "background"
     case fileSystem = "file_system"

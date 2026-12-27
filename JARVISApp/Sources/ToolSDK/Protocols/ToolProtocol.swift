@@ -115,7 +115,7 @@ public struct ToolOutput: Codable, Sendable {
 // MARK: - Tool Result
 
 /// Result of a tool execution, including audit metadata.
-public struct ToolExecutionResult: Codable, Sendable {
+public struct ToolExecutionResult: Sendable {
     public let toolId: String
     public let invocationId: UUID
     public let success: Bool

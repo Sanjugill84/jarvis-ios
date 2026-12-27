@@ -11,7 +11,7 @@
 import Foundation
 
 /// CaptureThoughtTool — saves a thought to JARVIS persistent memory.
-@MainActor
+@preconcurrency
 public final class CaptureThoughtTool: JARVISTool {
     public static var toolId: String { "com.jarvis.tool.capture-thought" }
     public static var toolName: String { "Capture Thought" }
@@ -76,6 +76,9 @@ public final class CaptureThoughtTool: JARVISTool {
         let source = (input.parameters["source"]?.value as? String) ?? "voice"
 
         let thoughtId = UUID().uuidString
+        let _ = importance
+        let _ = tags
+        let _ = source
         let message = Message(
             text: "[Thought] \(thought)",
             isUser: true,
@@ -83,11 +86,16 @@ public final class CaptureThoughtTool: JARVISTool {
             latencyMs: nil
         )
 
-        // Persist via MemoryManager
-        if let conv = memoryManager.allConversations.first {
-            memoryManager.addMessage(message, to: conv)
-        } else {
-            let conv = memoryManager.createConversation(title: "Thoughts \(Date().formatted(.dateTime.month().day().year()))")
+        // Persist via MemoryManager (runs on MainActor)
+        let (conv, _) = await MainActor.run {
+            if let existing = memoryManager.allConversations.first {
+                return (existing, false)
+            } else {
+                let newConv = memoryManager.createConversation(title: "Thoughts \(Date().formatted(.dateTime.month().day().year()))")
+                return (newConv, true)
+            }
+        }
+        await MainActor.run {
             memoryManager.addMessage(message, to: conv)
         }
 
@@ -112,7 +120,7 @@ public final class CaptureThoughtTool: JARVISTool {
 
 public struct CaptureThoughtToolTestSuite: JARVISToolTestSuite {
     public static var toolType: CaptureThoughtTool.Type { CaptureThoughtTool.self }
-    public static var testCases: [JARVISToolTestCase] = [
+    public static let testCases: [JARVISToolTestCase] = [
         JARVISToolTestCase(
             name: "valid_thought_capture",
             input: ToolInput([

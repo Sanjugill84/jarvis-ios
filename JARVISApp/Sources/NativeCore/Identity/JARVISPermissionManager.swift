@@ -59,7 +59,7 @@ public final class JARVISPermissionManager: ObservableObject, Sendable {
     }
 
     /// Register default permissions for JARVIS features.
-    private func registerDefaultPermissions() {
+    func registerDefaultPermissions() {
         let defaults: [PermissionRecord] = [
             PermissionRecord(key: "NSMicrophoneUsageDescription", displayName: "Microphone",
                              justification: "JARVIS needs microphone access for voice commands and voice dictation.",

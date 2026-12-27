@@ -10,7 +10,7 @@
 
 import Foundation
 
-@MainActor
+@preconcurrency
 public final class StartResearchMissionTool: JARVISTool {
     public static var toolId: String { "com.jarvis.tool.start-research-mission" }
     public static var toolName: String { "Start Research Mission" }
@@ -114,7 +114,7 @@ public final class StartResearchMissionTool: JARVISTool {
 
 public struct StartResearchMissionToolTestSuite: JARVISToolTestSuite {
     public static var toolType: StartResearchMissionTool.Type { StartResearchMissionTool.self }
-    public static var testCases: [JARVISToolTestCase] = [
+    public static let testCases: [JARVISToolTestCase] = [
         JARVISToolTestCase(name: "empty_topic_rejected", input: ToolInput(), expectedSuccess: false, maxDurationSeconds: 1.0),
         JARVISToolTestCase(name: "valid_topic_accepted", input: ToolInput([
             "topic": AnyCodable("Test research topic"),

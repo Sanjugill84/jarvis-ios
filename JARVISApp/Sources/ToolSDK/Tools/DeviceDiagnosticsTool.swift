@@ -14,7 +14,7 @@ import Foundation
 import UIKit
 #endif
 
-@MainActor
+@preconcurrency
 public final class DeviceDiagnosticsTool: JARVISTool {
     public static var toolId: String { "com.jarvis.tool.device-diagnostics" }
     public static var toolName: String { "Device Diagnostics" }
@@ -127,7 +127,7 @@ public final class DeviceDiagnosticsTool: JARVISTool {
 
 public struct DeviceDiagnosticsToolTestSuite: JARVISToolTestSuite {
     public static var toolType: DeviceDiagnosticsTool.Type { DeviceDiagnosticsTool.self }
-    public static var testCases: [JARVISToolTestCase] = [
+    public static let testCases: [JARVISToolTestCase] = [
         JARVISToolTestCase(name: "diagnostics_collects_data", input: ToolInput(), expectedSuccess: true, maxDurationSeconds: 3.0)
     ]
 

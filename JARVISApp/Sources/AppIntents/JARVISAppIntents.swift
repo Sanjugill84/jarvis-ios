@@ -20,9 +20,10 @@ import AppIntents
 /// Intent: Capture a thought to JARVIS memory.
 /// Usage: "Hey Siri, capture a thought" or Shortcuts action.
 @available(iOS 16.0, *)
+@preconcurrency
 struct CaptureThoughtIntent: AppIntent {
-    static var title: LocalizedStringResource = "Capture Thought to JARVIS"
-    static var description = IntentDescription("Save a thought, idea, or insight to JARVIS persistent memory.")
+    static let title: LocalizedStringResource = "Capture Thought to JARVIS"
+    static let description = IntentDescription("Save a thought, idea, or insight to JARVIS persistent memory.")
 
     @Parameter(title: "Thought", description: "The thought or idea to save.")
     var thought: String
@@ -43,7 +44,7 @@ struct CaptureThoughtIntent: AppIntent {
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
         // Execute the CaptureThoughtTool via the tool manager
-        let input = ToolInput()
+        var input = ToolInput()
         input.parameters["thought"] = AnyCodable(thought)
         input.parameters["importance"] = AnyCodable(importance)
         input.parameters["source"] = AnyCodable(source)
@@ -65,9 +66,10 @@ struct CaptureThoughtIntent: AppIntent {
 /// Intent: Start a research mission on the JARVIS backend.
 /// Usage: "Hey Siri, start my JARVIS research mission"
 @available(iOS 16.0, *)
+@preconcurrency
 struct StartResearchMissionIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start JARVIS Research Mission"
-    static var description = IntentDescription("Start a research mission on the JARVIS backend agent network.")
+    static let title: LocalizedStringResource = "Start JARVIS Research Mission"
+    static let description = IntentDescription("Start a research mission on the JARVIS backend agent network.")
 
     @Parameter(title: "Topic", description: "The research topic or question.")
     var topic: String
@@ -83,7 +85,7 @@ struct StartResearchMissionIntent: AppIntent {
     }
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let input = ToolInput()
+        var input = ToolInput()
         input.parameters["topic"] = AnyCodable(topic)
         input.parameters["priority"] = AnyCodable(priority)
         input.parameters["maxAgents"] = AnyCodable(3)
@@ -105,24 +107,27 @@ struct StartResearchMissionIntent: AppIntent {
 /// Intent: Check JARVIS status.
 /// Usage: "Hey Siri, what is JARVIS working on?"
 @available(iOS 16.0, *)
+@preconcurrency
 struct JARVISStatusIntent: AppIntent {
-    static var title: LocalizedStringResource = "JARVIS Status"
-    static var description = IntentDescription("Check JARVIS current status and active tasks.")
+    static let title: LocalizedStringResource = "JARVIS Status"
+    static let description = IntentDescription("Check JARVIS current status and active tasks.")
 
     public init() {}
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let modelLoaded = AppState.shared.inferenceManager.isModelLoaded
-        let mcpConnected = AppState.shared.mcpConnected
-        let online = AppState.shared.isOnline
-        let activeConvo = AppState.shared.activeConversation
+        let modelLoaded = await MainActor.run { AppState.shared.inferenceManager.isModelLoaded }
+        let mcpConnected = await MainActor.run { AppState.shared.mcpConnected }
+        let online = await MainActor.run { AppState.shared.isOnline }
+        let activeConvo = await MainActor.run { AppState.shared.activeConversation }
 
         var status = "JARVIS is "
         status += online ? "online" : "offline"
         status += ". Local model: \(modelLoaded ? "loaded" : "not loaded")"
         status += ". MCP: \(mcpConnected ? "connected" : "disconnected")"
         if let conv = activeConvo {
-            status += ". Active conversation: \(conv.title) (\(conv.messages.count) messages)"
+            let convTitle = await MainActor.run { conv.title }
+            let convMessageCount = await MainActor.run { conv.messages.count }
+            status += ". Active conversation: \(convTitle) (\(convMessageCount) messages)"
         }
 
         return .result(value: status)
@@ -132,16 +137,21 @@ struct JARVISStatusIntent: AppIntent {
 /// Intent: Resume the last task.
 /// Usage: "Hey Siri, resume my last task"
 @available(iOS 16.0, *)
+@preconcurrency
 struct ResumeLastTaskIntent: AppIntent {
-    static var title: LocalizedStringResource = "Resume Last JARVIS Task"
-    static var description = IntentDescription("Resume the most recent JARVIS task or conversation.")
+    static let title: LocalizedStringResource = "Resume Last JARVIS Task"
+    static let description = IntentDescription("Resume the most recent JARVIS task or conversation.")
 
     public init() {}
 
     public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let conv = AppState.shared.activeConversation ?? AppState.shared.conversations.first
+        let conv = await MainActor.run {
+            AppState.shared.activeConversation ?? AppState.shared.conversations.first
+        }
         if let conv = conv {
-            return .result(value: "Resumed conversation: \(conv.title) with \(conv.messages.count) messages")
+            let convTitle = await MainActor.run { conv.title }
+            let convMessageCount = await MainActor.run { conv.messages.count }
+            return .result(value: "Resumed conversation: \(convTitle) with \(convMessageCount) messages")
         } else {
             return .result(value: "No active conversation. Start a new one with 'capture a thought'.")
         }
