@@ -10,37 +10,6 @@
 
 import Foundation
 
-public class StartResearchMissionInput: ToolInput {
-    public override init() { super.init() }
-    public init(topic: String, priority: String = "P2", maxAgents: Int = 3, context: [String: AnyCodable] = [:]) {
-        super.init()
-        self.parameters["topic"] = AnyCodable(topic)
-        self.parameters["priority"] = AnyCodable(priority)
-        self.parameters["maxAgents"] = AnyCodable(maxAgents)
-        self.parameters["context"] = AnyCodable(context)
-    }
-    public required init(from decoder: Decoder) throws { try super.init(from: decoder) }
-}
-
-public class StartResearchMissionOutput: ToolOutput {
-    public var missionId: String = ""
-    public var status: String = ""
-    public var estimatedTimeMinutes: Int = 0
-
-    public override init() {
-        super.init()
-    }
-
-    public init(missionId: String, status: String, estimatedTimeMinutes: Int) {
-        super.init()
-        self.result["missionId"] = AnyCodable(missionId)
-        self.result["status"] = AnyCodable(status)
-        self.result["estimatedTimeMinutes"] = AnyCodable(estimatedTimeMinutes)
-    }
-
-    public required init(from decoder: Decoder) throws { try super.init(from: decoder) }
-}
-
 @MainActor
 public final class StartResearchMissionTool: JARVISTool {
     public static var toolId: String { "com.jarvis.tool.start-research-mission" }
@@ -62,7 +31,7 @@ public final class StartResearchMissionTool: JARVISTool {
     public init() {}
 
     public func validateInput(_ input: ToolInput) -> String? {
-        guard let topic = input.parameters["topic"]?.value as? String, !topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard let topic = input.parameters["topic"]?.value as? String, !topic.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines).isEmpty else {
             return "Research topic is required."
         }
         return nil
@@ -116,10 +85,18 @@ public final class StartResearchMissionTool: JARVISTool {
                 status = json["status"] as? String ?? "started"
                 estMinutes = json["estimatedTimeMinutes"] as? Int ?? 30
             }
-            output = StartResearchMissionOutput(missionId: missionId, status: status, estimatedTimeMinutes: estMinutes)
+            output = ToolOutput([
+                "missionId": AnyCodable(missionId),
+                "status": AnyCodable(status),
+                "estimatedTimeMinutes": AnyCodable(estMinutes)
+            ])
         } else {
-            output = StartResearchMissionOutput(missionId: "", status: "failed", estimatedTimeMinutes: 0)
-            output.result["error"] = AnyCodable(result.error ?? "Unknown error")
+            output = ToolOutput([
+                "missionId": AnyCodable(""),
+                "status": AnyCodable("failed"),
+                "estimatedTimeMinutes": AnyCodable(0),
+                "error": AnyCodable(result.error ?? "Unknown error")
+            ])
         }
 
         return ToolExecutionResult(
@@ -138,11 +115,16 @@ public final class StartResearchMissionTool: JARVISTool {
 public struct StartResearchMissionToolTestSuite: JARVISToolTestSuite {
     public static var toolType: StartResearchMissionTool.Type { StartResearchMissionTool.self }
     public static var testCases: [JARVISToolTestCase] = [
-        JARVISToolTestCase(name: "empty_topic_rejected", input: StartResearchMissionInput(), expectedSuccess: false, maxDurationSeconds: 1.0),
-        JARVISToolTestCase(name: "valid_topic_accepted", input: StartResearchMissionInput(topic: "Test research topic", priority: "P1", maxAgents: 2), expectedSuccess: false, maxDurationSeconds: 5.0) // Expected to fail without MCP connection
+        JARVISToolTestCase(name: "empty_topic_rejected", input: ToolInput(), expectedSuccess: false, maxDurationSeconds: 1.0),
+        JARVISToolTestCase(name: "valid_topic_accepted", input: ToolInput([
+            "topic": AnyCodable("Test research topic"),
+            "priority": AnyCodable("P1"),
+            "maxAgents": AnyCodable(2)
+        ]), expectedSuccess: false, maxDurationSeconds: 5.0) // Expected to fail without MCP connection
     ]
 
     public static func runAllTests(tool: StartResearchMissionTool) async -> [ToolTestResult] {
+        let toolId = await MainActor.run { StartResearchMissionTool.toolId }
         var results: [ToolTestResult] = []
         for testCase in testCases {
             let start = Date()
@@ -150,7 +132,7 @@ public struct StartResearchMissionToolTestSuite: JARVISToolTestSuite {
             let duration = Date().timeIntervalSince(start) * 1000
             let passed = (result.success == testCase.expectedSuccess) && (duration < testCase.maxDurationSeconds * 1000)
             results.append(ToolTestResult(
-                toolId: Self.toolType.toolId,
+                toolId: toolId,
                 testName: testCase.name,
                 passed: passed,
                 error: passed ? nil : "Expected success=\(testCase.expectedSuccess), got success=\(result.success). Error: \(result.error ?? "none")",

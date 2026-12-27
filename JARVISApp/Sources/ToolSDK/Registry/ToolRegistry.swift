@@ -106,9 +106,7 @@ extension JARVISTool {
 
 /// Call this once at app launch to register all JARVIS tools.
 public func registerAllJARVISTools() {
-    JARVISToolRegistry.shared.registerAll([
-        CaptureThoughtTool.self,
-        DeviceDiagnosticsTool.self,
-        StartResearchMissionTool.self,
-    ])
+    JARVISToolRegistry.shared.register(CaptureThoughtTool.self)
+    JARVISToolRegistry.shared.register(DeviceDiagnosticsTool.self)
+    JARVISToolRegistry.shared.register(StartResearchMissionTool.self)
 }

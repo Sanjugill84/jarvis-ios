@@ -14,46 +14,6 @@ import Foundation
 import UIKit
 #endif
 
-public class DeviceDiagnosticsInput: ToolInput {
-    public override init() { super.init() }
-    public required init(from decoder: Decoder) throws { try super.init(from: decoder) }
-}
-
-public class DeviceDiagnosticsOutput: ToolOutput {
-    public var batteryLevel: Double = -1
-    public var batteryState: String = "unknown"
-    public var totalMemoryMB: Double = 0
-    public var freeMemoryMB: Double = 0
-    public var diskTotalMB: Double = 0
-    public var diskFreeMB: Double = 0
-    public var deviceModel: String = ""
-    public var iosVersion: String = ""
-    public var thermalState: String = "unknown"
-    public var isLowPowerMode: Bool = false
-
-    public override init() {
-        super.init()
-    }
-
-    public init(batteryLevel: Double, batteryState: String, totalMemoryMB: Double, freeMemoryMB: Double,
-                diskTotalMB: Double, diskFreeMB: Double, deviceModel: String, iosVersion: String,
-                thermalState: String, isLowPowerMode: Bool) {
-        super.init()
-        self.result["batteryLevel"] = AnyCodable(batteryLevel)
-        self.result["batteryState"] = AnyCodable(batteryState)
-        self.result["totalMemoryMB"] = AnyCodable(totalMemoryMB)
-        self.result["freeMemoryMB"] = AnyCodable(freeMemoryMB)
-        self.result["diskTotalMB"] = AnyCodable(diskTotalMB)
-        self.result["diskFreeMB"] = AnyCodable(diskFreeMB)
-        self.result["deviceModel"] = AnyCodable(deviceModel)
-        self.result["iosVersion"] = AnyCodable(iosVersion)
-        self.result["thermalState"] = AnyCodable(thermalState)
-        self.result["isLowPowerMode"] = AnyCodable(isLowPowerMode)
-    }
-
-    public required init(from decoder: Decoder) throws { try super.init(from: decoder) }
-}
-
 @MainActor
 public final class DeviceDiagnosticsTool: JARVISTool {
     public static var toolId: String { "com.jarvis.tool.device-diagnostics" }
@@ -139,18 +99,18 @@ public final class DeviceDiagnosticsTool: JARVISTool {
             diskFreeMB = Double(free.int64Value) / 1_048_576.0
         }
 
-        let output = DeviceDiagnosticsOutput(
-            batteryLevel: batteryLevel,
-            batteryState: batteryState,
-            totalMemoryMB: totalMemoryMB,
-            freeMemoryMB: Double(ProcessInfo.processInfo.physicalMemory - (ProcessInfo.processInfo.physicalMemory / 4)) / 1_048_576.0,
-            diskTotalMB: diskTotalMB,
-            diskFreeMB: diskFreeMB,
-            deviceModel: deviceModel,
-            iosVersion: iosVersion,
-            thermalState: thermalState,
-            isLowPowerMode: isLowPowerMode
-        )
+        let output = ToolOutput([
+            "batteryLevel": AnyCodable(batteryLevel),
+            "batteryState": AnyCodable(batteryState),
+            "totalMemoryMB": AnyCodable(totalMemoryMB),
+            "freeMemoryMB": AnyCodable(Double(ProcessInfo.processInfo.physicalMemory - (ProcessInfo.processInfo.physicalMemory / 4)) / 1_048_576.0),
+            "diskTotalMB": AnyCodable(diskTotalMB),
+            "diskFreeMB": AnyCodable(diskFreeMB),
+            "deviceModel": AnyCodable(deviceModel),
+            "iosVersion": AnyCodable(iosVersion),
+            "thermalState": AnyCodable(thermalState),
+            "isLowPowerMode": AnyCodable(isLowPowerMode)
+        ])
 
         return ToolExecutionResult(
             toolId: Self.toolId,
@@ -168,10 +128,11 @@ public final class DeviceDiagnosticsTool: JARVISTool {
 public struct DeviceDiagnosticsToolTestSuite: JARVISToolTestSuite {
     public static var toolType: DeviceDiagnosticsTool.Type { DeviceDiagnosticsTool.self }
     public static var testCases: [JARVISToolTestCase] = [
-        JARVISToolTestCase(name: "diagnostics_collects_data", input: DeviceDiagnosticsInput(), expectedSuccess: true, maxDurationSeconds: 3.0)
+        JARVISToolTestCase(name: "diagnostics_collects_data", input: ToolInput(), expectedSuccess: true, maxDurationSeconds: 3.0)
     ]
 
     public static func runAllTests(tool: DeviceDiagnosticsTool) async -> [ToolTestResult] {
+        let toolId = await MainActor.run { DeviceDiagnosticsTool.toolId }
         var results: [ToolTestResult] = []
         for testCase in testCases {
             let start = Date()
@@ -179,7 +140,7 @@ public struct DeviceDiagnosticsToolTestSuite: JARVISToolTestSuite {
             let duration = Date().timeIntervalSince(start) * 1000
             let passed = result.success && duration < testCase.maxDurationSeconds * 1000
             results.append(ToolTestResult(
-                toolId: Self.toolType.toolId,
+                toolId: toolId,
                 testName: testCase.name,
                 passed: passed,
                 error: passed ? nil : "Expected success, got failure: \(result.error ?? "unknown")",

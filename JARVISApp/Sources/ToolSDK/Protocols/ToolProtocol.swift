@@ -78,12 +78,11 @@ public struct PermissionManifest: Sendable {
 
 // MARK: - Tool Input/Output
 
-/// Typed input for a tool. Subclass for specific tools.
-public class ToolInput: Codable, Sendable {
+public struct ToolInput: Codable, Sendable {
     public var parameters: [String: AnyCodable] = [:]
     public init() {}
     public init(_ parameters: [String: AnyCodable]) { self.parameters = parameters }
-    public required init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         parameters = try container.decodeIfPresent([String: AnyCodable].self, forKey: .parameters) ?? [:]
     }
@@ -95,12 +94,12 @@ public class ToolInput: Codable, Sendable {
 }
 
 /// Typed output for a tool. Subclass for specific tools.
-public class ToolOutput: Codable, Sendable {
+public struct ToolOutput: Codable, Sendable {
     public var result: [String: AnyCodable] = [:]
     public var metadata: [String: AnyCodable] = [:]
     public init() {}
     public init(_ result: [String: AnyCodable]) { self.result = result }
-    public required init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         result = try container.decodeIfPresent([String: AnyCodable].self, forKey: .result) ?? [:]
         metadata = try container.decodeIfPresent([String: AnyCodable].self, forKey: .metadata) ?? [:]
@@ -151,53 +150,6 @@ public struct ToolExecutionResult: Codable, Sendable {
         self.capabilitiesRequired = capabilitiesRequired
         self.permissionsGranted = permissionsGranted
     }
-}
-
-// MARK: - AnyCodable (type erasure for Codable dictionaries)
-
-public struct AnyCodable: Codable, Sendable {
-    public let value: Any
-    public init(_ value: Any) { self.value = value }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let str = try? container.decode(String.self, forKey: .value) {
-            self.value = str
-        } else if let int = try? container.decode(Int.self, forKey: .value) {
-            self.value = int
-        } else if let double = try? container.decode(Double.self, forKey: .value) {
-            self.value = double
-        } else if let bool = try? container.decode(Bool.self, forKey: .value) {
-            self.value = bool
-        } else if let array = try? container.decode([AnyCodable].self, forKey: .value) {
-            self.value = array.map { $0.value }
-        } else if let dict = try? container.decode([String: AnyCodable].self, forKey: .value) {
-            self.value = dict.mapValues { $0.value }
-        } else {
-            self.value = ""
-        }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        if let str = value as? String {
-            try container.encode(str, forKey: .value)
-        } else if let int = value as? Int {
-            try container.encode(int, forKey: .value)
-        } else if let double = value as? Double {
-            try container.encode(double, forKey: .value)
-        } else if let bool = value as? Bool {
-            try container.encode(bool, forKey: .value)
-        } else if let array = value as? [Any] {
-            try container.encode(array.map { AnyCodable($0) }, forKey: .value)
-        } else if let dict = value as? [String: Any] {
-            try container.encode(dict.mapValues { AnyCodable($0) }, forKey: .value)
-        } else {
-            try container.encodeNil(forKey: .value)
-        }
-    }
-
-    private enum CodingKeys: String, CodingKey { case value }
 }
 
 // MARK: - Tool Protocol

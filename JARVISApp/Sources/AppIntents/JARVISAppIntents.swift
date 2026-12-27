@@ -53,8 +53,9 @@ struct CaptureThoughtIntent: AppIntent {
             input: input
         )
 
-        if result.success, let output = result.output as? CaptureThoughtOutput {
-            return .result(value: "Thought saved to JARVIS memory (ID: \(output.result["thoughtId"]?.value ?? "unknown"))")
+        if result.success, let output = result.output {
+            let thoughtId = output.result["thoughtId"]?.value as? String ?? "unknown"
+            return .result(value: "Thought saved to JARVIS memory (ID: \(thoughtId))")
         } else {
             throw IntentError("Failed to save thought: \(result.error ?? "unknown error")")
         }
@@ -92,8 +93,9 @@ struct StartResearchMissionIntent: AppIntent {
             input: input
         )
 
-        if result.success, let output = result.output as? StartResearchMissionOutput {
-            return .result(value: "Research mission started: \(output.result["missionId"]?.value ?? "unknown")")
+        if result.success, let output = result.output {
+            let missionId = output.result["missionId"]?.value as? String ?? "unknown"
+            return .result(value: "Research mission started: \(missionId)")
         } else {
             throw IntentError("Failed to start mission: \(result.error ?? "unknown error")")
         }
