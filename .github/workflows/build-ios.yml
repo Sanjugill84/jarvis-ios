@@ -61,30 +61,30 @@ jobs:
 
       - name: Package unsigned IPA
         run: |
-          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name 'JARVISApp.app' -type d | head -1)
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name 'JARVIS.app' -type d | head -1)
           if [ -z "$APP_PATH" ]; then
-            echo "ERROR: JARVISApp.app not found"
+            echo "ERROR: JARVIS.app not found"
             find build -name '*.app' -type d 2>/dev/null || true
             exit 1
           fi
           echo "APP_PATH=$APP_PATH"
-          rm -rf Payload JARVISApp-unsigned.ipa
+          rm -rf Payload JARVIS-unsigned.ipa
           mkdir -p Payload
-          cp -R "$APP_PATH" Payload/JARVISApp.app
-          zip -r -X JARVISApp-unsigned.ipa Payload/
-          shasum -a 256 JARVISApp-unsigned.ipa
-          unzip -l JARVISApp-unsigned.ipa
+          cp -R "$APP_PATH" Payload/JARVIS.app
+          zip -r -X JARVIS-unsigned.ipa Payload/
+          shasum -a 256 JARVIS-unsigned.ipa
+          unzip -l JARVIS-unsigned.ipa
 
       - name: Verify IPA structure
         run: |
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/JARVISApp.app/Info.plist
-          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" Payload/JARVISApp.app/Info.plist
-          file Payload/JARVISApp.app/JARVIS || file Payload/JARVISApp.app/JARVISApp || true
-          codesign -dv Payload/JARVISApp.app 2>&1 || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/JARVIS.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" Payload/JARVIS.app/Info.plist
+          file Payload/JARVIS.app/JARVIS || true
+          codesign -dv Payload/JARVIS.app 2>&1 || true
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
           name: JARVISApp-unsigned-ipa-${{ github.run_id }}
-          path: JARVISApp-unsigned.ipa
+          path: JARVIS-unsigned.ipa
           if-no-files-found: error
