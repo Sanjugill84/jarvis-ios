@@ -43,8 +43,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: JARVISApp/JARVISApp.entitlements
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 1.0
-    info:
-      path: JARVISApp/ios/Resources/Info.plist
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
       properties:

@@ -19,7 +19,7 @@
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
-		<true/>
+		<false/>
 		<key>NSExceptionDomains</key>
 		<dict>
 			<key>tail11a785.ts.net</key>
@@ -28,14 +28,6 @@
 				<true/>
 				<key>NSExceptionAllowsInsecureHTTPLoads</key>
 				<false/>
-				<key>NSRequiresCertificateTransparency</key>
-				<false/>
-			</dict>
-			<!-- Development: allow cleartext HTTP to Kali LAN IP for direct fallback when Tailscale is offline -->
-			<key>172.20.10.4</key>
-			<dict>
-				<key>NSExceptionAllowsInsecureHTTPLoads</key>
-				<true/>
 				<key>NSRequiresCertificateTransparency</key>
 				<false/>
 			</dict>
