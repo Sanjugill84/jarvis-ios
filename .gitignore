@@ -41,3 +41,6 @@ rest_bridge.py
 # Temporary
 *.tmp
 *.temp
+
+# Local release staging (scripts/release-unsigned-ipa.sh)
+dist-release/
