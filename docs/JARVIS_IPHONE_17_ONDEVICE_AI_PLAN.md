@@ -440,7 +440,8 @@ flowchart TB
 | Git bundle backup | repo bundle | ✅ | `~/backups/opencode-kali-migration/repo-20261228/` (chmod 600) |
 | CI run `52235144843` | `f1ac791` on `macos-26-intel` | ✅ success (3m34s) | unsigned IPA 5,292,021 bytes; SHA-256 `00635177216645ad0023edb04cad5f5a97d5ead33c7e3f7522ba9599db011131` |
 | CI run `52235677457` | `aed308c` integration batch | ✅ success (3m36s) | unsigned IPA 5,295,636 bytes; SHA-256 `da23cbe5127be28677b6141e879150776392731aa9e19a7339ff95307a15dc59`; contains `Metadata.appintents`; `UIBackgroundModes=[fetch]` |
-| CI run `52236532932` | `8c8d502` docs-only delta from `aed308c` | ❌ job not started — **GitHub Actions billing/spending limit** (`recent account payments have failed or your spending limit needs to be increased`) | **OWNER_ACTION_REQUIRED**: resolve GitHub Billing & plans; no source changed in `8c8d502` (`git diff --name-status aed308c..8c8d502` = 3 docs files) |
+| CI run `52236532932` | `8c8d502` docs-only delta from `aed308c` | ❌ job not started — **GitHub Actions billing/spending limit** (`recent account payments have failed or your spending limit needs to be increased`) | **OWNER_ACTION_REQUIRED**: resolve GitHub Billing & plans; no source changed (`git diff --name-status aed308c..8c8d502` = 3 docs files) |
+| CI run `52236645998` | `279560e` docs-only update | ❌ job not started — same GitHub Actions billing/spending limit error | Source still identical to verified `aed308c`; owner action unchanged |
 | REST bridge live | `curl https://jarvis-ec2.taildddc83.ts.net:8444/...` | ✅ | `/health` 200; `/mcp/tools` 200 (23 tools); `/mcp/call` 401 unauth / 200 auth (`391`) |
 | Tailscale Serve | `sudo tailscale serve status` | ✅ | `:8443`→49374, `:8444`→8766, root→8765; all "tailnet only" |
 | `verify-jarvis.sh` | re-run after changes | ✅ PASS=30 FAIL=0 INFO=2 (rc=0) | backup `20261228T060345Z` verified; services active |
@@ -509,10 +510,10 @@ plan doc, jarvis-lab fix snapshot, and all repo bundles/diffs.
 9. **Streaming** — `/chat` non-streaming today; long generations risk timeout/UX; Phase 8 adds SSE.
 10. **VM cannot verify iOS runtime** — all iOS compile/package checks are CI-only; runtime behavior
     requires physical device.
-11. **GitHub Actions billing block (2026-12-28 ~06:08 UTC)** — run `52236532932` for docs-only
-    commit `8c8d502` was not started: "recent account payments have failed or your spending limit
-    needs to be increased." Previous run `52235677457` (`aed308c`, identical source) succeeded.
-    Owner must resolve GitHub Billing & plans before future CI builds; do not retry-spam.
+11. **GitHub Actions billing block (2026-12-28 ~06:08 UTC)** — runs `52236532932` (`8c8d502`) and
+    `52236645998` (`279560e`) were not started: "recent account payments have failed or your
+    spending limit needs to be increased." Previous run `52235677457` (`aed308c`, identical source)
+    succeeded. Owner must resolve GitHub Billing & plans before future CI builds; do not retry-spam.
 
 ---
 
