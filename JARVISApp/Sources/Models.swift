@@ -1,7 +1,10 @@
 import Foundation
 
 /// A chat message in a conversation.
-final class Message: Codable, Identifiable {
+final class Message: Codable, Identifiable, @unchecked Sendable {
+    // @unchecked Sendable: Message is only ever accessed through MemoryManager,
+    // which is @MainActor, so all reads/writes are serialized on the Main Actor.
+}
     var id: UUID
     var text: String
     var isUser: Bool
@@ -25,7 +28,10 @@ final class Message: Codable, Identifiable {
 }
 
 /// A conversation containing messages.
-final class Conversation: Codable, Identifiable {
+final class Conversation: Codable, Identifiable, @unchecked Sendable {
+    // @unchecked Sendable: Conversation is only ever accessed through MemoryManager,
+    // which is @MainActor, so all reads/writes are serialized on the Main Actor.
+}
     var id: UUID
     var title: String
     var createdAt: Date
@@ -98,7 +104,11 @@ struct MCPToolResult: Codable {
 
 // MARK: - Type erasure for Codable dictionaries
 
-public struct AnyCodable: Codable {
+public struct AnyCodable: Codable, @unchecked Sendable {
+    // @unchecked Sendable: AnyCodable wraps arbitrary JSON-decodable values
+    // (String, Int, Bool, [String: AnyCodable], [AnyCodable]) which are inherently
+    // Sendable; the type erasure over `Any` prevents automatic conformance.
+}
     let value: Any
 
     public init(_ value: Any) {

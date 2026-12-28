@@ -169,26 +169,17 @@ public final class JARVISIntentDonator: ObservableObject, Sendable {
 
     /// Donate all available JARVIS intents to the system.
     /// Call this on app launch to register intents with Siri/Shortcuts.
+    /// App Intents declared as `AppIntent` are auto-discovered by the system;
+    /// no manual INIntentDonationCenter donation is required (INIntent is
+    /// unavailable on modern iOS).
     public func donateAllIntents() {
-        #if os(iOS)
-        let intents: [any AppIntent] = [
-            CaptureThoughtIntent(),
-            StartResearchMissionIntent(),
-            JARVISStatusIntent(),
-            ResumeLastTaskIntent()
-        ]
-
-        for intent in intents {
-            INIntentDonationCenter.default().donate(intent as! INIntent)
-        }
-        #endif
+        // Intents are auto-registered by the App Intents framework.
     }
 
     /// Donate a specific intent (e.g., when user completes a task in app).
+    /// App Intents are auto-discovered; no manual donation required.
     public func donate(_ intent: some AppIntent) {
-        #if os(iOS)
-        INIntentDonationCenter.default().donate(intent as! INIntent)
-        #endif
+        // Intents are auto-registered by the App Intents framework.
     }
 }
 

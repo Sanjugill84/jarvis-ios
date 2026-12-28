@@ -29,8 +29,6 @@ public final class CaptureThoughtTool: JARVISTool {
     public static var supportsCancellation: Bool { false }
     public static var worksOffline: Bool { true }
 
-    private let memoryManager = MemoryManager.shared
-
     public init() {}
 
     public func validateInput(_ input: ToolInput) -> String? {
@@ -88,15 +86,15 @@ public final class CaptureThoughtTool: JARVISTool {
 
         // Persist via MemoryManager (runs on MainActor)
         let (conv, _) = await MainActor.run {
-            if let existing = memoryManager.allConversations.first {
+            if let existing = MemoryManager.shared.allConversations.first {
                 return (existing, false)
             } else {
-                let newConv = memoryManager.createConversation(title: "Thoughts \(Date().formatted(.dateTime.month().day().year()))")
+                let newConv = MemoryManager.shared.createConversation(title: "Thoughts \(Date().formatted(.dateTime.month().day().year()))")
                 return (newConv, true)
             }
         }
         await MainActor.run {
-            memoryManager.addMessage(message, to: conv)
+            MemoryManager.shared.addMessage(message, to: conv)
         }
 
         let output = ToolOutput([

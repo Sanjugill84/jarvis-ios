@@ -56,15 +56,20 @@ public final class DeviceDiagnosticsTool: JARVISTool {
         let startTime = Date()
 
         #if os(iOS)
-        let device = UIDevice.current
-        let batteryLevel = device.batteryLevel
-        let batteryState: String
-        switch device.batteryState {
-        case .unknown: batteryState = "unknown"
-        case .unplugged: batteryState = "unplugged"
-        case .charging: batteryState = "charging"
-        case .full: batteryState = "full"
-        @unknown default: batteryState = "unknown"
+        let (batteryLevel, batteryState, deviceModel, iosVersion) = await MainActor.run {
+            let device = UIDevice.current
+            let batteryLevel = device.batteryLevel
+            let batteryState: String
+            switch device.batteryState {
+            case .unknown: batteryState = "unknown"
+            case .unplugged: batteryState = "unplugged"
+            case .charging: batteryState = "charging"
+            case .full: batteryState = "full"
+            @unknown default: batteryState = "unknown"
+            }
+            let deviceModel = device.model
+            let iosVersion = device.systemVersion
+            return (batteryLevel, batteryState, deviceModel, iosVersion)
         }
         let isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         let thermalState: String
@@ -75,8 +80,6 @@ public final class DeviceDiagnosticsTool: JARVISTool {
         case .critical: thermalState = "critical"
         @unknown default: thermalState = "unknown"
         }
-        let deviceModel = device.model
-        let iosVersion = device.systemVersion
         #else
         let batteryLevel = -1.0
         let batteryState = "unknown"

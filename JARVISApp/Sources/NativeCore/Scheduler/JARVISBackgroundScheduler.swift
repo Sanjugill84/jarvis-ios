@@ -15,7 +15,7 @@ public struct BackgroundTask: Codable, Sendable, Identifiable {
     public let id: String
     public let type: TaskType
     public let payload: [String: AnyCodable]
-    public let scheduledAt: Date
+    public var scheduledAt: Date
     public let deadline: Date?
     public let maxRetries: Int
     public var retryCount: Int
@@ -177,9 +177,10 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
 
         for task in tasksToProcess {
             // Check deadline
-            if let deadline = task.deadline, deadline < Date() {
-                tasks[firstIndex(of: task.id)]?.status = .failed
-                tasks[firstIndex(of: task.id)]?.error = "Task expired before execution"
+            if let deadline = task.deadline, deadline < Date(),
+               let idx = firstIndex(of: task.id) {
+                tasks[idx].status = .failed
+                tasks[idx].error = "Task expired before execution"
                 saveTasks()
                 continue
             }

@@ -25,7 +25,7 @@ public struct DeviceCapability: Codable, Sendable, Identifiable {
     public let category: CapabilityCategory
     public let name: String
     public let description: String
-    public let status: CapabilityVerificationStatus
+    public var status: CapabilityVerificationStatus
     public let requiresPermission: Bool
     public let permissionKey: String?
     public let requiresEntitlement: Bool

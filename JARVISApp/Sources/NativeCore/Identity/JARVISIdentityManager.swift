@@ -22,7 +22,7 @@ public struct JARVISDeviceIdentity: Codable, Sendable, Identifiable {
     public let iosVersion: String      // e.g. "26.6"
     public let buildVersion: String    // e.g. "23G71"
     public let createdAt: Date
-    public let lastSeenAt: Date
+    public var lastSeenAt: Date
     public let publicKeyHash: String?  // Hash of device public key (for secure sync)
 
     public init(id: String, deviceName: String, deviceModel: String,
@@ -226,8 +226,8 @@ public final class IdentityKeychainStore {
     }
 
     public static func load() -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
+        let query: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: account,
             kSecReturnData: true,
