@@ -106,7 +106,6 @@ public struct AnyCodable: Codable, @unchecked Sendable {
     // @unchecked Sendable: AnyCodable wraps arbitrary JSON-decodable values
     // (String, Int, Bool, [String: AnyCodable], [AnyCodable]) which are inherently
     // Sendable; the type erasure over `Any` prevents automatic conformance.
-}
     let value: Any
 
     public init(_ value: Any) {
