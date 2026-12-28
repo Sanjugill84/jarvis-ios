@@ -28,7 +28,7 @@
 		<false/>
 		<key>NSExceptionDomains</key>
 		<dict>
-			<key>tail11a785.ts.net</key>
+			<key>jarvis-ec2.taildddc83.ts.net</key>
 			<dict>
 				<key>NSIncludesSubdomains</key>
 				<true/>
@@ -39,6 +39,10 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UISupportedInterfaceOrientations</key>

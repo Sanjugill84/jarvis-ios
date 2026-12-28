@@ -20,9 +20,19 @@ import Foundation
 // MARK: - Tool Capability Requirements
 
 /// Capabilities that a tool may require on the device.
-public struct ToolCapability: OptionSet, Sendable {
+public struct ToolCapability: OptionSet, Codable, Hashable, Sendable {
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self.rawValue = try container.decode(Int.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 
     /// Requires network access (Tailscale/LAN/internet)
     public static let networkAccess   = ToolCapability(rawValue: 1 << 0)
@@ -157,6 +167,8 @@ public struct ToolExecutionResult: Sendable {
 /// Every JARVIS tool conforms to this protocol.
 @preconcurrency
 public protocol JARVISTool: Sendable {
+    /// Default initializer used by the registry to instantiate tools lazily.
+    init()
     /// Unique tool identifier (reverse-DNS style).
     static var toolId: String { get }
     /// Human-readable tool name.
@@ -237,10 +249,33 @@ public struct ToolAuditRecord: Codable, Sendable, Identifiable {
     public let capabilitiesRequired: ToolCapability
     public let permissionsGranted: [String: Bool]
 
-    public init(result: ToolExecutionResult) {
+    public init(
+        toolId: String,
+        toolName: String,
+        invocationId: UUID,
+        success: Bool,
+        error: String?,
+        durationMs: Double,
+        timestamp: Date,
+        capabilitiesRequired: ToolCapability,
+        permissionsGranted: [String: Bool]
+    ) {
+        self.id = invocationId
+        self.toolId = toolId
+        self.toolName = toolName
+        self.invocationId = invocationId
+        self.success = success
+        self.error = error
+        self.durationMs = durationMs
+        self.timestamp = timestamp
+        self.capabilitiesRequired = capabilitiesRequired
+        self.permissionsGranted = permissionsGranted
+    }
+
+    public init(result: ToolExecutionResult, toolName: String = "") {
         self.id = result.invocationId
         self.toolId = result.toolId
-        self.toolName = ""
+        self.toolName = toolName
         self.invocationId = result.invocationId
         self.success = result.success
         self.error = result.error
@@ -376,55 +411,53 @@ public final class JARVISToolManager: ObservableObject, Sendable {
                 capabilitiesRequired: type.requiredCapabilities,
                 permissionsGranted: permissionsGranted
             )
-            recordAudit(result)
+            recordAudit(result, toolName: type.toolName)
             return result
         }
 
-        // Execute with timeout
-        let result = await withTaskCancellationHandler {
-            await withTimeout(seconds: type.maxTimeoutSeconds) {
-                await tool.execute(input)
-            }
-        } onCancel: {
-            // Tool was cancelled; mark the result accordingly
-            let cancelledResult = ToolExecutionResult(
+        // Execute with timeout (a timed-out execution is cancelled by the task group).
+        let executionResult = await withTimeout(seconds: type.maxTimeoutSeconds) {
+            await tool.execute(input)
+        }
+
+        let finalResult: ToolExecutionResult
+        if let executionResult {
+            // Override permissions with the actual granted set
+            finalResult = ToolExecutionResult(
+                toolId: executionResult.toolId,
+                invocationId: executionResult.invocationId,
+                success: executionResult.success,
+                output: executionResult.output,
+                error: executionResult.error,
+                startedAt: executionResult.startedAt,
+                completedAt: executionResult.completedAt,
+                durationMs: executionResult.durationMs,
+                capabilitiesRequired: executionResult.capabilitiesRequired,
+                permissionsGranted: permissionsGranted
+            )
+        } else {
+            finalResult = ToolExecutionResult(
                 toolId: toolId,
                 invocationId: invocationId,
                 success: false,
-                error: "Tool execution cancelled",
+                error: "Tool execution timed out after \(type.maxTimeoutSeconds)s",
                 startedAt: startTime,
                 completedAt: Date(),
                 durationMs: Date().timeIntervalSince(startTime) * 1000,
                 capabilitiesRequired: type.requiredCapabilities,
                 permissionsGranted: permissionsGranted
             )
-            recordAudit(cancelledResult)
         }
 
-        var finalResult = result
-        // Override permissions with the actual granted set
-        finalResult = ToolExecutionResult(
-            toolId: finalResult.toolId,
-            invocationId: finalResult.invocationId,
-            success: finalResult.success,
-            output: finalResult.output,
-            error: finalResult.error,
-            startedAt: finalResult.startedAt,
-            completedAt: finalResult.completedAt,
-            durationMs: finalResult.durationMs,
-            capabilitiesRequired: finalResult.capabilitiesRequired,
-            permissionsGranted: permissionsGranted
-        )
-
-        recordAudit(finalResult)
+        recordAudit(finalResult, toolName: type.toolName)
         return finalResult
     }
 
     /// Record an execution result to the audit log.
-    private func recordAudit(_ result: ToolExecutionResult) {
+    private func recordAudit(_ result: ToolExecutionResult, toolName: String) {
         let record = ToolAuditRecord(
             toolId: result.toolId,
-            toolName: toolInstances[result.toolId]?.toolName ?? result.toolId,
+            toolName: toolName,
             invocationId: result.invocationId,
             success: result.success,
             error: result.error,
@@ -441,11 +474,15 @@ public final class JARVISToolManager: ObservableObject, Sendable {
     }
 
     /// Run the self-test suite for a registered tool.
-    public func runTests(for toolId: String, testSuite: any JARVISToolTestSuite) async -> [ToolTestResult] {
-        guard let tool = toolInstances[toolId] else {
+    public func runTests<S: JARVISToolTestSuite>(for toolId: String, testSuite: S.Type) async -> [ToolTestResult] {
+        guard let registered = toolInstances[toolId] else {
             return [ToolTestResult(toolId: toolId, testName: "tool_not_registered", passed: false, error: "Tool not registered")]
         }
-        return await testSuite.runAllTests(tool: tool as! testSuite.Tool.Type)
+        guard let tool = registered as? S.Tool else {
+            return [ToolTestResult(toolId: toolId, testName: "tool_type_mismatch", passed: false,
+                                   error: "Registered tool does not match test suite type")]
+        }
+        return await S.runAllTests(tool: tool)
     }
 
     /// Clear the audit log.
@@ -461,11 +498,23 @@ public final class JARVISToolManager: ObservableObject, Sendable {
 
 // MARK: - Timeout Helper
 
-private func withTimeout(seconds: TimeInterval) async -> Never {
-    let nanoseconds = UInt64(seconds * 1_000_000_000)
-    try? await Task.sleep(nanoseconds: nanoseconds)
-    fatalError("Timeout") // Should never reach; withTaskCancellationHandler handles cancellation
+/// Run `operation` and return its value, or `nil` if it does not finish within
+/// `seconds`. The losing task group child is cancelled when the timeout wins.
+private func withTimeout<T: Sendable>(
+    seconds: TimeInterval,
+    operation: @escaping @Sendable () async -> T
+) async -> T? {
+    await withTaskGroup(of: T?.self) { group in
+        group.addTask {
+            await operation()
+        }
+        group.addTask {
+            let clamped = max(0.05, seconds)
+            try? await Task.sleep(nanoseconds: UInt64(clamped * 1_000_000_000))
+            return nil
+        }
+        let first = await group.next() ?? nil
+        group.cancelAll()
+        return first
+    }
 }
-
-// Make JARVISToolManager conform to Sendable properly (all stored state is actor-isolated)
-extension JARVISToolManager: Sendable {}

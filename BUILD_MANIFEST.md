@@ -74,14 +74,16 @@ File: `/home/sanju/jarvis-ios/codemagic.yaml`
 ### Entitlements (JARVISApp.entitlements)
 - `get-task-allow: true` (debugging on device)
 - `UNUserNotificationCenter: true` (local notifications)
-- NOT included: Push Notifications, iCloud, App Groups, SiriKit, Background Modes, HealthKit, HomeKit, Associated Domains, Keychain Sharing
+- NOT included: Push Notifications, iCloud, App Groups, SiriKit, HealthKit, HomeKit, Associated Domains, Keychain Sharing
+- Note: Background mode `fetch` is declared in Info.plist `UIBackgroundModes` (available on free Personal Team; not an entitlement entry)
 
 ### Info.plist Permissions
 - `NSMicrophoneUsageDescription` - Voice interaction
 - `NSSpeechRecognitionUsageDescription` - Speech-to-text
 - `NSLocalNetworkUsageDescription` - MCP/Tailscale connectivity
 - `NSFileProviderUsageDescription` - Model import from Files app
-- `NSAppTransportSecurity` - TLS for tail11a785.ts.net
+- `UIBackgroundModes` = `fetch` - BGAppRefresh groundwork
+- `NSAppTransportSecurity` - explicit ATS exception domain `jarvis-ec2.taildddc83.ts.net` (HTTPS only; Serve certs are trusted)
 
 ## Source Architecture
 
@@ -153,8 +155,8 @@ cd /home/sanju/jarvis-ios
 ./build-ios.sh          # Build only
 ./build-ios.sh --install  # Build + install to iPhone
 # 6. Launch JARVIS AGI from home screen
-# 7. Connect to MCP server: kali.tail11a785.ts.net
-# 8. Enter auth token from JARVIS backend
+# 7. Connect to MCP server: https://jarvis-ec2.taildddc83.ts.net:8444 (Tailscale connected)
+# 8. Enter auth token from JARVIS backend (stored in iOS Keychain)
 ```
 
 ## Deployment Notes

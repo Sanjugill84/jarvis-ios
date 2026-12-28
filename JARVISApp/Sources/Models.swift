@@ -104,39 +104,62 @@ struct MCPToolResult: Codable {
 
 public struct AnyCodable: Codable, @unchecked Sendable {
     // @unchecked Sendable: AnyCodable wraps arbitrary JSON-decodable values
-    // (String, Int, Bool, [String: AnyCodable], [AnyCodable]) which are inherently
-    // Sendable; the type erasure over `Any` prevents automatic conformance.
-    let value: Any
+    // (String, Int, Double, Bool, NSNull, [AnyCodable], [String: AnyCodable]) which
+    // are inherently Sendable; the type erasure over `Any` prevents automatic conformance.
+    public let value: Any
 
     public init(_ value: Any) {
         self.value = value
     }
 
     public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let str = try? container.decode(String.self, forKey: .value) {
-            self.value = str
-        } else if let int = try? container.decode(Int.self, forKey: .value) {
-            self.value = int
-        } else if let bool = try? container.decode(Bool.self, forKey: .value) {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self.value = NSNull()
+        } else if let bool = try? container.decode(Bool.self) {
             self.value = bool
+        } else if let int = try? container.decode(Int.self) {
+            self.value = int
+        } else if let double = try? container.decode(Double.self) {
+            self.value = double
+        } else if let str = try? container.decode(String.self) {
+            self.value = str
+        } else if let array = try? container.decode([AnyCodable].self) {
+            self.value = array.map { $0.value }
+        } else if let dictionary = try? container.decode([String: AnyCodable].self) {
+            self.value = dictionary.mapValues { $0.value }
         } else {
-            self.value = ""
+            throw DecodingError.dataCorruptedError(
+                in: container,
+                debugDescription: "AnyCodable: unsupported JSON value"
+            )
         }
     }
 
     public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        if let str = value as? String {
-            try container.encode(str, forKey: .value)
-        } else if let int = value as? Int {
-            try container.encode(int, forKey: .value)
+        var container = encoder.singleValueContainer()
+        if value is NSNull {
+            try container.encodeNil()
         } else if let bool = value as? Bool {
-            try container.encode(bool, forKey: .value)
+            try container.encode(bool)
+        } else if let int = value as? Int {
+            try container.encode(int)
+        } else if let double = value as? Double {
+            try container.encode(double)
+        } else if let str = value as? String {
+            try container.encode(str)
+        } else if let codable = value as? AnyCodable {
+            try container.encode(codable)
+        } else if let array = value as? [AnyCodable] {
+            try container.encode(array)
+        } else if let array = value as? [Any] {
+            try container.encode(array.map { AnyCodable($0) })
+        } else if let dictionary = value as? [String: AnyCodable] {
+            try container.encode(dictionary)
+        } else if let dictionary = value as? [String: Any] {
+            try container.encode(dictionary.mapValues { AnyCodable($0) })
+        } else {
+            try container.encode(String(describing: value))
         }
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case value
     }
 }

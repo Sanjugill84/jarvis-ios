@@ -6,8 +6,12 @@ import Combine
 /// This is a CUSTOM REST client — NOT native MCP JSON-RPC.
 ///
 /// Architecture:
-///   iOS App  →  HTTPS/Tailscale →  REST Bridge (Python/FastAPI)  →  jarvis-mcp server
-///   (Swift)                 (port 8766)          (kali 100.83.76.48 Tailscale / 172.20.10.4 LAN)
+///   iOS App  →  HTTPS/Tailscale →  REST Bridge (127.0.0.1:8766)  →  jarvis-mcp server (127.0.0.1:8765)
+///   (Swift)     jarvis-ec2.taildddc83.ts.net:8444 (tailnet-only Tailscale Serve)
+///
+/// Endpoint: https://jarvis-ec2.taildddc83.ts.net:8444
+///   GET  /mcp/tools  — list tools
+///   POST /mcp/call   — call tool, body {"name": "...", "arguments": {...}}
 @MainActor
 final class MCPClient: ObservableObject {
     static let shared = MCPClient()
@@ -32,6 +36,10 @@ final class MCPClient: ObservableObject {
             return
         }
 
+        // Persist a user-supplied token so subsequent tool calls authenticate.
+        if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
+            _ = MCPKeychain.store(token)
+        }
         serverURL = urlString
 
         Task {
@@ -52,8 +60,11 @@ final class MCPClient: ObservableObject {
 
     /// Try connecting to each candidate URL in sequence until one succeeds.
     func connectToJarvisMCP(token: String? = nil) async {
+        if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
+            _ = MCPKeychain.store(token)
+        }
         let candidates = [
-            "https://kali.tail11a785.ts.net",   // Tailscale HTTPS Serve (Kali REST bridge, port 443)
+            "https://jarvis-ec2.taildddc83.ts.net:8444",   // Tailnet-only Tailscale Serve → REST bridge 8766
         ]
 
         var lastErr: Error?
@@ -97,8 +108,9 @@ final class MCPClient: ObservableObject {
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = requestTimeout
-        if let token = token, !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let resolvedToken = (token?.isEmpty == false) ? token : MCPKeychain.load()
+        if let resolvedToken = resolvedToken, !resolvedToken.isEmpty {
+            request.setValue("Bearer \(resolvedToken)", forHTTPHeaderField: "Authorization")
         }
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -150,22 +162,26 @@ final class MCPClient: ObservableObject {
     }
 
     /// Call an MCP tool via the REST bridge.
+    /// REST bridge contract (jarvis-rest-api /mcp/call):
+    ///   request  {"name": "<tool>", "arguments": {...}}
+    ///   response {"ok": true, "result": {"content": [...], "isError": false}}
     func callTool(_ toolName: String, arguments: [String: AnyCodable]) async -> MCPToolResult {
         guard let serverURL = serverURL,
               let url = URL(string: serverURL.trimmingCharacters(in: .whitespaces) + "/mcp/call") else {
             return MCPToolResult(toolName: toolName, success: false, output: nil, error: "Not connected to MCP server")
         }
 
-        let payload: [String: Any] = [
-            "tool": toolName,
-            "arguments": arguments
-        ]
+        let payload = MCPCallRequest(name: toolName, arguments: arguments)
+        guard let body = try? JSONEncoder().encode(payload) else {
+            return MCPToolResult(toolName: toolName, success: false, output: nil,
+                                 error: "Failed to encode MCP arguments as JSON")
+        }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = requestTimeout
-        request.httpBody = try? JSONSerialization.data(withJSONObject: payload)
+        request.httpBody = body
 
         // Send auth token from Keychain if configured
         if let token = MCPKeychain.load(), !token.isEmpty {
@@ -177,25 +193,83 @@ final class MCPClient: ObservableObject {
             guard let httpResponse = response as? HTTPURLResponse,
                   (200...299).contains(httpResponse.statusCode) else {
                 if let httpResponse = response as? HTTPURLResponse {
+                    let detail: String
+                    if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                       let message = json["error"] as? String {
+                        detail = ": \(message)"
+                    } else {
+                        detail = ""
+                    }
                     return MCPToolResult(toolName: toolName, success: false, output: nil,
-                                         error: "MCP tool call failed: HTTP \(httpResponse.statusCode)")
+                                         error: "MCP tool call failed: HTTP \(httpResponse.statusCode)\(detail)")
                 }
                 return MCPToolResult(toolName: toolName, success: false, output: nil,
                                      error: "MCP tool call failed: invalid response")
             }
 
             let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-            let success = json["success"] as? Bool ?? false
-            let output = json["output"] as? String
-            let error = json["error"] as? String
 
-            return MCPToolResult(toolName: toolName, success: success, output: output, error: error)
+            // Legacy response shape: {"success": ..., "output": ..., "error": ...}
+            if let legacySuccess = json["success"] as? Bool {
+                return MCPToolResult(
+                    toolName: toolName,
+                    success: legacySuccess,
+                    output: json["output"] as? String,
+                    error: json["error"] as? String
+                )
+            }
+
+            // Current REST bridge shape: {"ok": true, "result": {...}}
+            guard (json["ok"] as? Bool) == true else {
+                return MCPToolResult(
+                    toolName: toolName,
+                    success: false,
+                    output: nil,
+                    error: json["error"] as? String ?? "MCP tool call failed"
+                )
+            }
+
+            let result = json["result"] as? [String: Any] ?? [:]
+            let text = Self.extractText(from: result)
+            let isError = result["isError"] as? Bool ?? false
+            return MCPToolResult(
+                toolName: toolName,
+                success: !isError,
+                output: text,
+                error: isError ? (text ?? "MCP tool returned an error") : nil
+            )
         } catch {
             return MCPToolResult(toolName: toolName, success: false, output: nil, error: error.localizedDescription)
         }
     }
 
+    /// Extract human-readable text from an MCP tools/call result object.
+    private static func extractText(from result: [String: Any]) -> String? {
+        if let content = result["content"] as? [[String: Any]] {
+            let texts = content.compactMap { item -> String? in
+                guard (item["type"] as? String ?? "text") == "text" else { return nil }
+                return item["text"] as? String
+            }
+            if !texts.isEmpty {
+                return texts.joined(separator: "\n")
+            }
+        }
+        if let structured = result["structuredContent"],
+           JSONSerialization.isValidJSONObject(structured),
+           let data = try? JSONSerialization.data(withJSONObject: structured, options: [.prettyPrinted, .sortedKeys]),
+           let text = String(data: data, encoding: .utf8) {
+            return text
+        }
+        return nil
+    }
+
     /// Stored auth token for MCP bridge requests — kept in iOS Keychain via MCPKeychain.
+}
+
+/// Request body for the JARVIS REST bridge `/mcp/call` endpoint.
+private struct MCPCallRequest: Encodable {
+    let name: String
+    let arguments: [String: AnyCodable]
 }
 
 /// Error codes specific to HTTP/status handling.

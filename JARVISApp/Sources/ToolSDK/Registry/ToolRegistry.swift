@@ -75,9 +75,10 @@ public final class JARVISToolRegistry: ObservableObject, Sendable {
     public func recordExecution(_ result: ToolExecutionResult) {
         lock.lock()
         defer { lock.unlock() }
+        let toolName = tools[result.toolId].map { type(of: $0).toolName } ?? result.toolId
         let record = ToolAuditRecord(
             toolId: result.toolId,
-            toolName: tools[result.toolId]?.toolName ?? result.toolId,
+            toolName: toolName,
             invocationId: result.invocationId,
             success: result.success,
             error: result.error,
@@ -97,6 +98,7 @@ public final class JARVISToolRegistry: ObservableObject, Sendable {
 
 extension JARVISTool {
     /// Register this tool type with the shared registry.
+    @MainActor
     public static func registerWithRegistry() {
         JARVISToolRegistry.shared.register(Self.self)
     }
@@ -105,6 +107,7 @@ extension JARVISTool {
 // MARK: - Pre-registered tool list
 
 /// Call this once at app launch to register all JARVIS tools.
+@MainActor
 public func registerAllJARVISTools() {
     JARVISToolRegistry.shared.register(CaptureThoughtTool.self)
     JARVISToolRegistry.shared.register(DeviceDiagnosticsTool.self)

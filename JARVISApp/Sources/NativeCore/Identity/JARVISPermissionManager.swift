@@ -25,8 +25,8 @@ public struct PermissionRecord: Codable, Sendable, Identifiable {
     public let justification: String        // Why JARVIS needs it
     public var status: PermissionStatus
     public let isOptional: Bool
-    public let lastRequestedAt: Date?
-    public let lastDeniedAt: Date?
+    public var lastRequestedAt: Date?
+    public var lastDeniedAt: Date?
 
     public init(key: String, displayName: String, justification: String,
                 status: PermissionStatus = .notDetermined, isOptional: Bool = false,
@@ -158,5 +158,3 @@ public final class JARVISPermissionManager: ObservableObject, Sendable {
         savePermissions()
     }
 }
-
-extension JARVISPermissionManager: Sendable {}

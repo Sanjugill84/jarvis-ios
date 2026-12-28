@@ -85,14 +85,14 @@ public struct ModelCapabilityProfile: Codable, Sendable {
 
 /// Measured performance and reliability for a model agent.
 public struct ModelPerformanceHistory: Codable, Sendable {
-    public let totalCalls: Int
-    public let successfulCalls: Int
-    public let failedCalls: Int
-    public let totalLatencyMs: Double
-    public let lastCallDate: Date?
-    public let lastError: String?
-    public let averageLatencyMs: Double
-    public let successRate: Double
+    public var totalCalls: Int
+    public var successfulCalls: Int
+    public var failedCalls: Int
+    public var totalLatencyMs: Double
+    public var lastCallDate: Date?
+    public var lastError: String?
+    public var averageLatencyMs: Double { totalCalls > 0 ? totalLatencyMs / Double(totalCalls) : 0 }
+    public var successRate: Double { totalCalls > 0 ? Double(successfulCalls) / Double(totalCalls) : 0 }
 
     public init(totalCalls: Int = 0, successfulCalls: Int = 0, failedCalls: Int = 0,
                 totalLatencyMs: Double = 0, lastCallDate: Date? = nil,
@@ -103,8 +103,6 @@ public struct ModelPerformanceHistory: Codable, Sendable {
         self.totalLatencyMs = totalLatencyMs
         self.lastCallDate = lastCallDate
         self.lastError = lastError
-        self.averageLatencyMs = totalCalls > 0 ? totalLatencyMs / Double(totalCalls) : 0
-        self.successRate = totalCalls > 0 ? Double(successfulCalls) / Double(totalCalls) : 0
     }
 }
 
@@ -115,11 +113,11 @@ public struct ModelAgentProfile: Codable, Sendable, Identifiable {
     public let id: String
     public let identity: ModelIdentity
     public let capabilities: ModelCapabilityProfile
-    public let performance: ModelPerformanceHistory
-    public let pricing: ModelPricing?
-    public let fallbackModels: [String]  // IDs of fallback models
-    public let supportedTaskTypes: [TaskType]
-    public let lastValidated: Date?
+    public var performance: ModelPerformanceHistory
+    public var pricing: ModelPricing?
+    public var fallbackModels: [String]  // IDs of fallback models
+    public var supportedTaskTypes: [TaskType]
+    public var lastValidated: Date?
     public var isAvailable: Bool { identity.isConfigured && (performance.successRate > 0.5 || totalCalls == 0) }
 
     public init(id: String, identity: ModelIdentity, capabilities: ModelCapabilityProfile,
@@ -166,7 +164,7 @@ public struct ModelPricing: Codable, Sendable {
     public let freeTierLimit: Int?          // Free requests per month
     public let freeTierRemaining: Int?      // Remaining free requests
     public let rateLimitRPM: Int?           // Requests per minute
-    public let currency: String = "USD"
+    public let currency: String
 
     public init(costPerInputToken: Double? = nil, costPerOutputToken: Double? = nil,
                 freeTierLimit: Int? = nil, freeTierRemaining: Int? = nil,
@@ -323,9 +321,9 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
                 supportsStreaming: true,
+                supportsVision: true,
                 supportsCodeGeneration: true,
                 supportsReasoning: true,
-                supportsVision: true,
                 maxContextTokens: 131072,
                 maxOutputTokens: 4096,
                 typicalLatencyMs: 1200,
@@ -353,9 +351,9 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
                 supportsStreaming: true,
+                supportsVision: true,
                 supportsCodeGeneration: true,
                 supportsReasoning: true,
-                supportsVision: true,
                 maxContextTokens: 131072,
                 maxOutputTokens: 4096,
                 typicalLatencyMs: 1500,

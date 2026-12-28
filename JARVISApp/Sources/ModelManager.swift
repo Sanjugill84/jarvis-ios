@@ -108,12 +108,25 @@ final class ModelManager: ObservableObject {
     }
 
     /// Import a model from the Files app (document picker URL).
+    /// `url` comes from `.fileImporter` as a security-scoped URL; access must be
+    /// started before reading and stopped afterwards. Copying runs off the main
+    /// actor because GGUF files can be several gigabytes.
     func importModel(from url: URL) async throws {
-        let destURL = modelsDirectory.appendingPathComponent(url.lastPathComponent)
-        try FileManager.default.copyItem(at: url, to: destURL)
-        await MainActor.run {
-            self.loadModelsFromDisk()
+        guard url.pathExtension.lowercased() == "gguf" else {
+            throw ModelError.invalidModel
         }
+        let destURL = modelsDirectory.appendingPathComponent(url.lastPathComponent)
+        try await Task.detached(priority: .utility) {
+            let didStart = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStart { url.stopAccessingSecurityScopedResource() }
+            }
+            if FileManager.default.fileExists(atPath: destURL.path) {
+                try FileManager.default.removeItem(at: destURL)
+            }
+            try FileManager.default.copyItem(at: url, to: destURL)
+        }.value
+        loadModelsFromDisk()
     }
 
     func deleteModel(_ model: ModelInfo) throws {
