@@ -13,6 +13,7 @@ import Foundation
 import UIKit
 #endif
 import CryptoKit
+import Security
 
 /// JARVIS device identity — uniquely identifies this iPhone installation.
 public struct JARVISDeviceIdentity: Codable, Sendable, Identifiable {
@@ -207,32 +208,28 @@ public final class IdentityKeychainStore {
     private static let service = "com.jarvis.identity.keychain"
     private static let account = "jarvisSessionToken"
 
-    public static func store(_ token: String) -> Bool {
-        guard let tokenData = token.data(using: .utf8) else { return false }
-        SecItemDelete([
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-        ] as CFDictionary)
-
-        let query: [String: Any] = [
+    private static var baseQuery: [String: Any] {
+        [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
-            kSecValueData as String: tokenData,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
         ]
+    }
+
+    public static func store(_ token: String) -> Bool {
+        guard let tokenData = token.data(using: .utf8) else { return false }
+        SecItemDelete(baseQuery as CFDictionary)
+
+        var query = baseQuery
+        query[kSecValueData as String] = tokenData
+        query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
 
     public static func load() -> String? {
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-            kSecReturnData: true,
-            kSecMatchLimit: kSecMatchLimitOne,
-        ]
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
               let data = item as? Data,
@@ -241,10 +238,7 @@ public final class IdentityKeychainStore {
     }
 
     public static func delete() -> Bool {
-        SecItemDelete([
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-        ] as CFDictionary) == errSecSuccess || true // ignore not found
+        let status = SecItemDelete(baseQuery as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }

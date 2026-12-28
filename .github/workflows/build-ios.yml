@@ -33,7 +33,18 @@ jobs:
       - name: Install XcodeGen
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+            # Download the official prebuilt release binary instead of using
+            # Homebrew (brew compiles from source on the Intel macOS 26 image).
+            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+              https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+            rm -rf "$RUNNER_TEMP/xcodegen-dl"
+            mkdir -p "$RUNNER_TEMP/xcodegen-dl"
+            unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen-dl"
+            sudo mkdir -p /usr/local/share /usr/local/bin
+            sudo rm -rf /usr/local/share/xcodegen
+            sudo cp -R "$RUNNER_TEMP/xcodegen-dl/xcodegen/share/xcodegen" /usr/local/share/xcodegen
+            sudo cp "$RUNNER_TEMP/xcodegen-dl/xcodegen/bin/xcodegen" /usr/local/bin/xcodegen
+            sudo chmod +x /usr/local/bin/xcodegen
           fi
           xcodegen --version
 

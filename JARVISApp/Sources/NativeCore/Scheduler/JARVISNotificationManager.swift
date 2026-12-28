@@ -103,7 +103,11 @@ public final class JARVISNotificationManager: ObservableObject, Sendable {
         content.body = notification.body
         content.sound = .default
         content.categoryIdentifier = notification.category.rawValue
-        content.userInfo = notification.userInfo.mapValues { AnyCodable($0.value) }
+        var userInfo: [AnyHashable: Any] = [:]
+        for (key, value) in notification.userInfo {
+            userInfo[key] = value.value
+        }
+        content.userInfo = userInfo
 
         var trigger: UNNotificationTrigger?
         if let scheduledAt = notification.scheduledAt {
@@ -134,7 +138,7 @@ public final class JARVISNotificationManager: ObservableObject, Sendable {
     }
 
     /// Send an immediate notification.
-    public func send(title: String, body: String, category: NotificationCategory = .systemAlert,
+    public func send(title: String, body: String, category: JARVISNotification.NotificationCategory = .systemAlert,
                      userInfo: [String: AnyCodable] = [:]) async {
         let notification = JARVISNotification(
             title: title, body: body, category: category, userInfo: userInfo

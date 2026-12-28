@@ -111,9 +111,9 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
         }
     }
 
-    /// Get pending tasks (scheduled or ready to run).
+    /// Get pending tasks (scheduled, retrying with backoff elapsed, or ready to run).
     public var pendingTasks: [BackgroundTask] {
-        return tasks.filter { $0.status == .pending || $0.status == .scheduled }
+        return tasks.filter { $0.status == .pending || $0.status == .scheduled || $0.status == .retrying }
             .filter { $0.scheduledAt <= Date() }
             .sorted { $0.scheduledAt < $1.scheduledAt }
     }
