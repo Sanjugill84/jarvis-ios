@@ -164,7 +164,7 @@ public struct ModelPricing: Codable, Sendable {
     public let freeTierLimit: Int?          // Free requests per month
     public let freeTierRemaining: Int?      // Remaining free requests
     public let rateLimitRPM: Int?           // Requests per minute
-    public let currency: String = "USD"
+    public let currency: String
 
     public init(costPerInputToken: Double? = nil, costPerOutputToken: Double? = nil,
                 freeTierLimit: Int? = nil, freeTierRemaining: Int? = nil,
