@@ -4,7 +4,6 @@ import Foundation
 final class Message: Codable, Identifiable, @unchecked Sendable {
     // @unchecked Sendable: Message is only ever accessed through MemoryManager,
     // which is @MainActor, so all reads/writes are serialized on the Main Actor.
-}
     var id: UUID
     var text: String
     var isUser: Bool
@@ -31,7 +30,6 @@ final class Message: Codable, Identifiable, @unchecked Sendable {
 final class Conversation: Codable, Identifiable, @unchecked Sendable {
     // @unchecked Sendable: Conversation is only ever accessed through MemoryManager,
     // which is @MainActor, so all reads/writes are serialized on the Main Actor.
-}
     var id: UUID
     var title: String
     var createdAt: Date
