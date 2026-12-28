@@ -113,7 +113,7 @@ public struct ModelAgentProfile: Codable, Sendable, Identifiable {
     public let id: String
     public let identity: ModelIdentity
     public let capabilities: ModelCapabilityProfile
-    public let performance: ModelPerformanceHistory
+    public var performance: ModelPerformanceHistory
     public var pricing: ModelPricing?
     public var fallbackModels: [String]  // IDs of fallback models
     public var supportedTaskTypes: [TaskType]
@@ -321,9 +321,9 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
                 supportsStreaming: true,
+                supportsVision: true,
                 supportsCodeGeneration: true,
                 supportsReasoning: true,
-                supportsVision: true,
                 maxContextTokens: 131072,
                 maxOutputTokens: 4096,
                 typicalLatencyMs: 1200,
@@ -351,9 +351,9 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
                 supportsStreaming: true,
+                supportsVision: true,
                 supportsCodeGeneration: true,
                 supportsReasoning: true,
-                supportsVision: true,
                 maxContextTokens: 131072,
                 maxOutputTokens: 4096,
                 typicalLatencyMs: 1500,
