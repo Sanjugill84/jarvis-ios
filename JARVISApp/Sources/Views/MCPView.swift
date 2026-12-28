@@ -13,7 +13,7 @@ struct MCPView: View {
     var body: some View {
         List {
             Section("Connect to MCP Server") {
-                TextField("Server URL (e.g. http://100.83.76.48:8765/mcp)",
+                TextField("Server URL (e.g. https://jarvis-ec2.taildddc83.ts.net:8444)",
                           text: $serverURL)
 
                 SecureField("Auth Token (optional)", text: $authToken)
@@ -24,7 +24,7 @@ struct MCPView: View {
                 }
                 .disabled(appState.mcpConnected)
 
-                Button("Connect to JARVIS MCP (Laptop)") {
+                Button("Connect to JARVIS MCP (EC2)") {
                     Task {
                         await appState.mcpClient.connectToJarvisMCP(token: authToken.isEmpty ? nil : authToken)
                     }

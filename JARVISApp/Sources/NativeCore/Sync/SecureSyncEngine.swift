@@ -142,46 +142,34 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
     // MARK: - Private Sync Logic
 
     private func syncChange(_ change: SyncChange) async -> SyncResult {
-        // Build payload
-        var payload: [String: Any] = [
-            "id": change.id,
-            "entity_type": change.entityType,
-            "entity_id": change.entityId,
-            "operation": change.operation.rawValue,
-            "data": change.data.mapValues { $0.value },
-            "local_timestamp": change.localTimestamp.timeIntervalSince1970
-        ]
-
-        guard let url = URL(string: "https://kali.tail11a785.ts.net/mcp/call") else {
-            return .failure("Invalid sync URL")
+        guard MCPClient.shared.isConnected else {
+            return .failure("JARVIS MCP is not connected")
         }
 
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 30.0
-
-        // Add auth token from keychain
-        if let token = MCPKeychain.load(), !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let payloadData = try? encoder.encode(change),
+              let payloadText = String(data: payloadData, encoding: .utf8) else {
+            return .failure("Failed to encode sync change")
         }
 
-        do {
-            request.httpBody = try JSONSerialization.data(withJSONObject: payload)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
-                return .failure("Server returned error: \((response as? HTTPURLResponse)?.statusCode ?? -1)")
-            }
-            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-            if json["success"] as? Bool == true {
-                return .success
-            } else {
-                return .failure(json["error"] as? String ?? "Sync failed")
-            }
-        } catch {
-            return .failure(error.localizedDescription)
+        // Persist the change through the existing MCP workspace tool so the
+        // backend needs no additional endpoint. Path stays inside the sandbox
+        // enforced by jarvis-mcp's safe_path().
+        let safeType = change.entityType.replacingOccurrences(of: "/", with: "_")
+        let safeId = change.entityId.replacingOccurrences(of: "/", with: "_")
+        let relativePath = "sync/\(safeType)/\(safeId).json"
+        let result = await MCPClient.shared.callTool(
+            "write_workspace_file",
+            arguments: [
+                "name": AnyCodable(relativePath),
+                "content": AnyCodable(payloadText),
+            ]
+        )
+        if result.success {
+            return .success
         }
+        return .failure(result.error ?? "Sync failed")
     }
 
     private func markChangeSynced(_ id: String) {
