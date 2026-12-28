@@ -15,7 +15,7 @@ struct JARVISApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            CommandCenterNavigation()
                 .environmentObject(appState)
                 .environmentObject(toolManager)
                 .environmentObject(identityManager)
@@ -25,6 +25,7 @@ struct JARVISApp: App {
                 .environmentObject(notificationManager)
                 .environmentObject(capabilityRegistry)
                 .environmentObject(modelRouter)
+                .environmentObject(intentDonator)
                 .onAppear {
                     initializeJARVIS()
                 }

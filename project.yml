@@ -41,8 +41,15 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: JARVISApp/JARVISApp.entitlements
-        CURRENT_PROJECT_VERSION: 1
-        MARKETING_VERSION: 1.0
+        CURRENT_PROJECT_VERSION: 2
+        MARKETING_VERSION: 2.0
+        # Build metadata injected at CI/build time:
+        # JARVIS_BUILD_COMMIT = git commit SHA
+        # JARVIS_BUILD_TIMESTAMP = ISO 8601 timestamp
+        # JARVIS_BUILD_RUN_ID = CI run identifier
+        INFOPLIST_KEY_JARVIS_BUILD_COMMIT: $(JARVIS_BUILD_COMMIT)
+        INFOPLIST_KEY_JARVIS_BUILD_TIMESTAMP: $(JARVIS_BUILD_TIMESTAMP)
+        INFOPLIST_KEY_JARVIS_BUILD_RUN_ID: $(JARVIS_BUILD_RUN_ID)
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
       properties:
