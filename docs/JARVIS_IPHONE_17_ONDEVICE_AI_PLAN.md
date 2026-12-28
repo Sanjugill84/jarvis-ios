@@ -440,6 +440,7 @@ flowchart TB
 | Git bundle backup | repo bundle | ✅ | `~/backups/opencode-kali-migration/repo-20261228/` (chmod 600) |
 | CI run `52235144843` | `f1ac791` on `macos-26-intel` | ✅ success (3m34s) | unsigned IPA 5,292,021 bytes; SHA-256 `00635177216645ad0023edb04cad5f5a97d5ead33c7e3f7522ba9599db011131` |
 | CI run `52235677457` | `aed308c` integration batch | ✅ success (3m36s) | unsigned IPA 5,295,636 bytes; SHA-256 `da23cbe5127be28677b6141e879150776392731aa9e19a7339ff95307a15dc59`; contains `Metadata.appintents`; `UIBackgroundModes=[fetch]` |
+| CI run `52236532932` | `8c8d502` docs-only delta from `aed308c` | ❌ job not started — **GitHub Actions billing/spending limit** (`recent account payments have failed or your spending limit needs to be increased`) | **OWNER_ACTION_REQUIRED**: resolve GitHub Billing & plans; no source changed in `8c8d502` (`git diff --name-status aed308c..8c8d502` = 3 docs files) |
 | REST bridge live | `curl https://jarvis-ec2.taildddc83.ts.net:8444/...` | ✅ | `/health` 200; `/mcp/tools` 200 (23 tools); `/mcp/call` 401 unauth / 200 auth (`391`) |
 | Tailscale Serve | `sudo tailscale serve status` | ✅ | `:8443`→49374, `:8444`→8766, root→8765; all "tailnet only" |
 | `verify-jarvis.sh` | re-run after changes | ✅ PASS=30 FAIL=0 INFO=2 (rc=0) | backup `20261228T060345Z` verified; services active |
@@ -508,6 +509,10 @@ plan doc, jarvis-lab fix snapshot, and all repo bundles/diffs.
 9. **Streaming** — `/chat` non-streaming today; long generations risk timeout/UX; Phase 8 adds SSE.
 10. **VM cannot verify iOS runtime** — all iOS compile/package checks are CI-only; runtime behavior
     requires physical device.
+11. **GitHub Actions billing block (2026-12-28 ~06:08 UTC)** — run `52236532932` for docs-only
+    commit `8c8d502` was not started: "recent account payments have failed or your spending limit
+    needs to be increased." Previous run `52235677457` (`aed308c`, identical source) succeeded.
+    Owner must resolve GitHub Billing & plans before future CI builds; do not retry-spam.
 
 ---
 
@@ -551,9 +556,11 @@ plan doc, jarvis-lab fix snapshot, and all repo bundles/diffs.
   prior green build `52235144843` on `f1ac791`.
 - **Reversible VM change:** Tailscale Serve mapping on port `8444`. To remove:
   `sudo tailscale serve --https=8444 off`. Existing `:443`→8765 and `:8443`→49374 preserved.
-- **Next action requiring owner/hardware:** install unsigned IPA via SideStore on the physical
-  iPhone 17; verify TLS to `https://jarvis-ec2.taildddc83.ts.net:8444/health`, connect MCP with
-  Keychain token, and run model memory/tok/s benchmarks (Phase 2).
+- **Next action requiring owner/hardware:** resolve the GitHub Actions billing/spending-limit
+  block (run `52236532932` was not started), then install the unsigned IPA from run
+  `52235677457`/`aed308c` via SideStore on the physical iPhone 17; verify TLS to
+  `https://jarvis-ec2.taildddc83.ts.net:8444/health`, connect MCP with Keychain token, and run
+  model memory/tok/s benchmarks (Phase 2).
 - **Backup reference:** initial `/home/ec2-user/backups/opencode-kali-migration/20261228T053412Z`;
   latest `/home/ec2-user/backups/opencode-kali-migration/20261228T060345Z` (34 MB, checksums present).
 - **Recovery/handoff canonical doc:** `~/.config/opencode/docs/JARVIS_RECOVERY_AND_HANDOFF.md`.
