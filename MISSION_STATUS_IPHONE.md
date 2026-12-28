@@ -1,6 +1,10 @@
 # JARVIS iPhone 17 — Native AI Machine Mission Status
 
 **Generated:** 2026-12-28
+**Updated:** 2026-12-28 (build green on CI run `52235677457` @ `aed308c`; EC2 endpoint
+`https://jarvis-ec2.taildddc83.ts.net:8444`; full plan in
+`docs/JARVIS_IPHONE_17_ONDEVICE_AI_PLAN.md`; see notes below correcting background-mode and
+endpoint details)
 **Mission:** Transform iPhone 17 into a deeply integrated personal AI machine running JARVIS
 
 ## Environment Summary
@@ -143,24 +147,29 @@
 - Cross-app: Not available (no App Groups on free Personal Team)
 
 ### Sync
-- SecureSyncEngine: Encrypted sync via Tailscale/MCP
+- SecureSyncEngine: Authenticated sync via Tailscale HTTPS → jarvis-rest-api → MCP
+  `write_workspace_file` (stored under `workspace/sync/{entityType}/{entityId}.json`;
+  transport encrypted by Tailscale Serve HTTPS; not end-to-end encrypted at rest)
 - Change tracking with entity_type, entity_id, operation, data
 - Retry logic with exponential backoff
-- Offline-first: queues changes when offline, syncs on reconnection
+- Offline-first: queues changes when offline, syncs when MCP reconnects
 
 ## Phase G — Remote Agent Network ✅ CODE COMPLETE
 
-### Integration Points
-- MCPClient: Connect to JARVIS MCP REST bridge (kali.tail11a785.ts.net)
-- ToolCallManager: Execute tool calls via MCP
+### Integration Points (updated 2026-12-28)
+- MCPClient: Connect to JARVIS MCP REST bridge via EC2 Tailscale Serve
+  (`https://jarvis-ec2.taildddc83.ts.net:8444`, tailnet-only)
+- ToolCallManager: Execute tool calls via MCP (`POST /mcp/call` with
+  `{"name": ..., "arguments": {...}}`)
 - StartResearchMissionTool: Start research missions remotely
-- Auth token stored in iOS Keychain
+- Auth token stored in iOS Keychain (`MCPKeychain`)
 
 ### Connection Flow
-1. iPhone → Tailscale → kali.tail11a785.ts.net:443
-2. HTTPS → JARVIS MCP REST bridge (port 8766)
-3. MCP → jarvis-mcp server (port 8765)
-4. Auth via Bearer token from Keychain
+1. iPhone → Tailscale → `jarvis-ec2.taildddc83.ts.net:8444` (Tailscale Serve, TLS)
+2. HTTPS → JARVIS MCP REST bridge (`127.0.0.1:8766` via Serve proxy)
+3. REST bridge → jarvis-mcp server (`127.0.0.1:8765/mcp`)
+4. Auth via Bearer token from Keychain (`POST /mcp/call`, `/chat`, `/memory`)
+5. Sync uses MCP tool `write_workspace_file` via the same REST bridge
 
 ## Phase H — Background Reliability ⚠️ PARTIAL
 
@@ -170,12 +179,14 @@
 - Task persistence (survives app termination)
 - Network monitoring (NWPathMonitor)
 
-### Limitations (iOS Free Personal Team)
-- No Background Modes entitlement
-- No push notifications (APNs)
+### Limitations (iOS Free Personal Team — corrected 2026-12-28)
+- Background modes `fetch` **is available** on a free account (`UIBackgroundModes`
+  is in Info.plist; BGAppRefreshTask still system-scheduled/best effort, not guaranteed)
+- No push notifications (APNs entitlement unavailable) — local notifications only
 - BGProcessingTask has limited runtime
-- No continuous background execution
-- 24/7 operation must run on JARVIS server (Kali), not iPhone
+- No continuous background execution / never run LLM inference in background
+- 24/7 operation must run on JARVIS server (EC2), not iPhone
+- Provisioning expires every 7 days (SideStore/local re-sign required)
 
 ## Phase I — Jailbreak Research ⚠️ DOCUMENTED ONLY
 
