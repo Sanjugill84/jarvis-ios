@@ -8,7 +8,10 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-IOS_PROJECT="$SCRIPT_DIR/jarvis-ios"
+# This script lives inside the jarvis-ios repo root, so the project is
+# $SCRIPT_DIR itself (the old "$SCRIPT_DIR/jarvis-ios" resolved to a
+# nonexistent nested jarvis-ios/ directory and broke `cd` + `swift package resolve`).
+IOS_PROJECT="$SCRIPT_DIR"
 BUILD_DIR="$IOS_PROJECT/build"
 SIGN=${SIGN:-false}
 INSTALL=${INSTALL:-false}
