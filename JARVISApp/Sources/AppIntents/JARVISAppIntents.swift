@@ -158,6 +158,38 @@ struct ResumeLastTaskIntent: AppIntent {
     }
 }
 
+// MARK: - App Shortcuts
+
+/// Exposes core JARVIS actions directly in Siri and the Shortcuts app.
+struct JARVISAppShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: CaptureThoughtIntent(),
+            phrases: ["Capture a thought with \(.applicationName)"],
+            shortTitle: "Capture Thought",
+            systemImageName: "lightbulb"
+        )
+        AppShortcut(
+            intent: StartResearchMissionIntent(),
+            phrases: ["Start a research mission with \(.applicationName)"],
+            shortTitle: "Start Research",
+            systemImageName: "scope"
+        )
+        AppShortcut(
+            intent: JARVISStatusIntent(),
+            phrases: ["Check \(.applicationName) status"],
+            shortTitle: "JARVIS Status",
+            systemImageName: "waveform.path"
+        )
+        AppShortcut(
+            intent: ResumeLastTaskIntent(),
+            phrases: ["Resume my last task with \(.applicationName)"],
+            shortTitle: "Resume Task",
+            systemImageName: "arrow.clockwise"
+        )
+    }
+}
+
 // MARK: - App Intents Donation
 
 /// Donate intents to the system so they appear in Siri and Shortcuts.
