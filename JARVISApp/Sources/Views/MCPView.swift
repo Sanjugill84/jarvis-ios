@@ -3,7 +3,7 @@ import SwiftUI
 /// MCP client view: connect to servers, browse tools, and execute calls.
 struct MCPView: View {
     @EnvironmentObject var appState: AppState
-    @State private var serverURL = ""
+    @State private var serverURL = "https://jarvis-ec2.taildddc83.ts.net/mcp"
     @State private var authToken = ""
     @State private var toolArguments = ""
     @State private var selectedTool: MCPTool?
@@ -13,7 +13,7 @@ struct MCPView: View {
     var body: some View {
         List {
             Section("Connect to MCP Server") {
-                TextField("Server URL (e.g. https://jarvis-ec2.taildddc83.ts.net:8444)",
+                TextField("MCP Streamable HTTP URL",
                           text: $serverURL)
 
                 SecureField("Auth Token (optional)", text: $authToken)
