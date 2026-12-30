@@ -53,7 +53,7 @@ final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
     }
 
     /// Start listening for speech input.
-    func startListening(onResult: @escaping (String) -> Void) {
+    func startListening(onResult: @escaping @MainActor @Sendable (String) -> Void) {
         guard let speechRecognizer = speechRecognizer,
               speechRecognizer.isAvailable else {
             lastError = "Speech recognition is not currently available."
