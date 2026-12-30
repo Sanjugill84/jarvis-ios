@@ -97,7 +97,7 @@ public final class ToolCallManager: ObservableObject {
 
     /// Build instructions from tools actually advertised by the connected MCP server.
     @MainActor
-    public static func toolCallingSystemPrompt(availableTools: [MCPTool]) -> String {
+    static func toolCallingSystemPrompt(availableTools: [MCPTool]) -> String {
         guard !availableTools.isEmpty else { return "" }
 
         let toolDescriptions = availableTools.map { tool -> String in
