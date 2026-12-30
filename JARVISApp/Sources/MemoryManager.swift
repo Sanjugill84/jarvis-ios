@@ -179,13 +179,15 @@ final class MemoryManager: ObservableObject {
         let k1 = 1.2
         let b = 0.75
 
-        // Native sentence embeddings are an optional semantic reranker.
-        // The on-device model can be unavailable for a locale; BM25 remains the fallback.
-        let queryLanguage = Self.sentenceLanguage(for: query)
-        let sentenceEmbedding = NLEmbedding.sentenceEmbedding(for: queryLanguage)
-        let queryVector = sentenceEmbedding?.vector(for: query)
+        // Build lexical candidates first. Keep the native embedding instance local to
+        // this MainActor call because Apple's NLEmbedding is not safe for concurrent use.
+        struct RankedDocument {
+            let hit: MemorySearchHit
+            let document: Document
+            let lexicalScore: Double
+        }
 
-        let ranked: [MemorySearchHit] = documents.compactMap { document in
+        let lexicalCandidates: [RankedDocument] = documents.compactMap { document in
             var termFrequency: [String: Int] = [:]
             for term in document.tokens {
                 termFrequency[term, default: 0] += 1
@@ -208,34 +210,55 @@ final class MemoryManager: ObservableObject {
                 }
             }
 
-            var semanticSimilarity: Double?
-            if let queryVector,
-               Self.sentenceLanguage(for: document.text) == queryLanguage,
-               let documentVector = sentenceEmbedding?.vector(for: document.text) {
-                semanticSimilarity = Self.cosineSimilarity(queryVector, documentVector)
-            }
-
-            guard score > 0 || semanticSimilarity != nil else { return nil }
-            let lexicalScore = score > 0 ? score / (score + 2.0) : 0.0
-            let combinedScore: Double
-            if let semanticSimilarity {
-                let normalizedSemantic = min(max((semanticSimilarity + 1.0) / 2.0, 0.0), 1.0)
-                combinedScore = (0.60 * lexicalScore) + (0.40 * normalizedSemantic)
-            } else {
-                combinedScore = lexicalScore
-            }
-
-            let excerpt = String(document.text.prefix(700))
-            return MemorySearchHit(
+            guard score > 0 else { return nil }
+            let normalizedScore = score / (score + 2.0)
+            let hit = MemorySearchHit(
                 id: document.id,
                 conversationTitle: document.title,
-                excerpt: excerpt,
+                excerpt: String(document.text.prefix(700)),
                 timestamp: document.timestamp,
+                relevanceScore: normalizedScore
+            )
+            return RankedDocument(hit: hit, document: document, lexicalScore: normalizedScore)
+        }
+
+        let lexicalSorted = lexicalCandidates.sorted {
+            if abs($0.lexicalScore - $1.lexicalScore) > 0.0001 {
+                return $0.lexicalScore > $1.lexicalScore
+            }
+            return $0.hit.timestamp > $1.hit.timestamp
+        }
+
+        // Optional native semantic reranking is bounded to the strongest BM25
+        // candidates. If this language has no sentence model, BM25 is the result.
+        let queryLanguage = Self.sentenceLanguage(for: query)
+        guard let sentenceEmbedding = NLEmbedding.sentenceEmbedding(for: queryLanguage),
+              let queryVector = sentenceEmbedding.vector(for: String(query.prefix(500))) else {
+            return lexicalSorted.prefix(limit).map(\\.hit)
+        }
+
+        let candidateLimit = min(lexicalSorted.count, min(max(limit * 4, 12), 30))
+        let reranked = lexicalSorted.prefix(candidateLimit).map { candidate -> MemorySearchHit in
+            guard Self.sentenceLanguage(for: candidate.document.text) == queryLanguage,
+                  let documentVector = sentenceEmbedding.vector(
+                    for: String(candidate.document.text.prefix(1_200))
+                  ),
+                  let semanticSimilarity = Self.cosineSimilarity(queryVector, documentVector) else {
+                return candidate.hit
+            }
+
+            let normalizedSemantic = min(max((semanticSimilarity + 1.0) / 2.0, 0.0), 1.0)
+            let combinedScore = (0.60 * candidate.lexicalScore) + (0.40 * normalizedSemantic)
+            return MemorySearchHit(
+                id: candidate.hit.id,
+                conversationTitle: candidate.hit.conversationTitle,
+                excerpt: candidate.hit.excerpt,
+                timestamp: candidate.hit.timestamp,
                 relevanceScore: combinedScore
             )
         }
 
-        return ranked
+        return reranked
             .sorted {
                 if abs($0.relevanceScore - $1.relevanceScore) > 0.0001 {
                     return $0.relevanceScore > $1.relevanceScore
