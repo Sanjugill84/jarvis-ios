@@ -141,7 +141,7 @@ struct ToolsSection: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader(title: "Registered Tools", subtitle: "Tool SDK capabilities")
 
-            let tools = ToolRegistry.shared.entries
+            let tools = JARVISToolManager.shared.registeredTools
 
             if tools.isEmpty {
                 EmptyStateView(
@@ -153,7 +153,7 @@ struct ToolsSection: View {
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(tools) { entry in
-                        ToolRow(entry: entry)
+                        LabToolRow(entry: entry)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -171,7 +171,12 @@ struct MissionsSection: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader(title: "Research Missions", subtitle: "Autonomous research tasks")
 
-            let pending = appState.scheduler.tasks.filter { $0.status == .pending || $0.status == .running }
+            let scheduledTasks = appState.scheduler.tasks
+            let pending: [BackgroundTask] = scheduledTasks.filter { (task: BackgroundTask) -> Bool in
+                let isPending = task.status == .pending
+                let isRunning = task.status == .running
+                return isPending || isRunning
+            }
 
             if pending.isEmpty {
                 EmptyStateView(
@@ -217,7 +222,7 @@ struct AuditSection: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader(title: "Execution Audit", subtitle: "Tool call history & approvals")
 
-            let log = ToolRegistry.shared.executionLog.reversed()
+            let log = JARVISToolManager.shared.auditLog.reversed()
 
             if log.isEmpty {
                 EmptyStateView(
@@ -302,7 +307,7 @@ struct AgentRowView: View {
     }
 }
 
-struct ToolRow: View {
+struct LabToolRow: View {
     let entry: ToolRegistryEntry
 
     var body: some View {
