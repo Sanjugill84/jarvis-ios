@@ -236,13 +236,20 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
         }
 
         guard let legacyData = try? Data(contentsOf: legacyChangesURL),
-              let decoded = try? JSONDecoder().decode([SyncChange].self, from: legacyData) else { return }
+              let decoded = try? JSONDecoder().decode([SyncChange].self, from: legacyData) else {
+            if FileManager.default.fileExists(atPath: legacyChangesURL.path) {
+                vaultReadFailed = true
+                syncError = "Legacy sync queue could not be decoded; original JSON was preserved."
+            }
+            return
+        }
 
         pendingChanges = decoded
         saveChanges()
         guard FileManager.default.fileExists(atPath: changesURL.path),
               let verification = try? JARVISLocalVault.read(from: changesURL, purpose: vaultPurpose),
               (try? JSONDecoder().decode([SyncChange].self, from: verification)) != nil else {
+            vaultReadFailed = FileManager.default.fileExists(atPath: changesURL.path)
             vaultReadFailed = FileManager.default.fileExists(atPath: changesURL.path)
             syncError = "Sync queue migration failed; the original JSON file was preserved."
             return
