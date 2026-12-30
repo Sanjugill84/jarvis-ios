@@ -25,10 +25,7 @@ struct SettingsView: View {
                 .disabled(true)
                 Toggle(
                     "On-device Speech Recognition Only",
-                    isOn: Binding(
-                        get: { appState.voiceManager.onDeviceSpeechOnly },
-                        set: { appState.voiceManager.onDeviceSpeechOnly = $0 }
-                    )
+                    isOn: $voiceManager.onDeviceSpeechOnly
                 )
                 Text("When enabled, voice audio is never sent to Apple's network speech service. If the device cannot recognize the selected language locally, JARVIS reports that instead of silently switching online.")
                     .font(.caption)

@@ -135,6 +135,7 @@ public final class ToolCallManager: ObservableObject {
 
     /// Results from the current app session, including approval decisions.
     @Published public private(set) var completedToolResults: [ToolResult] = []
+    private var approvingToolCallIDs: Set<String> = []
 
     /// Only explicitly read-shaped tools are eligible for automatic execution.
     /// Any write/action token wins over a read prefix (for example, get_and_delete).
@@ -368,11 +369,17 @@ public final class ToolCallManager: ObservableObject {
         return results
     }
 
-    /// Approve and execute a queued call.    /// Approve and execute a queued call.
+    /// Approve and execute a queued call exactly once.
     @discardableResult
     public func approveToolCall(id: String) async -> ToolResult? {
-        guard let index = pendingApprovals.firstIndex(where: { $0.id == id }) else { return nil }
-        let call = pendingApprovals[index]
+        guard !approvingToolCallIDs.contains(id),
+              let index = pendingApprovals.firstIndex(where: { $0.id == id }) else {
+            return nil
+        }
+
+        let call = pendingApprovals.remove(at: index)
+        approvingToolCallIDs.insert(id)
+        defer { approvingToolCallIDs.remove(id) }
 
         let result: ToolResult
         if let tool = advertisedTool(named: call.toolName),
@@ -404,7 +411,6 @@ public final class ToolCallManager: ObservableObject {
             result = await executeToolCall(call)
         }
 
-        pendingApprovals.remove(at: index)
         completedToolResults.append(result)
         return result
     }

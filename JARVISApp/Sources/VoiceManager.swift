@@ -14,11 +14,6 @@ final class VoiceManager: NSObject, ObservableObject, @preconcurrency AVSpeechSy
     @Published var lastError: String?
 
     private let synthesizer = AVSpeechSynthesizer()
-    private lazy var synthesizerDelegate = JARVISSpeechDelegateProxy { [weak self] in
-        Task { @MainActor [weak self] in
-            self?.isSpeaking = false
-        }
-    }
     private let speechRecognizer = SFSpeechRecognizer()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
@@ -56,6 +51,26 @@ final class VoiceManager: NSObject, ObservableObject, @preconcurrency AVSpeechSy
     func stopSpeaking() {
         synthesizer.stopSpeaking(at: .immediate)
         isSpeaking = false
+    }
+
+    // AVFoundation owns the callback execution context. Hop to MainActor before
+    // mutating published UI state rather than assuming the callback queue.
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer,
+        didFinish utterance: AVSpeechUtterance
+    ) {
+        Task { @MainActor [weak self] in
+            self?.isSpeaking = false
+        }
+    }
+
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer,
+        didCancel utterance: AVSpeechUtterance
+    ) {
+        Task { @MainActor [weak self] in
+            self?.isSpeaking = false
+        }
     }
 
     /// Start listening for speech input.
