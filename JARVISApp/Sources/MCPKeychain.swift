@@ -58,7 +58,8 @@ enum MCPKeychain {
             kSecAttrService: service,
             kSecAttrAccount: hostAccount,
             kSecValueData: tokenData,
-            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            // Background task sync may run while the screen is locked, after first unlock.
+            kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
