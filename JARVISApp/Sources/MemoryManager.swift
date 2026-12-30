@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 struct MemorySearchHit: Identifiable {
     let id: String
@@ -178,6 +179,12 @@ final class MemoryManager: ObservableObject {
         let k1 = 1.2
         let b = 0.75
 
+        // Native sentence embeddings are an optional semantic reranker.
+        // The on-device model can be unavailable for a locale; BM25 remains the fallback.
+        let queryLanguage = Self.sentenceLanguage(for: query)
+        let sentenceEmbedding = NLEmbedding.sentenceEmbedding(for: queryLanguage)
+        let queryVector = sentenceEmbedding?.vector(for: query)
+
         let ranked: [MemorySearchHit] = documents.compactMap { document in
             var termFrequency: [String: Int] = [:]
             for term in document.tokens {
@@ -201,14 +208,30 @@ final class MemoryManager: ObservableObject {
                 }
             }
 
-            guard score > 0 else { return nil }
+            var semanticSimilarity: Double?
+            if let queryVector,
+               Self.sentenceLanguage(for: document.text) == queryLanguage,
+               let documentVector = sentenceEmbedding?.vector(for: document.text) {
+                semanticSimilarity = Self.cosineSimilarity(queryVector, documentVector)
+            }
+
+            guard score > 0 || semanticSimilarity != nil else { return nil }
+            let lexicalScore = score > 0 ? score / (score + 2.0) : 0.0
+            let combinedScore: Double
+            if let semanticSimilarity {
+                let normalizedSemantic = min(max((semanticSimilarity + 1.0) / 2.0, 0.0), 1.0)
+                combinedScore = (0.60 * lexicalScore) + (0.40 * normalizedSemantic)
+            } else {
+                combinedScore = lexicalScore
+            }
+
             let excerpt = String(document.text.prefix(700))
             return MemorySearchHit(
                 id: document.id,
                 conversationTitle: document.title,
                 excerpt: excerpt,
                 timestamp: document.timestamp,
-                relevanceScore: score
+                relevanceScore: combinedScore
             )
         }
 
@@ -221,6 +244,27 @@ final class MemoryManager: ObservableObject {
             }
             .prefix(limit)
             .map { $0 }
+    }
+
+    private static func sentenceLanguage(for text: String) -> NLLanguage {
+        let hasDevanagari = text.unicodeScalars.contains {
+            (0x0900...0x097F).contains(Int($0.value))
+        }
+        return hasDevanagari ? .hindi : .english
+    }
+
+    private static func cosineSimilarity(_ lhs: [Double], _ rhs: [Double]) -> Double? {
+        guard !lhs.isEmpty, lhs.count == rhs.count else { return nil }
+        var dot = 0.0
+        var lhsMagnitude = 0.0
+        var rhsMagnitude = 0.0
+        for index in lhs.indices {
+            dot += lhs[index] * rhs[index]
+            lhsMagnitude += lhs[index] * lhs[index]
+            rhsMagnitude += rhs[index] * rhs[index]
+        }
+        guard lhsMagnitude > 0, rhsMagnitude > 0 else { return nil }
+        return dot / (sqrt(lhsMagnitude) * sqrt(rhsMagnitude))
     }
 
     private static func searchTokens(_ text: String) -> [String] {
