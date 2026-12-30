@@ -9,6 +9,7 @@ final class MemoryManager: ObservableObject {
     private let conversationsURL: URL
     private let legacyConversationsURL: URL
     private let vaultPurpose = "conversation-memory"
+    private var vaultReadFailed = false
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -26,6 +27,7 @@ final class MemoryManager: ObservableObject {
                 return conversations.sorted { $0.updatedAt > $1.updatedAt }
             } catch {
                 // Never overwrite an unreadable encrypted vault with an empty cache.
+                vaultReadFailed = true
                 print("MemoryManager: encrypted memory could not be opened: \(error)")
                 return []
             }
@@ -40,11 +42,13 @@ final class MemoryManager: ObservableObject {
                 let verification = try JARVISLocalVault.read(from: conversationsURL, purpose: vaultPurpose)
                 _ = try JSONDecoder().decode([Conversation].self, from: verification)
                 try FileManager.default.removeItem(at: legacyConversationsURL)
+                vaultReadFailed = false
             } catch {
                 print("MemoryManager: migration not completed; original JSON preserved: \(error)")
             }
             return conversations.sorted { $0.updatedAt > $1.updatedAt }
         } catch {
+            vaultReadFailed = true
             print("MemoryManager: failed to decode legacy conversations: \(error)")
             return []
         }
@@ -52,6 +56,10 @@ final class MemoryManager: ObservableObject {
 
     /// Save all conversations using AES-GCM with a purpose-specific Keychain key.
     func save() {
+        guard !vaultReadFailed else {
+            print("MemoryManager: save blocked to protect the unreadable encrypted memory file.")
+            return
+        }
         do {
             let data = try JSONEncoder().encode(conversationsCache)
             try JARVISLocalVault.write(data, to: conversationsURL, purpose: vaultPurpose)
