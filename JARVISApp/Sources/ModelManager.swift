@@ -330,7 +330,7 @@ enum ModelError: Error, LocalizedError {
         case .downloadIncomplete: return "The downloaded model size does not match the server's declared file size."
         case .secureTransportRequired: return "Model downloads require an HTTPS URL to a .gguf file."
         case .invalidModelIdentifier: return "Model file name contains invalid or unsafe characters."
-        case .insufficientStorage: return "There is not enough free iPhone storage to download this model safely."
+        case .insufficientStorage: return "There is not enough free iPhone storage to download or import this model safely."
         case .importFailed: return "Model import failed."
         case .invalidModel: return "The downloaded file is not a valid GGUF model."
         }

@@ -102,8 +102,13 @@ final class MemoryManager: ObservableObject {
     private func ensureCacheLoaded() {
         guard !hasLoadedCache else { return }
         conversationsCache = loadConversations()
-        hasLoadedCache = true
-        ConversationSpotlightIndexer.shared.reindexAll(conversationsCache)
+        // A locked-device Keychain read can fail before the first unlock.
+        // Keep the cache retryable so the next foreground/Siri access can load
+        // the original encrypted store after the Keychain becomes available.
+        hasLoadedCache = !vaultReadFailed
+        if hasLoadedCache {
+            ConversationSpotlightIndexer.shared.reindexAll(conversationsCache)
+        }
     }
 
     /// Load conversations into cache when the app enters its initialized state.

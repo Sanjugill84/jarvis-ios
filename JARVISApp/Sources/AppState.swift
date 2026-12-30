@@ -90,10 +90,8 @@ final class AppState: ObservableObject {
             return false
         }
 
-        if conversations.isEmpty {
-            memoryManager.loadIntoCache()
-            conversations = memoryManager.allConversations
-        }
+        memoryManager.loadIntoCache()
+        conversations = memoryManager.allConversations
         guard let conversation = conversations.first(where: { $0.id == conversationID }) else {
             return false
         }
