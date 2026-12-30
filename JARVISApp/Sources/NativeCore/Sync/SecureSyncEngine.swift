@@ -220,6 +220,14 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
                 let data = try JARVISLocalVault.read(from: changesURL, purpose: vaultPurpose)
                 pendingChanges = try JSONDecoder().decode([SyncChange].self, from: data)
                 vaultReadFailed = false
+                // Complete cleanup after an interrupted successful migration.
+                if FileManager.default.fileExists(atPath: legacyChangesURL.path) {
+                    do {
+                        try FileManager.default.removeItem(at: legacyChangesURL)
+                    } catch {
+                        syncError = "Encrypted sync queue is active, but legacy JSON cleanup failed: \(error.localizedDescription)"
+                    }
+                }
             } catch {
                 vaultReadFailed = true
                 syncError = "Encrypted sync queue could not be opened: \(error.localizedDescription)"
