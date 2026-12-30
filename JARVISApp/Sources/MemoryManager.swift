@@ -64,6 +64,8 @@ final class MemoryManager: ObservableObject {
                 try FileManager.default.removeItem(at: legacyConversationsURL)
                 vaultReadFailed = false
             } catch {
+                // If a vault envelope now exists but cannot be verified, never overwrite it.
+                vaultReadFailed = FileManager.default.fileExists(atPath: conversationsURL.path)
                 print("MemoryManager: migration not completed; original JSON preserved: \(error)")
             }
             return conversations.sorted { $0.updatedAt > $1.updatedAt }
