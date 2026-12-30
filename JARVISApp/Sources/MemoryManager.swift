@@ -229,12 +229,14 @@ final class MemoryManager: ObservableObject {
             return $0.hit.timestamp > $1.hit.timestamp
         }
 
+        guard !lexicalSorted.isEmpty else { return [] }
+
         // Optional native semantic reranking is bounded to the strongest BM25
         // candidates. If this language has no sentence model, BM25 is the result.
         let queryLanguage = Self.sentenceLanguage(for: query)
         guard let sentenceEmbedding = NLEmbedding.sentenceEmbedding(for: queryLanguage),
               let queryVector = sentenceEmbedding.vector(for: String(query.prefix(500))) else {
-            return lexicalSorted.prefix(limit).map(\\.hit)
+            return lexicalSorted.prefix(limit).map(\.hit)
         }
 
         let candidateLimit = min(lexicalSorted.count, min(max(limit * 4, 12), 30))
