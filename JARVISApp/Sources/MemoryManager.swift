@@ -10,6 +10,16 @@ final class MemoryManager: ObservableObject {
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         self.conversationsURL = docs.appendingPathComponent("conversations.json", isDirectory: false)
+        protectExistingMemoryFile()
+    }
+
+    /// Apply iOS Data Protection to existing pre-upgrade conversation data.
+    private func protectExistingMemoryFile() {
+        guard let existingData = try? Data(contentsOf: conversationsURL) else { return }
+        try? existingData.write(
+            to: conversationsURL,
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        )
     }
 
     /// Load all conversations from persistent storage.
