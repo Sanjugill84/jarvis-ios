@@ -405,7 +405,7 @@ struct RecoveryDiagnosticsView: View {
                         DiagnosticRow(label: "Voice Enabled", value: appState.voiceEnabled ? "Yes" : "No")
                         DiagnosticRow(label: "Model Loaded", value: appState.inferenceManager.isModelLoaded ? "Yes" : "No")
                         DiagnosticRow(label: "Conversations", value: "\(appState.conversations.count)")
-                        DiagnosticRow(label: "Registered Tools", value: "\(ToolRegistry.shared.entries.count)")
+                        DiagnosticRow(label: "Registered Tools", value: "\(JARVISToolManager.shared.registeredTools.count)")
                         DiagnosticRow(label: "Network Monitor", value: NetworkMonitor.shared.isConnected ? "Connected" : "Disconnected")
                     }
                     .padding(.horizontal, 20)
