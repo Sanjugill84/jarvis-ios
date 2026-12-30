@@ -1,3 +1,5 @@
+import Foundation
+
 struct MemorySearchHit: Identifiable {
     let id: String
     let conversationTitle: String
@@ -5,8 +7,6 @@ struct MemorySearchHit: Identifiable {
     let timestamp: Date
     let relevanceScore: Double
 }
-
-import Foundation
 
 /// Persistent conversation memory. New writes are AES-GCM encrypted; existing
 /// plaintext JSON is migrated once and removed only after encrypted write succeeds.
