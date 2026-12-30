@@ -10,6 +10,8 @@ final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
     @Published var isSpeaking = false
     @Published var isListening = false
     @Published var voiceEnabled = true
+    @Published var onDeviceSpeechOnly = true
+    @Published var lastError: String?
 
     private let synthesizer = AVSpeechSynthesizer()
     private let speechRecognizer = SFSpeechRecognizer()
@@ -28,8 +30,14 @@ final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
         stopSpeaking()
 
         let utterance = AVSpeechUtterance(string: text)
+        let hasDevanagari = text.unicodeScalars.contains {
+            (0x0900...0x097F).contains(Int($0.value))
+        }
+        // Match the spoken script: Hindi for Devanagari, Indian English otherwise.
+        let language = hasDevanagari ? "hi-IN" : "en-IN"
         let preferredLanguage = Locale.preferredLanguages.first ?? "en-US"
-        utterance.voice = AVSpeechSynthesisVoice(language: preferredLanguage)
+        utterance.voice = AVSpeechSynthesisVoice(language: language)
+            ?? AVSpeechSynthesisVoice(language: preferredLanguage)
             ?? AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = 0.5
         utterance.pitchMultiplier = 1.0
@@ -48,9 +56,16 @@ final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
     func startListening(onResult: @escaping (String) -> Void) {
         guard let speechRecognizer = speechRecognizer,
               speechRecognizer.isAvailable else {
+            lastError = "Speech recognition is not currently available."
             print("VoiceManager: Speech recognition not available")
             return
         }
+
+        if onDeviceSpeechOnly && !speechRecognizer.supportsOnDeviceRecognition {
+            lastError = "On-device speech recognition is unavailable for the selected system locale. Network recognition remains disabled."
+            return
+        }
+        lastError = nil
 
         stopListening()
 
@@ -60,6 +75,7 @@ final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
             try audioSession.setCategory(.record, mode: .measurement, options: .duckOthers)
             try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
         } catch {
+            lastError = "Audio session error: \(error.localizedDescription)"
             print("VoiceManager: Audio session error: \(error)")
             return
         }
@@ -68,8 +84,12 @@ final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         guard let recognitionRequest = recognitionRequest else { return }
         recognitionRequest.shouldReportPartialResults = true
-        // Prefer local recognition whenever this locale/device combination supports it.
-        recognitionRequest.requiresOnDeviceRecognition = speechRecognizer.supportsOnDeviceRecognition
+        recognitionRequest.requiresOnDeviceRecognition = onDeviceSpeechOnly
+        recognitionRequest.contextualStrings = [
+            "JARVIS", "Sanju", "Tailscale", "MCP", "Qwen", "Ollama",
+            "OpenCode", "Kali Linux", "Amazon EC2", "FastMCP",
+            "GGUF", "llama.cpp", "SideStore", "Feather", "iLoader"
+        ]
 
         let inputNode = audioEngine.inputNode
         recognitionTask = speechRecognizer.recognitionTask(with: recognitionRequest) { result, error in
@@ -95,6 +115,7 @@ final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
             try audioEngine.start()
             isListening = true
         } catch {
+            lastError = "Audio engine error: \(error.localizedDescription)"
             print("VoiceManager: Audio engine error: \(error)")
         }
     }
