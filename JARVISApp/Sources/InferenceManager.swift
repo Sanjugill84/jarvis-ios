@@ -81,12 +81,17 @@ final class InferenceManager: ObservableObject {
         AsyncThrowingStream { continuation in
             Task {
                 do {
-                    // Retrieve a few relevant local memories before inference.
-                    // This is offline BM25 retrieval; no memory is uploaded by this step.
-                    let contextualSystemPrompt = systemPromptIncludingRelevantMemory(
-                        systemPrompt,
-                        messages: messages
-                    )
+                    // Local memories are included only in a genuinely on-device inference path.
+                    // Remote and hybrid fallback requests never upload historical conversation snippets.
+                    let contextualSystemPrompt: String?
+                    if connectionMode != .remote, model?.isLocal == true {
+                        contextualSystemPrompt = systemPromptIncludingRelevantMemory(
+                            systemPrompt,
+                            messages: messages
+                        )
+                    } else {
+                        contextualSystemPrompt = systemPrompt
+                    }
                     switch connectionMode {
                     case .local, .hybrid:
                         if let model = model, model.isLocal {
