@@ -55,7 +55,7 @@ public struct SyncChange: Codable, Sendable, Identifiable {
 }
 
 /// Secure Sync Engine — synchronizes JARVIS data between iPhone and backend.
-/// Encrypted at rest, authenticated in transit, offline-first.
+/// Local queue files use iOS Data Protection while transport authentication is provided by MCP/Tailscale.
 @MainActor
 public final class SecureSyncEngine: ObservableObject, Sendable {
     public static let shared = SecureSyncEngine()
