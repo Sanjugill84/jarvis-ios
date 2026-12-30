@@ -136,6 +136,36 @@ struct SearchJARVISMemoryIntent: AppIntent {
     }
 }
 
+/// Intent: Search imported local JARVIS documents without sending them to a server.
+@available(iOS 16.0, *)
+@preconcurrency
+struct SearchJARVISKnowledgeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Search JARVIS Documents"
+    static let description = IntentDescription("Search your imported, encrypted JARVIS document library on this iPhone.")
+
+    @Parameter(title: "Query", description: "A word, phrase or question to search for.")
+    var query: String
+
+    public init() {}
+
+    public init(query: String) {
+        self.query = query
+    }
+
+    public func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let resultText = await MainActor.run {
+            let hits = LocalKnowledgeManager.shared.searchKnowledge(query: query, limit: 4)
+            guard !hits.isEmpty else {
+                return "No matching imported JARVIS documents were found on this iPhone."
+            }
+            return hits.enumerated().map { index, hit in
+                "[\(index + 1)] \(hit.fileName)\n\(hit.excerpt)"
+            }.joined(separator: "\n\n")
+        }
+        return .result(value: resultText)
+    }
+}
+
 /// Intent: Check JARVIS status.
 /// Usage: "Hey Siri, what is JARVIS working on?"
 @available(iOS 16.0, *)
@@ -212,6 +242,12 @@ struct JARVISAppShortcuts: AppShortcutsProvider {
             phrases: ["Search my JARVIS memory with \(.applicationName)"],
             shortTitle: "Search Memory",
             systemImageName: "magnifyingglass"
+        )
+        AppShortcut(
+            intent: SearchJARVISKnowledgeIntent(),
+            phrases: ["Search my JARVIS documents with \.applicationName"],
+            shortTitle: "Search Documents",
+            systemImageName: "doc.text.magnifyingglass"
         )
         AppShortcut(
             intent: JARVISStatusIntent(),

@@ -8,12 +8,16 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MemoryView: View {
     @EnvironmentObject var appState: AppState
     @State private var searchText = ""
     @State private var showingAddMemory = false
     @State private var newMemoryText = ""
+    @State private var showingKnowledgeImporter = false
+    @State private var knowledgeImportError: String?
+    @ObservedObject private var knowledgeManager = LocalKnowledgeManager.shared
 
     var body: some View {
         ScrollView {
@@ -144,6 +148,73 @@ struct MemoryView: View {
                     }
                 }
 
+                // MARK: - Local Document Knowledge
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Local Document Knowledge")
+                            .font(JARVISFont.headline)
+                            .foregroundColor(Color.jarvisTextPrimary)
+                        Spacer()
+                        Button("Import") {
+                            showingKnowledgeImporter = true
+                        }
+                        .font(JARVISFont.caption)
+                        .foregroundColor(Color.jarvisCyan)
+                    }
+
+                    Text("PDF, TXT, Markdown, JSON, CSV and TSV files. JARVIS extracts text, keeps source/page metadata and stores encrypted chunks on this iPhone. Original files are not copied.")
+                        .font(JARVISFont.caption2)
+                        .foregroundColor(Color.jarvisTextSecondary)
+
+                    if knowledgeManager.documents.isEmpty {
+                        EmptyStateView(
+                            icon: "doc.text.magnifyingglass",
+                            title: "No local documents",
+                            subtitle: "Import a file to create a private, offline knowledge base"
+                        )
+                    } else {
+                        LazyVStack(spacing: 10) {
+                            ForEach(knowledgeManager.documents) { document in
+                                HStack(spacing: 12) {
+                                    Image(systemName: "doc.text")
+                                        .font(.system(size: 18))
+                                        .foregroundColor(Color.jarvisCyan)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(document.fileName)
+                                            .font(JARVISFont.body)
+                                            .foregroundColor(Color.jarvisTextPrimary)
+                                            .lineLimit(2)
+                                        Text("\(document.chunkCount) searchable chunks · \(ByteCountFormatter.string(fromByteCount: document.fileSizeBytes, countStyle: .file))")
+                                            .font(JARVISFont.caption2)
+                                            .foregroundColor(Color.jarvisTextSecondary)
+                                    }
+                                    Spacer()
+                                    Button(role: .destructive) {
+                                        knowledgeManager.deleteDocument(id: document.id)
+                                    } label: {
+                                        Image(systemName: "trash")
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(12)
+                                .glassPanel(cornerRadius: 12)
+                            }
+                        }
+                    }
+
+                    if knowledgeManager.isImporting {
+                        ProgressView("Extracting and indexing documents…")
+                            .tint(Color.jarvisCyan)
+                    }
+                    if let error = knowledgeImportError ?? knowledgeManager.lastError {
+                        Text(error)
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(.orange)
+                            .textSelection(.enabled)
+                    }
+                }
+                .padding(.horizontal, 24)
+
                 // MARK: - Add Memory
                 VStack(alignment: .leading, spacing: 12) {
                     Button(action: { showingAddMemory = true }) {
@@ -174,6 +245,26 @@ struct MemoryView: View {
             }
         } message: {
             Text("Enter a memory to store in JARVIS long-term memory")
+        }
+        .fileImporter(
+            isPresented: $showingKnowledgeImporter,
+            allowedContentTypes: [.pdf, .plainText, .markdown, .json, .commaSeparatedText, .tabSeparatedText, .item],
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .success(let urls):
+                knowledgeImportError = nil
+                Task {
+                    do {
+                        let imported = try await knowledgeManager.importDocuments(from: urls)
+                        knowledgeImportError = "Imported \(imported) document(s) into the encrypted local knowledge base."
+                    } catch {
+                        knowledgeImportError = error.localizedDescription
+                    }
+                }
+            case .failure(let error):
+                knowledgeImportError = error.localizedDescription
+            }
         }
     }
 

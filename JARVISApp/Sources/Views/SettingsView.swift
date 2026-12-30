@@ -58,6 +58,13 @@ struct SettingsView: View {
                 Text("Off by default. When enabled, JARVIS may attach relevant excerpts from previous conversations to prompts sent to a remote model. Local models can use local memory without this setting.")
                     .font(.caption)
                     .foregroundColor(.secondary)
+                Toggle(
+                    "Share imported documents with remote AI providers",
+                    isOn: $inferenceManager.shareKnowledgeWithRemoteModels
+                )
+                Text("Separate opt-in, also off by default. Imported document excerpts remain on-device unless you enable this for remote model requests.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
 
             Section("Device Search") {
