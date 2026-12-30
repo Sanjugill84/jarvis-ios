@@ -201,7 +201,9 @@ struct CommandCenterView: View {
             updateGreeting()
             updateTime()
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-                updateTime()
+                Task { @MainActor in
+                    updateTime()
+                }
             }
         }
         .onDisappear {
