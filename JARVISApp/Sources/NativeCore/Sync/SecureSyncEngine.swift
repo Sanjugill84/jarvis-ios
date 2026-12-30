@@ -73,7 +73,17 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         self.changesURL = docs.appendingPathComponent("sync_changes.json", isDirectory: false)
+        protectExistingQueueFile()
         loadChanges()
+    }
+
+    /// Migrate an existing queue file to iOS Data Protection on first launch after upgrade.
+    private func protectExistingQueueFile() {
+        guard let existingData = try? Data(contentsOf: changesURL) else { return }
+        try? existingData.write(
+            to: changesURL,
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        )
     }
 
     /// Register a local change that needs to be synced.
