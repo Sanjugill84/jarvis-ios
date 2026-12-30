@@ -148,8 +148,8 @@ public final class ToolCallManager: ObservableObject {
     ]
 
     private let safeReadPrefixes = [
-        "read_", "get_", "list_", "search_", "fetch_", "query_", "lookup_",
-        "describe_", "status_", "health_", "calculate_", "calculator"
+        "list_", "search_", "query_", "lookup_", "describe_",
+        "status_", "health_", "calculate_", "calculator"
     ]
     private let safeExactNames: Set<String> = ["ping", "whoami", "calculator"]
     private let maximumToolCallsPerTurn = 4
