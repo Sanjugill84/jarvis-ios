@@ -23,7 +23,7 @@ The audited app already contains:
 - A custom MCP Streamable HTTP client for the EC2 FastMCP `/mcp` endpoint.
 - A dynamic prompt built from MCP tools advertised by the connected server.
 - A model capability router, model registry, and remote inference path.
-- Conversation JSON persistence, sync queue, and an iOS background task queue.
+- Conversation memory with offline BM25-style lexical retrieval, a sync queue, and an iOS background task queue.
 - Speech framework input and AVSpeechSynthesizer output.
 
 The upgrade goal is to improve these existing layers, not replace them with a different AI chat application.
@@ -84,7 +84,8 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 - Required JSON Schema inputs and `additionalProperties: false` are checked before a model-initiated call is dispatched.
 - Malformed tool-call JSON is kept visible rather than silently converted into an empty argument dictionary.
 - Model-initiated calls are bounded to four per turn. Side-effect tools remain in the existing approval queue.
-- Returned tool text is wrapped in nonce-delimited untrusted-data markers and capped before being inserted into the next model prompt. Tool output is evidence, never a new instruction source.
+- Advertised tool arguments are checked for required keys, additionalProperties=false, basic JSON types and enums; approval rechecks the advertised schema before dispatch.
+- Returned tool text and retrieved local-memory excerpts are wrapped in nonce-delimited untrusted-data markers and capped before being inserted into the next model prompt. Tool output is evidence, never a new instruction source.
 
 ### Inference and model routing
 - Remote inference now forwards the provided system prompt.
@@ -94,10 +95,14 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 - `preferLocal` now changes model sorting; routing also checks vision, multi-turn, output-token, and known pricing constraints.
 
 ### Device data and voice
-- Conversation JSON, the sync queue and the background task queue are written atomically with `completeFileProtectionUntilFirstUserAuthentication`. Existing files are rewritten with this protection on first launch after the upgrade.
-- This is iOS Data Protection; it is **not** a claim that JARVIS added application-level AES encryption.
+- Conversation memory, sync queue and background task queue are now stored as AES-GCM authenticated vault files using CryptoKit. Each data purpose receives a separate random 256-bit Keychain key; the purpose string is used as authenticated associated data.
+- Vault files are written atomically and receive `completeUntilFirstUserAuthentication` iOS file protection. Keychain keys are `AfterFirstUnlockThisDeviceOnly`, allowing eligible background reads after the first unlock but not migration to another device.
+- Existing plaintext JSON is migrated by writing and decrypting/verifying the vault before deleting the source. If a vault cannot be opened, the app blocks overwrites and preserves the unreadable ciphertext and legacy source.
+- Decryption is fail-closed: a missing vault key never triggers creation of a replacement key. This prevents silently sealing an inaccessible dataset with the wrong key.
+- **Signing-team caveat:** Keychain access is tied to the app's signing access group/development team. Keep the same signing team for normal updates; before changing teams, build and test a deliberate data/key export-and-restore path. Do not assume a re-signed IPA can read existing vault keys.
+- A lightweight BM25-style local-memory search now retrieves up to three relevant snippets for the latest user query, including Unicode letters and Devanagari combining marks, without an embedding download or network transfer. Results are added to the prompt as untrusted historical evidence.
 - Speech recognition now prefers on-device recognition when the selected system recognizer says it supports it.
-- TTS selects the device's preferred language before falling back to en-US, and playback completion/cancellation updates the UI state.
+- TTS selects the device's preferred language before falling back to en-US, and playback completion/cancellation updates the UI state. This does not yet guarantee a Hindi voice is installed.
 
 ## 6. What is deliberately not integrated yet
 
@@ -107,7 +112,7 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 | MCP Swift SDK 0.12.1 | iOS 16+, but Swift tools 6.1 and older protocol feature surface | Xcode toolchain proof and direct comparison with custom client |
 | FluidAudio | Audio runtime/assets and binary impact have not been measured on iPhone 17 | Clean Xcode build, first-run download, offline test, memory/thermal/latency benchmark |
 | WhisperKit / Whisper.cpp adapter | Need choose the best fit with existing llama.cpp packaging and no duplicate ASR engines | Hindi/Hinglish test corpus, model size, install/download, energy and latency |
-| Local RAG/vector index | Need deletion, source provenance, storage and encryption design first | Retrieval precision test, CPU/RAM test, on-device embedding package choice |
+| Local embeddings/vector index | The first lexical BM25 baseline now exists; a vector index adds model/download/storage complexity | Compare BM25 with a small on-device embedder on a Hindi/Hinglish query set; measure precision@k, memory and battery before adding embeddings |
 | BGContinuedProcessingTask | No end-to-end progress/cancel contract yet | Start only from a user action; report accurate progress; handle expiry, cancellation and force-quit |
 
 ## 7. Release-gate checklist (before any final IPA build)
@@ -117,7 +122,9 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 3. Run tool parser tests: valid JSON, malformed JSON, missing required input, unknown tool, read-only name, deceptive mixed name, and >4 tool calls.
 4. Verify a token for server A is never sent to server B; verify no bearer token is sent over HTTP; verify the legacy token migrates only to the canonical JARVIS host.
 5. Test that remote prompts include the system prompt, and missing endpoint configuration cannot hit iPhone localhost.
-6. Verify old conversation JSON remains readable and gets file protection after upgrade.
+6. Verify legacy conversation/sync/task JSON migrates to the AES-GCM vault, read-back succeeds, and legacy plaintext is deleted only after successful authentication/decode.
+7. Simulate missing Keychain key, invalid ciphertext, wrong purpose and interrupted migration; confirm the app fails closed, leaves the original vault untouched, and never overwrites it with an empty cache.
+8. Install a same-team update over the existing app and confirm existing vault keys remain readable. Do not test a different signing team without a validated export/restore plan.
 7. Physical iPhone 17 tests: local model load/inference, MCP connection over Tailscale, disconnect/reconnect, speech input with on-device availability, TTS voice availability, background tasks and memory pressure.
 8. Confirm the actual EC2 MCP tool names/schema match the app assumptions before enabling automatic sync or research missions.
 9. Produce an unsigned IPA, inspect payload/bundle ID/Info.plist/architectures, then choose a signing path. Back up JARVIS user data before any re-sign/install that changes the signing team.
