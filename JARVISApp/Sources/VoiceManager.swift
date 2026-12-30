@@ -4,7 +4,7 @@ import Speech
 
 /// Voice interaction: text-to-speech and speech-to-text using AVFoundation.
 @MainActor
-final class VoiceManager: NSObject, ObservableObject, @preconcurrency AVSpeechSynthesizerDelegate {
+final class VoiceManager: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     static let shared = VoiceManager()
 
     @Published var isSpeaking = false
