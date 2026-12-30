@@ -49,7 +49,10 @@ struct SettingsView: View {
                         if newValue.isEmpty {
                             _ = MCPKeychain.delete()
                         } else {
-                            _ = MCPKeychain.store(newValue)
+                            _ = MCPKeychain.store(
+                                newValue,
+                                forHost: "jarvis-ec2.taildddc83.ts.net"
+                            )
                         }
                     }
                 ))
