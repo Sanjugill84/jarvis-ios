@@ -214,14 +214,15 @@ final class MemoryManager: ObservableObject {
     }
 
     private static func searchTokens(_ text: String) -> [String] {
-        let normalized = text
-            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-            .lowercased()
+        // Keep combining marks (including Devanagari vowel signs) attached
+        // to their base characters instead of stripping them as "diacritics".
+        let normalized = text.lowercased().precomposedStringWithCanonicalMapping
+        let tokenCharacters = CharacterSet.alphanumerics.union(.nonBaseCharacters)
         var results: [String] = []
         var current = ""
 
         for scalar in normalized.unicodeScalars {
-            if CharacterSet.alphanumerics.contains(scalar) {
+            if tokenCharacters.contains(scalar) {
                 current.unicodeScalars.append(scalar)
             } else if !current.isEmpty {
                 results.append(current)
