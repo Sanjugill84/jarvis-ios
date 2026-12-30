@@ -14,6 +14,11 @@ final class VoiceManager: NSObject, ObservableObject, @preconcurrency AVSpeechSy
     @Published var lastError: String?
 
     private let synthesizer = AVSpeechSynthesizer()
+    private lazy var synthesizerDelegate = JARVISSpeechDelegateProxy { [weak self] in
+        Task { @MainActor [weak self] in
+            self?.isSpeaking = false
+        }
+    }
     private let speechRecognizer = SFSpeechRecognizer()
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
@@ -136,13 +141,4 @@ final class VoiceManager: NSObject, ObservableObject, @preconcurrency AVSpeechSy
         } catch {}
 #endif
     }
-    // Keep the UI's speaking state truthful after completion or cancellation.
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        isSpeaking = false
-    }
-
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        isSpeaking = false
-    }
-
 }
