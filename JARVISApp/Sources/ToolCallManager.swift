@@ -135,102 +135,167 @@ public final class ToolCallManager: ObservableObject {
     /// Results from the current app session, including approval decisions.
     @Published public private(set) var completedToolResults: [ToolResult] = []
 
-    private let approvalKeywords = [
-        "write", "edit", "create", "start", "delete", "remove", "update", "upgrade", "install", "uninstall",
-        "restart", "shutdown", "reboot", "exec", "shell", "command", "provision",
-        "terminate", "purchase", "payment", "send", "publish", "transfer", "grant", "revoke",
-        "run_task", "invoke", "apply", "commit", "merge", "deploy", "configure"
+    /// Only explicitly read-shaped tools are eligible for automatic execution.
+    /// Any write/action token wins over a read prefix (for example, get_and_delete).
+    private let sideEffectTokens: Set<String> = [
+        "write", "edit", "create", "start", "delete", "remove", "update", "upgrade",
+        "install", "uninstall", "restart", "shutdown", "reboot", "exec", "execute",
+        "shell", "command", "provision", "terminate", "purchase", "payment", "send",
+        "publish", "transfer", "grant", "revoke", "run", "invoke", "apply", "commit",
+        "merge", "deploy", "configure", "save", "set"
     ]
 
-    /// Unknown tools are not assumed safe; only clear read/query operations auto-run.
-    private let safeReadMarkers = [
-        "read", "get", "list", "search", "fetch", "query", "lookup", "describe",
-        "status", "health", "info", "calculate", "calculator", "ping", "whoami"
+    private let safeReadPrefixes = [
+        "read_", "get_", "list_", "search_", "fetch_", "query_", "lookup_",
+        "describe_", "status_", "health_", "calculate_", "calculator"
     ]
+    private let safeExactNames: Set<String> = ["ping", "whoami", "calculator"]
+    private let maximumToolCallsPerTurn = 4
 
     private init() {}
 
-    /// Writes and other side effects pause for approval; read/search tools can run autonomously.
-    public func requiresApproval(for toolName: String) -> Bool {
-        let normalized = toolName.lowercased()
-        if approvalKeywords.contains(where: { normalized.contains($0) }) {
-            return true
-        }
-        return !safeReadMarkers.contains(where: { normalized.contains($0) })
+    private func advertisedTool(named name: String) -> MCPTool? {
+        MCPClient.shared.availableTools.first { $0.name == name }
     }
 
-    /// Parse tool calls from model-generated text.
+    /// Unknown or unadvertised tools are never considered safe.
+    public func requiresApproval(for toolName: String) -> Bool {
+        guard advertisedTool(named: toolName) != nil else { return true }
+
+        let normalized = toolName.lowercased()
+        let tokens = Set(normalized.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
+        if !tokens.isDisjoint(with: sideEffectTokens) {
+            return true
+        }
+
+        if safeExactNames.contains(normalized) {
+            return false
+        }
+        return !safeReadPrefixes.contains(where: { normalized.hasPrefix($0) })
+    }
+
+    /// Check the required and additionalProperties portions of an advertised JSON schema.
+    private func argumentValidationError(_ arguments: [String: AnyCodable], for tool: MCPTool) -> String? {
+        let schema = tool.inputSchema.mapValues { $0.value }
+        let required = schema["required"] as? [String] ?? []
+        let missing = required.filter { arguments[$0] == nil }
+        if !missing.isEmpty {
+            return "Missing required argument(s): \(missing.joined(separator: ", "))."
+        }
+
+        if let additionalProperties = schema["additionalProperties"] as? Bool,
+           additionalProperties == false,
+           let properties = schema["properties"] as? [String: Any] {
+            let unknown = arguments.keys.filter { properties[$0] == nil }
+            if !unknown.isEmpty {
+                return "Unknown argument(s): \(unknown.sorted().joined(separator: ", "))."
+            }
+        }
+        return nil
+    }
+
+    /// Parse tool calls from model-generated text.    /// Parse tool calls from model-generated text.
     /// Looks for <TOOL_CALL>...</TOOL_CALL> XML blocks.
     /// - Parameter text: The model-generated text to parse.
     /// - Returns: Tuple of (parsed tool calls, clean text with tool call blocks removed).
     public func parseToolCalls(from text: String) -> (calls: [ToolCall], cleanText: String) {
-        var calls: [ToolCall] = []
-        var cleanText = text
-
-        let pattern = #"<TOOL_CALL>\s*<tool>([^<]+)</tool>\s*<arguments>(.*?)</arguments>\s*</TOOL_CALL>"#
-        let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators, .caseInsensitive])
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-
-        var lastEnd = text.startIndex
-        var cleanParts: [String] = []
-
-        if let matches = regex?.matches(in: text, options: [], range: range) {
-            for match in matches {
-                let toolRange = match.range(at: 1)
-                let argsRange = match.range(at: 2)
-
-                if let toolRange = Range(toolRange, in: text),
-                   let argsRange = Range(argsRange, in: text) {
-                    let toolName = String(text[toolRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                    let argsStr = String(text[argsRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-
-                    // Parse arguments JSON
-                    var arguments: [String: AnyCodable] = [:]
-                    if let argsData = argsStr.data(using: .utf8),
-                       let argsJson = try? JSONSerialization.jsonObject(with: argsData) as? [String: Any] {
-                        for (key, value) in argsJson {
-                            arguments[key] = AnyCodable(value)
-                        }
-                    }
-
-                    let call = ToolCall(
-                        toolName: toolName,
-                        arguments: arguments
-                    )
-                    calls.append(call)
-
-                    // Add text before this tool call to clean parts
-                    let endIdx = Range(match.range, in: text)?.lowerBound ?? text.endIndex
-                    if lastEnd < endIdx {
-                        let beforeMatch = text[lastEnd..<endIdx]
-                        if !beforeMatch.isEmpty {
-                            cleanParts.append(String(beforeMatch))
-                        }
-                    }
-                    lastEnd = Range(match.range, in: text)?.upperBound ?? text.endIndex
-                }
-            }
-
-            // Add remaining text after last match
-            if lastEnd < text.endIndex {
-                let afterMatch = text[lastEnd..<text.endIndex]
-                cleanParts.append(String(afterMatch))
-            }
-        } else {
-            cleanParts.append(text)
+        let pattern = #"<TOOL_CALL>\\s*<tool>([^<]+)</tool>\\s*<arguments>(.*?)</arguments>\\s*</TOOL_CALL>"#
+        guard let regex = try? NSRegularExpression(
+            pattern: pattern,
+            options: [.dotMatchesLineSeparators, .caseInsensitive]
+        ) else {
+            return ([], text)
         }
 
-        cleanText = cleanParts.joined()
-        return (calls, cleanText)
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        let matches = regex.matches(in: text, options: [], range: range)
+        var calls: [ToolCall] = []
+        var cleanParts: [String] = []
+        var cursor = text.startIndex
+
+        for match in matches {
+            guard let blockRange = Range(match.range, in: text),
+                  let toolRange = Range(match.range(at: 1), in: text),
+                  let argsRange = Range(match.range(at: 2), in: text) else {
+                continue
+            }
+
+            if cursor < blockRange.lowerBound {
+                cleanParts.append(String(text[cursor..<blockRange.lowerBound]))
+            }
+
+            let toolName = String(text[toolRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            let argsText = String(text[argsRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+
+            guard let argsData = argsText.data(using: .utf8),
+                  let argsObject = try? JSONSerialization.jsonObject(with: argsData),
+                  let argsJSON = argsObject as? [String: Any] else {
+                // Keep malformed requests visible; never reinterpret them as empty arguments.
+                cleanParts.append(String(text[blockRange]))
+                cursor = blockRange.upperBound
+                continue
+            }
+
+            var arguments: [String: AnyCodable] = [:]
+            for (key, value) in argsJSON {
+                arguments[key] = AnyCodable(value)
+            }
+            calls.append(ToolCall(toolName: toolName, arguments: arguments))
+            cursor = blockRange.upperBound
+        }
+
+        if cursor < text.endIndex {
+            cleanParts.append(String(text[cursor..<text.endIndex]))
+        }
+        return (calls, cleanParts.joined())
     }
 
-    /// Execute tool calls via the MCP client.
+    /// Execute tool calls via the MCP client.    /// Execute tool calls via the MCP client.
     /// - Parameter calls: The tool calls to execute.
     /// - Returns: Array of tool results.
     public func executeToolCalls(_ calls: [ToolCall]) async -> [ToolResult] {
         var results: [ToolResult] = []
 
-        for call in calls {
+        for (index, call) in calls.enumerated() {
+            if index >= maximumToolCallsPerTurn {
+                let limited = ToolResult(
+                    toolCallId: call.id,
+                    toolName: call.toolName,
+                    success: false,
+                    output: nil,
+                    error: "Per-turn tool budget reached (maximum \(maximumToolCallsPerTurn) calls)."
+                )
+                completedToolResults.append(limited)
+                results.append(limited)
+                continue
+            }
+
+            guard let tool = advertisedTool(named: call.toolName) else {
+                let unknown = ToolResult(
+                    toolCallId: call.id,
+                    toolName: call.toolName,
+                    success: false,
+                    output: nil,
+                    error: "This tool was not advertised by the connected MCP server; it was not executed."
+                )
+                completedToolResults.append(unknown)
+                results.append(unknown)
+                continue
+            }
+
+            if let validationError = argumentValidationError(call.arguments, for: tool) {
+                let invalid = ToolResult(
+                    toolCallId: call.id,
+                    toolName: call.toolName,
+                    success: false,
+                    output: nil,
+                    error: validationError
+                )
+                completedToolResults.append(invalid)
+                results.append(invalid)
+                continue
+            }
+
             if requiresApproval(for: call.toolName) {
                 if !pendingApprovals.contains(where: { $0.id == call.id }) {
                     pendingApprovals.append(call)
@@ -240,7 +305,7 @@ public final class ToolCallManager: ObservableObject {
                     toolName: call.toolName,
                     success: false,
                     output: "Queued for approval in Autonomous Lab.",
-                    error: "This tool may change data or perform an external action. Approve it before execution."
+                    error: "This tool is not on the explicit read-only allowlist. Approve it before execution."
                 )
                 completedToolResults.append(waiting)
                 results.append(waiting)
@@ -255,7 +320,7 @@ public final class ToolCallManager: ObservableObject {
         return results
     }
 
-    /// Approve and execute a queued call.
+    /// Approve and execute a queued call.    /// Approve and execute a queued call.
     @discardableResult
     public func approveToolCall(id: String) async -> ToolResult? {
         guard let index = pendingApprovals.firstIndex(where: { $0.id == id }) else { return nil }
