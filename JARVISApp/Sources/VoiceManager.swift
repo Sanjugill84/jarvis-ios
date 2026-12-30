@@ -4,7 +4,7 @@ import Speech
 
 /// Voice interaction: text-to-speech and speech-to-text using AVFoundation.
 @MainActor
-final class VoiceManager: ObservableObject {
+final class VoiceManager: ObservableObject, AVSpeechSynthesizerDelegate {
     static let shared = VoiceManager()
 
     @Published var isSpeaking = false
@@ -18,7 +18,7 @@ final class VoiceManager: ObservableObject {
     private let audioEngine = AVAudioEngine()
 
     private init() {
-        synthesizer.delegate = nil
+        synthesizer.delegate = self
     }
 
     /// Speak text using the device's TTS engine.
@@ -28,7 +28,9 @@ final class VoiceManager: ObservableObject {
         stopSpeaking()
 
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        let preferredLanguage = Locale.preferredLanguages.first ?? "en-US"
+        utterance.voice = AVSpeechSynthesisVoice(language: preferredLanguage)
+            ?? AVSpeechSynthesisVoice(language: "en-US")
         utterance.rate = 0.5
         utterance.pitchMultiplier = 1.0
         utterance.volume = 1.0
@@ -66,14 +68,21 @@ final class VoiceManager: ObservableObject {
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         guard let recognitionRequest = recognitionRequest else { return }
         recognitionRequest.shouldReportPartialResults = true
+        // Prefer local recognition whenever this locale/device combination supports it.
+        recognitionRequest.requiresOnDeviceRecognition = speechRecognizer.supportsOnDeviceRecognition
 
         let inputNode = audioEngine.inputNode
         recognitionTask = speechRecognizer.recognitionTask(with: recognitionRequest) { result, error in
             if let result = result {
-                onResult(result.bestTranscription.formattedString)
+                let transcript = result.bestTranscription.formattedString
+                Task { @MainActor in
+                    onResult(transcript)
+                }
             }
             if error != nil || (result?.isFinal ?? false) {
-                self.stopListening()
+                Task { @MainActor [weak self] in
+                    self?.stopListening()
+                }
             }
         }
 
@@ -105,4 +114,13 @@ final class VoiceManager: ObservableObject {
         } catch {}
 #endif
     }
+    // Keep the UI's speaking state truthful after completion or cancellation.
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        isSpeaking = false
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        isSpeaking = false
+    }
+
 }
