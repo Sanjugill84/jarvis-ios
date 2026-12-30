@@ -76,24 +76,18 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     @Published public var lastBackgroundError: String?
 
     private let tasksURL: URL
+    private let legacyTasksURL: URL
+    private let vaultPurpose = "background-task-queue"
+    private var hasLoadedPersistedTasks = false
     private var isProcessingQueue = false
     private var backgroundWorkTask: Task<Void, Never>?
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        tasksURL = docs.appendingPathComponent("background_tasks.json", isDirectory: false)
-        protectExistingTaskFile()
+        tasksURL = docs.appendingPathComponent("background_tasks.vault", isDirectory: false)
+        legacyTasksURL = docs.appendingPathComponent("background_tasks.json", isDirectory: false)
         loadTasks()
         registerBackgroundTasks()
-    }
-
-    /// Protect queued task payloads that may contain sensitive user context.
-    private func protectExistingTaskFile() {
-        guard let existingData = try? Data(contentsOf: tasksURL) else { return }
-        try? existingData.write(
-            to: tasksURL,
-            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        )
     }
 
     // MARK: - Scheduling
@@ -242,6 +236,13 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     }
 
     public func processPendingTasks() async {
+        if !hasLoadedPersistedTasks {
+            loadTasks()
+        }
+        guard hasLoadedPersistedTasks else {
+            lastBackgroundError = "Encrypted task queue is unavailable; background work was not started."
+            return
+        }
         guard !isProcessingQueue else { return }
         isProcessingQueue = true
         isProcessing = true
@@ -376,21 +377,50 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     private func saveTasks() {
         do {
             let data = try JSONEncoder().encode(tasks)
-            try data.write(
-                to: tasksURL,
-                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-            )
+            try JARVISLocalVault.write(data, to: tasksURL, purpose: vaultPurpose)
+            lastBackgroundError = nil
         } catch {
-            lastBackgroundError = "Task queue save failed: \(error.localizedDescription)"
+            lastBackgroundError = "Encrypted task queue save failed: \(error.localizedDescription)"
         }
     }
 
     private func loadTasks() {
-        guard let data = try? Data(contentsOf: tasksURL),
-              let decoded = try? JSONDecoder().decode([BackgroundTask].self, from: data) else {
+        if FileManager.default.fileExists(atPath: tasksURL.path) {
+            do {
+                let data = try JARVISLocalVault.read(from: tasksURL, purpose: vaultPurpose)
+                tasks = try JSONDecoder().decode([BackgroundTask].self, from: data)
+                hasLoadedPersistedTasks = true
+            } catch {
+                // Keep the vault intact and retry when the Keychain is available.
+                lastBackgroundError = "Encrypted task queue could not be opened: \(error.localizedDescription)"
+                hasLoadedPersistedTasks = false
+            }
             return
         }
+
+        guard let legacyData = try? Data(contentsOf: legacyTasksURL),
+              let decoded = try? JSONDecoder().decode([BackgroundTask].self, from: legacyData) else {
+            hasLoadedPersistedTasks = true
+            return
+        }
+
         tasks = decoded
+        saveTasks()
+        guard FileManager.default.fileExists(atPath: tasksURL.path),
+              let verification = try? JARVISLocalVault.read(from: tasksURL, purpose: vaultPurpose),
+              (try? JSONDecoder().decode([BackgroundTask].self, from: verification)) != nil else {
+            lastBackgroundError = "Task queue migration failed; original JSON was preserved."
+            hasLoadedPersistedTasks = false
+            return
+        }
+
+        do {
+            try FileManager.default.removeItem(at: legacyTasksURL)
+            hasLoadedPersistedTasks = true
+        } catch {
+            lastBackgroundError = "Encrypted task queue is active, but legacy JSON cleanup failed: \(error.localizedDescription)"
+            hasLoadedPersistedTasks = true
+        }
     }
 
     public func clearCompletedTasks() {
