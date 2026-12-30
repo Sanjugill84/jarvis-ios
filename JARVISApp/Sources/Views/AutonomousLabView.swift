@@ -17,6 +17,7 @@ struct AutonomousLabView: View {
         case agents = "Agents"
         case tools = "Tools"
         case missions = "Missions"
+        case approvals = "Approvals"
         case audit = "Audit"
     }
 
@@ -56,6 +57,8 @@ struct AutonomousLabView: View {
                         ToolsSection()
                     case .missions:
                         MissionsSection()
+                    case .approvals:
+                        ApprovalsSection()
                     case .audit:
                         AuditSection()
                     }
@@ -114,12 +117,12 @@ struct AgentsSection: View {
             SectionHeader(title: "Active Agents", subtitle: "Autonomous agent instances")
 
             let agents = [
-                AgentRow(name: "Hermes Gateway", status: .online, role: "Message routing", lastSeen: "Just now"),
-                AgentRow(name: "Inference Engine", status: appState.inferenceManager.isModelLoaded ? .online : .offline, role: "Local AI inference", lastSeen: "Active"),
-                AgentRow(name: "MCP Client", status: appState.mcpConnected ? .online : .offline, role: "External tool server", lastSeen: "Connected"),
-                AgentRow(name: "Voice Manager", status: .online, role: "Speech I/O", lastSeen: "Idle"),
-                AgentRow(name: "Memory Manager", status: .online, role: "Persistent memory", lastSeen: "Active"),
-                AgentRow(name: "Background Scheduler", status: .online, role: "Scheduled tasks", lastSeen: "Running")
+                AgentRow(name: "Remote MCP", status: appState.mcpConnected ? .online : .offline, role: "Tailnet tool server", lastSeen: appState.mcpConnected ? "\(appState.mcpClient.availableTools.count) tools" : "Disconnected"),
+                AgentRow(name: "On-Device LLM", status: appState.inferenceManager.isModelLoaded ? .online : .offline, role: "Local GGUF inference", lastSeen: appState.inferenceManager.isModelLoaded ? "Model loaded" : "No model loaded"),
+                AgentRow(name: "Network", status: appState.isOnline ? .online : .offline, role: "Connectivity monitor", lastSeen: appState.isOnline ? "Reachable" : "Offline"),
+                AgentRow(name: "Voice Engine", status: appState.voiceManager.isListening ? .busy : .online, role: "Speech input/output", lastSeen: appState.voiceManager.isListening ? "Listening" : "Idle"),
+                AgentRow(name: "Persistent Memory", status: appState.isInitialized ? .online : .offline, role: "Conversation storage", lastSeen: "\(appState.memoryManager.allConversations.count) conversations"),
+                AgentRow(name: "iOS Background Queue", status: JARVISBackgroundScheduler.shared.isProcessing ? .busy : .online, role: "BGTaskScheduler opportunities", lastSeen: "\(JARVISBackgroundScheduler.shared.tasks.filter { $0.status == .pending || $0.status == .retrying }.count) queued")
             ]
 
             LazyVStack(spacing: 10) {
@@ -166,6 +169,7 @@ struct ToolsSection: View {
 
 struct MissionsSection: View {
     @EnvironmentObject var appState: AppState
+    @State private var missionTopic = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -175,7 +179,8 @@ struct MissionsSection: View {
             let pending: [BackgroundTask] = scheduledTasks.filter { (task: BackgroundTask) -> Bool in
                 let isPending = task.status == .pending
                 let isRunning = task.status == .running
-                return isPending || isRunning
+                let isRetrying = task.status == .retrying
+                return isPending || isRunning || isRetrying
             }
 
             if pending.isEmpty {
@@ -194,8 +199,21 @@ struct MissionsSection: View {
                 .padding(.horizontal, 24)
             }
 
+            TextField("Research topic for the mission", text: $missionTopic)
+                .textFieldStyle(.roundedBorder)
+                .padding(.horizontal, 24)
+
             Button(action: {
-                appState.scheduler.schedule(.remoteTask, scheduledAt: Date())
+                JARVISBackgroundScheduler.shared.schedule(
+                    .remoteTask,
+                    payload: [
+                        "topic": AnyCodable(missionTopic.trimmingCharacters(in: .whitespacesAndNewlines)),
+                        "priority": AnyCodable("P2"),
+                        "maxAgents": AnyCodable(3)
+                    ],
+                    scheduledAt: Date()
+                )
+                missionTopic = ""
             }) {
                 HStack {
                     Image(systemName: "plus")
@@ -208,7 +226,57 @@ struct MissionsSection: View {
                 .glassPanel(cornerRadius: 14)
             }
             .buttonStyle(PlainButtonStyle())
+            .disabled(missionTopic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .opacity(missionTopic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
             .padding(.horizontal, 24)
+        }
+    }
+}
+
+// MARK: - Approvals Section
+
+struct ApprovalsSection: View {
+    @StateObject private var manager = ToolCallManager.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            SectionHeader(title: "Pending Approvals", subtitle: "Review side effects before JARVIS executes them")
+
+            if manager.pendingApprovals.isEmpty {
+                EmptyStateView(
+                    icon: "checkmark.shield",
+                    title: "No pending approvals",
+                    subtitle: "Read-only tools can run autonomously. Writes and high-impact actions wait here."
+                )
+                .padding(.horizontal, 24)
+            } else {
+                LazyVStack(spacing: 12) {
+                    ForEach(manager.pendingApprovals) { call in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(call.toolName)
+                                .font(JARVISFont.headline)
+                                .foregroundColor(Color.jarvisTextPrimary)
+                            Text("Argument keys: " + call.arguments.keys.sorted().joined(separator: ", "))
+                                .font(JARVISFont.caption2)
+                                .foregroundColor(Color.jarvisTextSecondary)
+                            HStack(spacing: 12) {
+                                Button("Reject") {
+                                    _ = manager.rejectToolCall(id: call.id)
+                                }
+                                .foregroundColor(Color.jarvisOffline)
+                                Spacer()
+                                Button("Approve & Run") {
+                                    Task { _ = await manager.approveToolCall(id: call.id) }
+                                }
+                                .foregroundColor(Color.jarvisCyan)
+                            }
+                        }
+                        .padding(14)
+                        .glassPanel(cornerRadius: 14)
+                    }
+                }
+                .padding(.horizontal, 24)
+            }
         }
     }
 }
