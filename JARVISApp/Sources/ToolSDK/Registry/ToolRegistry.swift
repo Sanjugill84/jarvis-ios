@@ -109,7 +109,13 @@ extension JARVISTool {
 /// Call this once at app launch to register all JARVIS tools.
 @MainActor
 public func registerAllJARVISTools() {
+    // Registry powers tool discovery and audit views.
     JARVISToolRegistry.shared.register(CaptureThoughtTool.self)
     JARVISToolRegistry.shared.register(DeviceDiagnosticsTool.self)
     JARVISToolRegistry.shared.register(StartResearchMissionTool.self)
+
+    // Manager powers execution from App Intents and native tool calls.
+    JARVISToolManager.shared.register(CaptureThoughtTool.self)
+    JARVISToolManager.shared.register(DeviceDiagnosticsTool.self)
+    JARVISToolManager.shared.register(StartResearchMissionTool.self)
 }
