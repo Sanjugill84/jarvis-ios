@@ -31,7 +31,13 @@ final class MCPClient: ObservableObject {
         }
 
         if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
-            _ = MCPKeychain.store(token)
+            guard endpoint.scheme?.lowercased() == "https",
+                  let host = endpoint.host,
+                  MCPKeychain.store(token, forHost: host) else {
+                lastError = "MCP credentials can only be stored for a valid HTTPS endpoint."
+                isConnected = false
+                return
+            }
         }
 
         Task {
@@ -50,14 +56,19 @@ final class MCPClient: ObservableObject {
 
     /// Connect to the user's EC2 FastMCP endpoint through Tailscale Serve.
     func connectToJarvisMCP(token: String? = nil) async {
-        if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
-            _ = MCPKeychain.store(token)
-        }
-
         guard let endpoint = Self.normalizedEndpoint("https://jarvis-ec2.taildddc83.ts.net/mcp") else {
             lastError = "Invalid JARVIS MCP endpoint"
             isConnected = false
             return
+        }
+
+        if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
+            guard let host = endpoint.host,
+                  MCPKeychain.store(token, forHost: host) else {
+                lastError = "Could not store the JARVIS MCP credential securely."
+                isConnected = false
+                return
+            }
         }
 
         do {
@@ -246,7 +257,11 @@ final class MCPClient: ObservableObject {
             }
         }
 
-        if let token = MCPKeychain.load(), !token.isEmpty {
+        // Never send credentials over cleartext HTTP or to another host's endpoint.
+        if endpoint.scheme?.lowercased() == "https",
+           let host = endpoint.host,
+           let token = MCPKeychain.load(forHost: host),
+           !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
@@ -292,7 +307,9 @@ final class MCPClient: ObservableObject {
         guard var components = URLComponents(string: trimmed),
               let scheme = components.scheme?.lowercased(),
               scheme == "https" || scheme == "http",
-              components.host != nil else {
+              components.host != nil,
+              components.user == nil,
+              components.password == nil else {
             return nil
         }
 
