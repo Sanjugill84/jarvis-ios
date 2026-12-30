@@ -376,8 +376,8 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     // MARK: - Persistence
 
     private func saveTasks() {
-        guard !vaultReadFailed else {
-            lastBackgroundError = "Task queue save blocked to protect an unreadable encrypted vault."
+        guard hasLoadedPersistedTasks, !vaultReadFailed else {
+            lastBackgroundError = "Task queue save blocked until the existing encrypted or legacy queue is safely loaded."
             return
         }
         do {
@@ -422,6 +422,10 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
         }
 
         tasks = decoded
+        // Temporarily mark the validated legacy queue as loaded so saveTasks()
+        // can write the first encrypted version. Processing is only resumed
+        // after the encrypted envelope passes read-back verification below.
+        hasLoadedPersistedTasks = true
         saveTasks()
         guard FileManager.default.fileExists(atPath: tasksURL.path),
               let verification = try? JARVISLocalVault.read(from: tasksURL, purpose: vaultPurpose),
