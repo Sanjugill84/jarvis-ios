@@ -93,6 +93,7 @@ final class InferenceManager: ObservableObject {
         AsyncThrowingStream { continuation in
             Task {
                 do {
+                    self.inferenceLatencyMs = 0
                     // Local memory stays on-device by default. Sending historical
                     // excerpts to a remote provider requires an explicit settings opt-in.
                     let isLocalInference = connectionMode != .remote && (model?.isLocal ?? false)
