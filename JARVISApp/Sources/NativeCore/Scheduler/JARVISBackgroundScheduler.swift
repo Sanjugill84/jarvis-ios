@@ -366,7 +366,10 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     private func saveTasks() {
         do {
             let data = try JSONEncoder().encode(tasks)
-            try data.write(to: tasksURL, options: .atomic)
+            try data.write(
+                to: tasksURL,
+                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+            )
         } catch {
             lastBackgroundError = "Task queue save failed: \(error.localizedDescription)"
         }
