@@ -79,6 +79,7 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     private let legacyTasksURL: URL
     private let vaultPurpose = "background-task-queue"
     private var hasLoadedPersistedTasks = false
+    private var vaultReadFailed = false
     private var isProcessingQueue = false
     private var backgroundWorkTask: Task<Void, Never>?
 
@@ -375,6 +376,10 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     // MARK: - Persistence
 
     private func saveTasks() {
+        guard !vaultReadFailed else {
+            lastBackgroundError = "Task queue save blocked to protect an unreadable encrypted vault."
+            return
+        }
         do {
             let data = try JSONEncoder().encode(tasks)
             try JARVISLocalVault.write(data, to: tasksURL, purpose: vaultPurpose)
@@ -389,9 +394,15 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
             do {
                 let data = try JARVISLocalVault.read(from: tasksURL, purpose: vaultPurpose)
                 tasks = try JSONDecoder().decode([BackgroundTask].self, from: data)
+                vaultReadFailed = false
                 hasLoadedPersistedTasks = true
+                // Finish cleanup if an earlier migration was interrupted after vault write.
+                if FileManager.default.fileExists(atPath: legacyTasksURL.path) {
+                    try? FileManager.default.removeItem(at: legacyTasksURL)
+                }
             } catch {
-                // Keep the vault intact and retry when the Keychain is available.
+                // Keep the vault intact and block writes until its original key is available.
+                vaultReadFailed = true
                 lastBackgroundError = "Encrypted task queue could not be opened: \(error.localizedDescription)"
                 hasLoadedPersistedTasks = false
             }
@@ -400,7 +411,13 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
 
         guard let legacyData = try? Data(contentsOf: legacyTasksURL),
               let decoded = try? JSONDecoder().decode([BackgroundTask].self, from: legacyData) else {
-            hasLoadedPersistedTasks = true
+            if FileManager.default.fileExists(atPath: legacyTasksURL.path) {
+                vaultReadFailed = true
+                lastBackgroundError = "Legacy task queue could not be decoded; original file was preserved."
+                hasLoadedPersistedTasks = false
+            } else {
+                hasLoadedPersistedTasks = true
+            }
             return
         }
 
@@ -409,6 +426,7 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
         guard FileManager.default.fileExists(atPath: tasksURL.path),
               let verification = try? JARVISLocalVault.read(from: tasksURL, purpose: vaultPurpose),
               (try? JSONDecoder().decode([BackgroundTask].self, from: verification)) != nil else {
+            vaultReadFailed = FileManager.default.fileExists(atPath: tasksURL.path)
             lastBackgroundError = "Task queue migration failed; original JSON was preserved."
             hasLoadedPersistedTasks = false
             return
