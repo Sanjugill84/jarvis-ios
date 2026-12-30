@@ -21,7 +21,19 @@ struct SettingsView: View {
                         .foregroundColor(appState.voiceManager.isListening ? .red : .secondary)
                 }
                 .disabled(true)
-                Text("Speech synthesis and recognition via AVFoundation")
+                Toggle(
+                    "On-device Speech Recognition Only",
+                    isOn: $appState.voiceManager.onDeviceSpeechOnly
+                )
+                Text("When enabled, voice audio is never sent to Apple's network speech service. If the device cannot recognize the selected language locally, JARVIS reports that instead of silently switching online.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                if let voiceError = appState.voiceManager.lastError {
+                    Text(voiceError)
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                }
+                Text("Automatic TTS: Hindi for Devanagari text, Indian English otherwise.")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
