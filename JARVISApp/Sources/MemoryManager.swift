@@ -33,6 +33,14 @@ final class MemoryManager: ObservableObject {
                 let data = try JARVISLocalVault.read(from: conversationsURL, purpose: vaultPurpose)
                 let conversations = try JSONDecoder().decode([Conversation].self, from: data)
                 vaultReadFailed = false
+                // Complete cleanup after an interrupted successful migration.
+                if FileManager.default.fileExists(atPath: legacyConversationsURL.path) {
+                    do {
+                        try FileManager.default.removeItem(at: legacyConversationsURL)
+                    } catch {
+                        print("MemoryManager: encrypted memory is active, but legacy JSON cleanup failed: \(error)")
+                    }
+                }
                 return conversations.sorted { $0.updatedAt > $1.updatedAt }
             } catch {
                 // Never overwrite an unreadable encrypted vault with an empty cache.
