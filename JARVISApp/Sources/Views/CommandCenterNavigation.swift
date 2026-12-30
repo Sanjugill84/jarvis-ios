@@ -93,11 +93,9 @@ struct CommandCenterNavigation: View {
                 .frame(height: 86)
                 .background(
                     Color.jarvisSurface
-                        .overlay(
-                            Color.jarvisGlassBorder
-                                .frame(height: 0.5)
-                                .alignment(.top)
-                        )
+                        .overlay(alignment: .top) {
+                            Color.jarvisGlassBorder.frame(height: 0.5)
+                        }
                 )
                 .safeAreaPadding(.horizontal, 20)
             }
