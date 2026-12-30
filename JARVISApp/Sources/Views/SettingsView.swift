@@ -6,6 +6,7 @@ struct SettingsView: View {
     @EnvironmentObject var appState: AppState
     @ObservedObject private var voiceManager = VoiceManager.shared
     @ObservedObject private var inferenceManager = InferenceManager.shared
+    @ObservedObject private var spotlightIndexer = ConversationSpotlightIndexer.shared
 
     var body: some View {
         List {
@@ -57,6 +58,21 @@ struct SettingsView: View {
                 Text("Off by default. When enabled, JARVIS may attach relevant excerpts from previous conversations to prompts sent to a remote model. Local models can use local memory without this setting.")
                     .font(.caption)
                     .foregroundColor(.secondary)
+            }
+
+            Section("Device Search") {
+                Toggle(
+                    "Find JARVIS conversations in iPhone Search",
+                    isOn: $spotlightIndexer.isEnabled
+                )
+                Text("Off by default. When enabled, only conversation titles and message counts are indexed in a private on-device Spotlight index protected while the iPhone is locked. Message bodies are never indexed.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                if let spotlightError = spotlightIndexer.lastError {
+                    Text(spotlightError)
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                }
             }
 
             Section("Remote MCP Server") {

@@ -78,16 +78,19 @@ final class MemoryManager: ObservableObject {
     }
 
     /// Save all conversations using AES-GCM with a purpose-specific Keychain key.
-    func save() {
+    @discardableResult
+    func save() -> Bool {
         guard !vaultReadFailed else {
             print("MemoryManager: save blocked to protect the unreadable encrypted memory file.")
-            return
+            return false
         }
         do {
             let data = try JSONEncoder().encode(conversationsCache)
             try JARVISLocalVault.write(data, to: conversationsURL, purpose: vaultPurpose)
+            return true
         } catch {
             print("MemoryManager: encrypted save failed: \(error)")
+            return false
         }
     }
 
@@ -96,6 +99,7 @@ final class MemoryManager: ObservableObject {
     /// Load conversations into cache.
     func loadIntoCache() {
         conversationsCache = loadConversations()
+        ConversationSpotlightIndexer.shared.reindexAll(conversationsCache)
     }
 
     /// Add a message to a conversation and persist.
@@ -103,7 +107,9 @@ final class MemoryManager: ObservableObject {
         if let index = conversationsCache.firstIndex(where: { $0.id == conversation.id }) {
             conversationsCache[index].messages.append(message)
             conversationsCache[index].updatedAt = Date()
-            save()
+            if save() {
+                ConversationSpotlightIndexer.shared.indexConversation(conversationsCache[index])
+            }
         }
     }
 
@@ -111,14 +117,18 @@ final class MemoryManager: ObservableObject {
     func createConversation(title: String) -> Conversation {
         let conv = Conversation(title: title)
         conversationsCache.insert(conv, at: 0)
-        save()
+        if save() {
+            ConversationSpotlightIndexer.shared.indexConversation(conv)
+        }
         return conv
     }
 
     /// Delete a conversation and persist.
     func deleteConversation(_ conversation: Conversation) {
         conversationsCache.removeAll { $0.id == conversation.id }
-        save()
+        if save() {
+            ConversationSpotlightIndexer.shared.deleteConversation(conversation.id)
+        }
     }
 
     /// Get all cached conversations.
@@ -317,5 +327,6 @@ final class MemoryManager: ObservableObject {
     /// Set the cached conversations (used after initial load).
     func setConversations(_ conversations: [Conversation]) {
         conversationsCache = conversations
+        ConversationSpotlightIndexer.shared.reindexAll(conversationsCache)
     }
 }

@@ -81,6 +81,26 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Restore a conversation selected from the private iPhone Spotlight index.
+    @discardableResult
+    func openSpotlightConversation(identifier: String) -> Bool {
+        let prefix = "jarvis-conversation-"
+        guard identifier.hasPrefix(prefix),
+              let conversationID = UUID(uuidString: String(identifier.dropFirst(prefix.count))) else {
+            return false
+        }
+
+        if conversations.isEmpty {
+            memoryManager.loadIntoCache()
+            conversations = memoryManager.allConversations
+        }
+        guard let conversation = conversations.first(where: { $0.id == conversationID }) else {
+            return false
+        }
+        activeConversation = conversation
+        return true
+    }
+
     var connectionModeLabel: String {
         switch connectionMode {
         case .local: return "Local (On-Device)"

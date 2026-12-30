@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import CoreSpotlight
 
 enum JARVISTab: String, CaseIterable, Identifiable {
     case home = "home"
@@ -101,6 +102,15 @@ struct CommandCenterNavigation: View {
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            guard let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                  appState.openSpotlightConversation(identifier: identifier) else {
+                return
+            }
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                selectedTab = .chat
+            }
+        }
     }
 }
 
