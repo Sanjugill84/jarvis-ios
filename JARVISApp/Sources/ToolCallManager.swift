@@ -95,23 +95,39 @@ public struct WebSource: Identifiable, Codable {
 public final class ToolCallManager: ObservableObject {
     public static let shared = ToolCallManager()
 
-    /// System prompt that instructs the model on how to request tool calls.
-    public static let toolCallingSystemPrompt = """
-You have access to the following tools. When you need to use a tool, emit a tool call in this exact XML format:
+    /// Build instructions from tools actually advertised by the connected MCP server.
+    @MainActor
+    public static func toolCallingSystemPrompt(availableTools: [MCPTool]) -> String {
+        guard !availableTools.isEmpty else { return "" }
 
-<TOOL_CALL>
-<tool>tool_name</tool>
-<arguments>{\"param\": \"value\"}</arguments>
-</TOOL_CALL>
+        let toolDescriptions = availableTools.map { tool -> String in
+            let schemaValue = tool.inputSchema.mapValues { $0.value }
+            let schemaData = try? JSONSerialization.data(withJSONObject: schemaValue, options: [.sortedKeys])
+            let schemaText = schemaData.flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+            return "- \(tool.name): \(tool.description) Input schema: \(schemaText)"
+        }.joined(separator: "\n")
 
-Available tools:
-- web_search: Search the web for information. Arguments: {"query": "search query", "max_results": 5}
-- website_fetch: Fetch and read a webpage. Arguments: {"url": "https://example.com"}
-- multi_source_research: Research a topic across multiple sources. Arguments: {"query": "research topic", "max_sources": 3}
+        return """
+        You can call the following tools exposed by the connected JARVIS MCP server.
 
-Only use tools when the user asks for current information, web research, or facts you don't know.
-Always include source URLs in your answers when using web tools.
-"""
+        To call a tool, emit exactly this block:
+        <TOOL_CALL>
+        <tool>exact_tool_name</tool>
+        <arguments>{"argument":"value"}</arguments>
+        </TOOL_CALL>
+
+        Available tools:
+        \(toolDescriptions)
+
+        Rules:
+        - Use only the exact tool names listed above. Never invent tools or parameters.
+        - Arguments must be valid JSON and must match the listed input schema.
+        - Do not claim an action completed until a successful tool result confirms it.
+        - Read-only lookups may run automatically. Writes, external actions, and unknown tools are queued for user approval.
+        - If a tool returns an error or is awaiting approval, explain that honestly.
+        - Include source URLs returned by tools when they provide them.
+        """
+    }
 
     /// Model-proposed calls that need a person to approve before execution.
     @Published public private(set) var pendingApprovals: [ToolCall] = []
@@ -122,7 +138,14 @@ Always include source URLs in your answers when using web tools.
     private let approvalKeywords = [
         "write", "edit", "create", "start", "delete", "remove", "update", "upgrade", "install", "uninstall",
         "restart", "shutdown", "reboot", "exec", "shell", "command", "provision",
-        "terminate", "purchase", "payment", "send", "publish", "transfer", "grant", "revoke"
+        "terminate", "purchase", "payment", "send", "publish", "transfer", "grant", "revoke",
+        "run_task", "invoke", "apply", "commit", "merge", "deploy", "configure"
+    ]
+
+    /// Unknown tools are not assumed safe; only clear read/query operations auto-run.
+    private let safeReadMarkers = [
+        "read", "get", "list", "search", "fetch", "query", "lookup", "describe",
+        "status", "health", "info", "calculate", "calculator", "ping", "whoami"
     ]
 
     private init() {}
@@ -130,7 +153,10 @@ Always include source URLs in your answers when using web tools.
     /// Writes and other side effects pause for approval; read/search tools can run autonomously.
     public func requiresApproval(for toolName: String) -> Bool {
         let normalized = toolName.lowercased()
-        return approvalKeywords.contains { normalized.contains($0) }
+        if approvalKeywords.contains(where: { normalized.contains($0) }) {
+            return true
+        }
+        return !safeReadMarkers.contains(where: { normalized.contains($0) })
     }
 
     /// Parse tool calls from model-generated text.
