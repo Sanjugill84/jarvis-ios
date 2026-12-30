@@ -23,7 +23,10 @@ struct SettingsView: View {
                 .disabled(true)
                 Toggle(
                     "On-device Speech Recognition Only",
-                    isOn: $appState.voiceManager.onDeviceSpeechOnly
+                    isOn: Binding(
+                        get: { appState.voiceManager.onDeviceSpeechOnly },
+                        set: { appState.voiceManager.onDeviceSpeechOnly = $0 }
+                    )
                 )
                 Text("When enabled, voice audio is never sent to Apple's network speech service. If the device cannot recognize the selected language locally, JARVIS reports that instead of silently switching online.")
                     .font(.caption)
@@ -50,7 +53,10 @@ struct SettingsView: View {
             Section("Privacy and Memory") {
                 Toggle(
                     "Share memory with remote AI providers",
-                    isOn: $appState.inferenceManager.shareMemoryWithRemoteModels
+                    isOn: Binding(
+                        get: { appState.inferenceManager.shareMemoryWithRemoteModels },
+                        set: { appState.inferenceManager.shareMemoryWithRemoteModels = $0 }
+                    )
                 )
                 Text("Off by default. When enabled, JARVIS may attach relevant excerpts from previous conversations to prompts sent to a remote model. Local models can use local memory without this setting.")
                     .font(.caption)
