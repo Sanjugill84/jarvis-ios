@@ -56,7 +56,7 @@ For Hindi/Hinglish speech input, PocketPal's use of multilingual Whisper is a us
 
 ### Audio
 
-- FluidAudio is a native Swift package with Core ML / ANE-oriented paths and optional models downloaded at runtime.
+- FluidAudio is a native Swift package with Core ML / ANE-oriented paths and optional models downloaded at runtime. The v0.18.8 release notes list Paradee-8M v1.3 Hindi TTS voices; that does not establish Hindi ASR or guarantee low-latency playback on the standard iPhone 17.
 - Its runtime assets, first-run download, offline state, memory peak, and real-time behavior need measurement on the standard iPhone 17, not an M-series Mac benchmark.
 - Keep the current Speech framework and AVSpeechSynthesizer as fallback. Only activate an additional engine when its model is present and its capability test succeeds.
 
@@ -101,8 +101,11 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 - Existing plaintext JSON is migrated by writing and decrypting/verifying the vault before deleting the source. If a vault cannot be opened, the app blocks overwrites and preserves the unreadable ciphertext and legacy source.
 - Decryption is fail-closed: a missing vault key never triggers creation of a replacement key. This prevents silently sealing an inaccessible dataset with the wrong key.
 - **Signing-team caveat:** Keychain access is tied to the app's signing access group/development team. Keep the same signing team for normal updates; before changing teams, build and test a deliberate data/key export-and-restore path. Do not assume a re-signed IPA can read existing vault keys.
-- A lightweight BM25-style local-memory search now retrieves up to three relevant snippets for the latest user query, including Unicode letters and Devanagari combining marks, without an embedding download. Retrieved memory is attached only when inference is genuinely on-device; remote and hybrid fallback requests receive no historical snippets by default. Results are added to local prompts as untrusted historical evidence.
+- A lightweight BM25-style local-memory search now retrieves up to three relevant snippets for the latest user query, including Unicode letters and Devanagari combining marks, without an embedding download. When the system exposes a same-language `NLEmbedding` sentence model, JARVIS reranks at most 12–30 top BM25 candidates; if the API returns nil, BM25 remains the fallback. The single embedding instance is used on the MemoryManager MainActor because Apple warns it is not safe for concurrent calls.
+- Do not claim Hindi sentence-embedding support from this code yet: Apple's docs explicitly list Hindi for `NLContextualEmbedding`, a different contextual API, not for every `NLEmbedding` sentence model. A nil Hindi sentence model falls back to BM25. Contextual Hindi embeddings remain a future on-device benchmark candidate.
+- Retrieved memory is attached only to local inference by default. Remote providers receive no prior-memory excerpts unless the user explicitly enables `Share memory with remote AI providers` in Settings. Results are marked as untrusted historical evidence.
 - A new Siri/Shortcuts App Intent, `SearchJARVISMemoryIntent`, returns up to three locally ranked past-conversation excerpts without contacting the backend.
+- Voice settings now include on-device-only speech recognition (enabled by default), with an explicit unavailable-locale error rather than silent cloud fallback. TTS chooses `hi-IN` for Devanagari text and `en-IN` otherwise, then uses device-language fallbacks; actual installed voice support must be tested.
 - Speech recognition now prefers on-device recognition when the selected system recognizer says it supports it.
 - TTS selects the device's preferred language before falling back to en-US, and playback completion/cancellation updates the UI state. This does not yet guarantee a Hindi voice is installed.
 
@@ -114,7 +117,7 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 | MCP Swift SDK 0.12.1 | iOS 16+, but Swift tools 6.1 and older protocol feature surface | Xcode toolchain proof and direct comparison with custom client |
 | FluidAudio | Audio runtime/assets and binary impact have not been measured on iPhone 17 | Clean Xcode build, first-run download, offline test, memory/thermal/latency benchmark |
 | WhisperKit / Whisper.cpp adapter | Need choose the best fit with existing llama.cpp packaging and no duplicate ASR engines | Hindi/Hinglish test corpus, model size, install/download, energy and latency |
-| Local embeddings/vector index | The first lexical BM25 baseline now exists; a vector index adds model/download/storage complexity | Compare BM25 with a small on-device embedder on a Hindi/Hinglish query set; measure precision@k, memory and battery before adding embeddings |
+| Contextual Hindi embeddings / vector index | Static NLEmbedding rerank is optional and may be unavailable for Hindi; NLContextualEmbedding supports Indic languages but has a separate asset/runtime path | Compare BM25, static NLEmbedding and NLContextualEmbedding on a Hindi/Hinglish query set; measure precision@k, on-device asset availability, latency, memory and battery before indexing vectors |
 | BGContinuedProcessingTask | No end-to-end progress/cancel contract yet | Start only from a user action; report accurate progress; handle expiry, cancellation and force-quit |
 
 ## 7. Release-gate checklist (before any final IPA build)
