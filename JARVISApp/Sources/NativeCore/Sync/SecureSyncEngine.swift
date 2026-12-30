@@ -69,6 +69,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
     private let changesURL: URL
     private let legacyChangesURL: URL
     private let vaultPurpose = "sync-queue"
+    private var vaultReadFailed = false
     private let syncQueue = DispatchQueue(label: "com.jarvis.secure.sync", qos: .utility)
     private var isSyncingQueue = false
 
@@ -200,6 +201,10 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
     // MARK: - Persistence
 
     private func saveChanges() {
+        guard !vaultReadFailed else {
+            syncError = "Sync queue save blocked to protect the unreadable encrypted vault."
+            return
+        }
         do {
             let data = try JSONEncoder().encode(pendingChanges)
             try JARVISLocalVault.write(data, to: changesURL, purpose: vaultPurpose)
@@ -215,6 +220,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
                 let data = try JARVISLocalVault.read(from: changesURL, purpose: vaultPurpose)
                 pendingChanges = try JSONDecoder().decode([SyncChange].self, from: data)
             } catch {
+                vaultReadFailed = true
                 syncError = "Encrypted sync queue could not be opened: \(error.localizedDescription)"
             }
             return
