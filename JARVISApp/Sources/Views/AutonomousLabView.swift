@@ -141,7 +141,7 @@ struct ToolsSection: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader(title: "Registered Tools", subtitle: "Tool SDK capabilities")
 
-            let tools = JARVISToolManager.shared.registeredTools
+            let tools = JARVISToolRegistry.shared.entries
 
             if tools.isEmpty {
                 EmptyStateView(
@@ -171,7 +171,7 @@ struct MissionsSection: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader(title: "Research Missions", subtitle: "Autonomous research tasks")
 
-            let scheduledTasks = appState.scheduler.tasks
+            let scheduledTasks = JARVISBackgroundScheduler.shared.tasks
             let pending: [BackgroundTask] = scheduledTasks.filter { (task: BackgroundTask) -> Bool in
                 let isPending = task.status == .pending
                 let isRunning = task.status == .running
@@ -222,7 +222,7 @@ struct AuditSection: View {
         VStack(alignment: .leading, spacing: 16) {
             SectionHeader(title: "Execution Audit", subtitle: "Tool call history & approvals")
 
-            let log = JARVISToolManager.shared.auditLog.reversed()
+            let log = JARVISToolRegistry.shared.executionLog.reversed()
 
             if log.isEmpty {
                 EmptyStateView(
