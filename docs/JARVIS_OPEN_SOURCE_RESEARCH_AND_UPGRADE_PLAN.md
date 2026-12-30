@@ -27,7 +27,7 @@ The audited app already contains:
 - Speech framework input and AVSpeechSynthesizer output.
 - App Intents for capturing thoughts, starting research, status and resume actions; the research branch adds an on-device memory-search shortcut.
 
-The upgrade goal is to improve these existing layers, not replace them with a different AI chat application.
+The upgrade goal is to improve these existing layers, not replace them with a different AI chat application. Noema is an additional architectural reference: its package targets iOS 17, but its full project includes a large ExecuTorch dependency graph and upstream llama.cpp device-only XCFramework; its root Apache-2.0 licence does not override bundled third-party licences.
 
 ## 3. Open-source source-code comparison
 
@@ -36,6 +36,7 @@ The upgrade goal is to improve these existing layers, not replace them with a di
 | PocketPal AI | GGUF on-device inference; local Whisper dictation; TTS engines; persona profiles; registered tool/Talent engines; bounded agent loop (5 turns, 4 concurrent calls); run-scoped URL allowlist; nonce-delimited untrusted web content; model benchmarking | MIT | Adopt the bounded tool budget, explicit registry, URL/content trust boundary patterns. Do not port its React Native bridges wholesale. |
 | LLMFarm | iOS/macOS llama.cpp app; saved/restored inference context; sampling profiles; Apple Shortcuts; RAG with text chunking, DistilBERT/MiniLM embeddings, similarity metrics and a JSON vector store | MIT | Build a retrieval spike around the existing local conversation store. Compare lexical search/Core Spotlight against a small on-device embedding model before selecting a vector database. |
 | FluidAudio | Swift/Core ML audio stack: ASR, VAD, speaker diarization, audio enhancement, TTS; ANE-capable inference; release v0.18.8 notes Paradee-8M v1.3 Hindi voice support | Apache-2.0 | Strong optional voice-engine candidate. Hindi TTS is promising in the Paradee release notes, but not considered verified for JARVIS until we test the exact model, pronunciation, memory footprint and iPhone 17 playback. |
+| Noema (Nyxa iOS) | Production iOS local-AI reference: GGUF/MLX/ExecuTorch/Core ML/Foundation Models, local document RAG, model hub/download manager, RAM advisor, adaptive runtime presets, speculative MTP, WhisperKit, Spotlight/Siri and indexing Live Activity | Apache-2.0 root licence; bundled dependencies retain their own licences | Best architecture reference for JARVIS model lifecycle, RAM estimates, document provenance and download resume. Do not copy its heavyweight runtime/dependencies wholesale. |
 | Official MCP Swift SDK | Typed client/server, Streamable HTTP, protocol discovery and handshake compatibility, tasks, resources/prompts, OAuth, MCP Apps and a Foundation Models bridge; release notes report 100% conformance for the documented protocol revisions | Licence retained in upstream project; re-check at dependency adoption | Prototype in an isolated target before migration. Do not add it to the current release blindly. |
 
 ### Important language-coverage caveat
@@ -43,6 +44,25 @@ The upgrade goal is to improve these existing layers, not replace them with a di
 FluidAudio's release notes for v0.18.8 advertise Paradee-8M v1.3 Hindi voices. That is distinct from assuming every Kokoro Hindi voice pack has a correct Hindi grapheme-to-phoneme frontend. An upstream FluidAudio issue documents that some Kokoro voice tensors existed without a matching language-specific G2P path. Treat Paradee Hindi as a test candidate, not as proof that all FluidAudio/Kokoro paths speak Hindi naturally.
 
 For Hindi/Hinglish speech input, PocketPal's use of multilingual Whisper is a useful lead. The current JARVIS Speech framework recognizer is not a verified Hindi/Hinglish solution. A Whisper-based engine should be benchmarked on actual Hindi-English mixed utterances before becoming the default.
+
+## 4. Deeper Noema source inspection
+
+Noema is useful because it is a shipping iOS Swift app, not just a demo. Its repository root licence is Apache-2.0; its manifest uses Swift tools 5.10 and an iOS 17 deployment target, but it pulls in an embedded llama server and a substantial ExecuTorch dependency set. That package size and toolchain footprint make direct adoption a separate product decision.
+
+Source modules inspected:
+- `Noema/ModelRAMAdvisor.swift`: separates model weights, KV cache, recurrent state, compute buffers, vision projector, fixed overhead and safety reserve. It can use a live process-available-memory C bridge and exact llama.cpp estimates when runtime metadata is available. This is much safer than using only GGUF file size.
+- `Noema/MemoryPromptBudget.swift`: budgets selected memories by token count instead of blindly appending every retrieved passage.
+- `Noema/ModelDownloadManager.swift`: has explicit started/progress/verifying/finished/error states, supports pause/resume, and verifies downloaded assets before installation.
+- `Noema/DatasetIndexing.swift` and `Noema/EmbeddingBackend.swift`: separate file/source provenance, chunking, embedding and retrieval; useful for a future local PDF/EPUB/document knowledge base.
+- `Noema/NoemaSpotlightIndexing.swift`: debounced title indexing and Core Spotlight search entry points; a privacy-conscious JARVIS adaptation should index conversation titles only, not message bodies.
+- `Noema/SpeculativeAutoTune.swift`: adjusts draft/speculative decoding based on device and thermal/runtime context.
+
+JARVIS decisions:
+1. Do not copy the full RAM estimator until we can feed it the actual metadata exposed by our bundled llama.cpp build. A heuristic can show “estimate only”, but must not promise a model fits.
+2. Keep the safer atomic GGUF import/download path now added; implement resumable downloads only with verified HTTP Range/ETag semantics and a checksummed final file.
+3. Add token-budgeted memory context before memory grows further.
+4. Treat title-only Core Spotlight indexing as a candidate, opt-in feature; never index personal message bodies by default.
+5. Design local document RAG with source IDs, chunk provenance, explicit deletion, file-size limits and prompt-injection boundaries before introducing a vector database.
 
 ## 4. Compatibility and integration choices
 
@@ -109,7 +129,7 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 - Speech recognition now prefers on-device recognition when the selected system recognizer says it supports it.
 - TTS selects the device's preferred language before falling back to en-US, and playback completion/cancellation updates the UI state. This does not yet guarantee a Hindi voice is installed.
 
-## 6. What is deliberately not integrated yet
+## 7. What is deliberately not integrated yet
 
 | Candidate | Why it is deferred | Required proof before adoption |
 |---|---|---|
@@ -120,10 +140,10 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 | Contextual Hindi embeddings / vector index | Static NLEmbedding rerank is optional and may be unavailable for Hindi; NLContextualEmbedding supports Indic languages but has a separate asset/runtime path | Compare BM25, static NLEmbedding and NLContextualEmbedding on a Hindi/Hinglish query set; measure precision@k, on-device asset availability, latency, memory and battery before indexing vectors |
 | BGContinuedProcessingTask | No end-to-end progress/cancel contract yet | Start only from a user action; report accurate progress; handle expiry, cancellation and force-quit |
 
-## 7. Release-gate checklist (before any final IPA build)
+## 8. Release-gate checklist (before any final IPA build)
 
 1. Re-fetch branch head and review the complete diff against the audited baseline.
-2. Run XcodeGen and a clean unsigned iOS build; resolve all Swift 6 warnings/errors that affect concurrency or actor isolation.
+2. Run XcodeGen and a clean unsigned **physical iOS device** build. The pinned llama.swift/llama.cpp XCFramework includes macOS and iOS-device slices only; its own README explicitly says iOS Simulator is unsupported, so simulator compile is not a valid release gate for this dependency.
 3. Run tool parser tests: valid JSON, malformed JSON, missing required input, unknown tool, read-only name, deceptive mixed name, and >4 tool calls.
 4. Verify a token for server A is never sent to server B; verify no bearer token is sent over HTTP; verify the legacy token migrates only to the canonical JARVIS host.
 5. Test that remote prompts include the system prompt, and missing endpoint configuration cannot hit iPhone localhost.
@@ -134,7 +154,7 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 8. Confirm the actual EC2 MCP tool names/schema match the app assumptions before enabling automatic sync or research missions.
 9. Produce an unsigned IPA, inspect payload/bundle ID/Info.plist/architectures, then choose a signing path. Back up JARVIS user data before any re-sign/install that changes the signing team.
 
-## 8. Research links
+## 9. Research links
 
 - PocketPal source and feature descriptions: https://github.com/a-ghorbani/pocketpal-ai
 - PocketPal agent runner: https://github.com/a-ghorbani/pocketpal-ai/blob/main/src/services/agent/AgentRunner.ts
@@ -142,6 +162,12 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 - PocketPal URL allowlist: https://github.com/a-ghorbani/pocketpal-ai/blob/main/src/services/talents/readUrlAllowlist.ts
 - LLMFarm source and README: https://github.com/guinmoon/LLMFarm
 - LLMFarm RAG prototype: https://github.com/guinmoon/LLMFarm/blob/main/LLMFarm/RAG/RAG.swift
+- Noema iOS source and README: https://github.com/nyxusmakes/nyxa-ios
+- Noema RAM advisor: https://github.com/nyxusmakes/nyxa-ios/blob/main/Noema/ModelRAMAdvisor.swift
+- Noema download manager: https://github.com/nyxusmakes/nyxa-ios/blob/main/Noema/ModelDownloadManager.swift
+- Noema local document indexing: https://github.com/nyxusmakes/nyxa-ios/blob/main/Noema/DatasetIndexing.swift
+- Noema Spotlight integration: https://github.com/nyxusmakes/nyxa-ios/blob/main/Noema/NoemaSpotlightIndexing.swift
+- Noema memory prompt budgeting: https://github.com/nyxusmakes/nyxa-ios/blob/main/Noema/MemoryPromptBudget.swift
 - FluidAudio source: https://github.com/FluidInference/FluidAudio
 - FluidAudio v0.18.8 release: https://github.com/FluidInference/FluidAudio/releases
 - FluidAudio Kokoro language/G2P issue: https://github.com/FluidInference/FluidAudio/issues/926
@@ -182,3 +208,12 @@ FluidAudio v0.18.8 release notes confirm Paradee-8M v1.3 with eight voices, incl
 - Argmax Open Source SDK (`WhisperKit`, `SpeakerKit`, `TTSKit`) is an alternative optional on-device voice stack. Verify the exact release, license and model download size before adoption.
 - SQLite Vector is Apache-2.0, but its Swift package manifest requires Swift tools 6.1 even though its Apple binary lists iOS 12. It remains deferred while JARVIS targets Swift tools 6.0.
 
+
+
+### Latest validation result (2026-12-30)
+
+- Source head before the validation-only cleanup: `81ea9d9520390f77ff8d8f26cd17d20fb1b42c3f`.
+- The unsigned physical iOS device target compiled successfully in GitHub Actions.
+- The simulator target failed because the pinned llama.swift package README states its XCFramework contains only `macos-arm64_x86_64` and `ios-arm64` slices and does not support iOS Simulator. The validation workflow now checks the device target only and prints this known simulator limitation; it does not pretend the simulator passed.
+- No IPA archive, IPA packaging, signing, upload or installation was run from this research branch.
+- A subsequent device-only validation run is required after the workflow/source warning cleanup commits.
