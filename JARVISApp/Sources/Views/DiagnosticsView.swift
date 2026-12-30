@@ -25,7 +25,7 @@ struct DiagnosticsView: View {
     var body: some View {
         List {
             Section("Device") {
-                DiagnosticRow(label: "Model", value: deviceModel)
+                DiagnosticsMetricRow(label: "Model", value: deviceModel)
                 DiagnosticRow(label: "iOS Version", value: iOSVersion)
                 DiagnosticRow(label: "Interface", value: appState.networkMonitor.interfaceType.rawValue)
                 DiagnosticRow(label: "Online", value: appState.isOnline ? "Yes" : "No")
@@ -95,7 +95,7 @@ struct DiagnosticsView: View {
     }
 }
 
-struct DiagnosticRow: View {
+struct DiagnosticsMetricRow: View {
     let label: String
     let value: String
     var foreground: Color? = nil
