@@ -207,7 +207,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
                 endpoint: "http://127.0.0.1:11434/v1",
                 isLocal: true,
                 requiresAuth: false,
-                isConfigured: true
+                isConfigured: false // Not verified as an iPhone-local Ollama service.
             ),
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
@@ -223,7 +223,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             ),
             fallbackModels: ["ollama-qwen2.5-0.5b"],
             supportedTaskTypes: [.fastExecution, .softwareEngineering, .documentProcessing, .voiceInteraction],
-            lastValidated: Date()
+            lastValidated: nil
         ))
 
         register(ModelAgentProfile(
@@ -234,7 +234,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
                 endpoint: "http://127.0.0.1:11434/v1",
                 isLocal: true,
                 requiresAuth: false,
-                isConfigured: true
+                isConfigured: false // Not verified as an iPhone-local Ollama service.
             ),
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
@@ -250,7 +250,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             ),
             fallbackModels: [],
             supportedTaskTypes: [.fastExecution, .voiceInteraction, .deviceControl],
-            lastValidated: Date()
+            lastValidated: nil
         ))
 
         register(ModelAgentProfile(
@@ -261,7 +261,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
                 endpoint: "http://127.0.0.1:11434/v1",
                 isLocal: true,
                 requiresAuth: false,
-                isConfigured: true
+                isConfigured: false // Not verified as an iPhone-local Ollama service.
             ),
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
@@ -277,7 +277,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             ),
             fallbackModels: ["ollama-qwen2.5-1.5b"],
             supportedTaskTypes: [.deepReasoning, .softwareEngineering, .repositoryAnalysis],
-            lastValidated: Date()
+            lastValidated: nil
         ))
 
         register(ModelAgentProfile(
@@ -288,7 +288,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
                 endpoint: "http://127.0.0.1:11434/v1",
                 isLocal: true,
                 requiresAuth: false,
-                isConfigured: true
+                isConfigured: false // Not verified as an iPhone-local Ollama service.
             ),
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
@@ -304,7 +304,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             ),
             fallbackModels: ["ollama-llama3.2"],
             supportedTaskTypes: [.deepReasoning, .softwareEngineering, .researchSynthesis],
-            lastValidated: Date()
+            lastValidated: nil
         ))
 
         // NVIDIA NIM Lead Model (nemotron-3.5-super-vl-120b-a12b - JARVIS Lead coordinator)
@@ -316,7 +316,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
                 endpoint: "https://integrate.api.nvidia.com/v1",
                 isLocal: false,
                 requiresAuth: true,
-                isConfigured: true  // API key configured in Hermes config (NVIDIA_API_KEY)
+                isConfigured: false // Hermes/EC2 credentials are not provisioned in this iOS app.
             ),
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
@@ -334,7 +334,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             pricing: ModelPricing(rateLimitRPM: 10),
             fallbackModels: ["nvidia-nemotron-3.5-lightning"],
             supportedTaskTypes: [.deepReasoning, .softwareEngineering, .researchSynthesis, .securityReview, .longContext, .multimodal],
-            lastValidated: Date()
+            lastValidated: nil
         ))
 
         // NVIDIA NIM (secondary: nemotron-3.5-lightning-30b-a3b)
@@ -346,7 +346,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
                 endpoint: "https://integrate.api.nvidia.com/v1",
                 isLocal: false,
                 requiresAuth: true,
-                isConfigured: true  // API key configured in Hermes config
+                isConfigured: false // Hermes/EC2 credentials are not provisioned in this iOS app.
             ),
             capabilities: ModelCapabilityProfile(
                 supportsToolCalling: true,
@@ -364,7 +364,7 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
             pricing: ModelPricing(rateLimitRPM: 10),
             fallbackModels: ["openrouter-nemotron-3.5-lightning"],
             supportedTaskTypes: [.deepReasoning, .softwareEngineering, .researchSynthesis, .securityReview],
-            lastValidated: Date()
+            lastValidated: nil
         ))
 
         // OpenRouter (fallback)
@@ -445,23 +445,28 @@ public final class ModelCapabilityRouter: ObservableObject, Sendable {
                   !requiredCapabilities.supportsCodeGeneration else { return false }
             guard profile.capabilities.supportsReasoning == requiredCapabilities.supportsReasoning ||
                   !requiredCapabilities.supportsReasoning else { return false }
-            // Context must be sufficient
+            guard profile.capabilities.supportsVision == requiredCapabilities.supportsVision ||
+                  !requiredCapabilities.supportsVision else { return false }
+            guard profile.capabilities.supportsMultiTurn == requiredCapabilities.supportsMultiTurn ||
+                  !requiredCapabilities.supportsMultiTurn else { return false }
+            // Context and output budgets must both be sufficient.
             guard profile.capabilities.maxContextTokens >= requiredCapabilities.maxContextTokens else { return false }
-            // Cost constraint
-            if let maxCost = maxCostPerCall,
-               let pricing = profile.pricing,
-               let costOut = pricing.costPerOutputToken {
-                guard costOut <= maxCost else { return false }
+            guard profile.capabilities.maxOutputTokens >= requiredCapabilities.maxOutputTokens else { return false }
+            // If the caller sets a cost ceiling, unknown pricing is not treated as free.
+            if let maxCost = maxCostPerCall {
+                guard let pricing = profile.pricing,
+                      let costOut = pricing.costPerOutputToken,
+                      costOut <= maxCost else { return false }
             }
             return true
         }
 
         guard !candidates.isEmpty else { return nil }
 
-        // Sort by preference: local first, then by success rate, then by latency
+        // Honor the caller's locality preference, then reliability and measured latency.
         let sorted = candidates.sorted { a, b in
             if a.identity.isLocal != b.identity.isLocal {
-                return a.identity.isLocal  // Local first
+                return preferLocal ? a.identity.isLocal : !a.identity.isLocal
             }
             if a.performance.successRate != b.performance.successRate {
                 return a.performance.successRate > b.performance.successRate
