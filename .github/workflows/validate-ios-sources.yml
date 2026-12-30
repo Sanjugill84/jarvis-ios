@@ -70,22 +70,12 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
-      - name: Compile for iOS Simulator (no signing, no IPA)
+      - name: Simulator support note
         run: |
-          set -o pipefail
-          xcodebuild \
-            -project JARVISApp.xcodeproj \
-            -scheme JARVISApp \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/ValidationSimulator \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            build
+          echo "Simulator compilation is intentionally omitted."
+          echo "The pinned llama.swift dependency bundles macOS and iOS-device XCFramework slices only."
+          echo "Its README documents that iOS Simulator builds are unsupported by the upstream binary."
 
       - name: Confirm app binary outputs exist
         run: |
           find build/ValidationDevice/Build/Products -maxdepth 2 -name 'JARVIS.app' -type d -print
-          find build/ValidationSimulator/Build/Products -maxdepth 2 -name 'JARVIS.app' -type d -print
