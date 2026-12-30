@@ -55,7 +55,7 @@ public struct SyncChange: Codable, Sendable, Identifiable {
 }
 
 /// Secure Sync Engine — synchronizes JARVIS data between iPhone and backend.
-/// Local queue files use iOS Data Protection while transport authentication is provided by MCP/Tailscale.
+/// Local queue state is AES-GCM encrypted; transport is authenticated by MCP/Tailscale.
 @MainActor
 public final class SecureSyncEngine: ObservableObject, Sendable {
     public static let shared = SecureSyncEngine()
@@ -67,23 +67,16 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
     @Published public var isConnectedToBackend = false
 
     private let changesURL: URL
+    private let legacyChangesURL: URL
+    private let vaultPurpose = "sync-queue"
     private let syncQueue = DispatchQueue(label: "com.jarvis.secure.sync", qos: .utility)
     private var isSyncingQueue = false
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        self.changesURL = docs.appendingPathComponent("sync_changes.json", isDirectory: false)
-        protectExistingQueueFile()
+        self.changesURL = docs.appendingPathComponent("sync_changes.vault", isDirectory: false)
+        self.legacyChangesURL = docs.appendingPathComponent("sync_changes.json", isDirectory: false)
         loadChanges()
-    }
-
-    /// Migrate an existing queue file to iOS Data Protection on first launch after upgrade.
-    private func protectExistingQueueFile() {
-        guard let existingData = try? Data(contentsOf: changesURL) else { return }
-        try? existingData.write(
-            to: changesURL,
-            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        )
     }
 
     /// Register a local change that needs to be synced.
@@ -207,18 +200,42 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
     // MARK: - Persistence
 
     private func saveChanges() {
-        if let data = try? JSONEncoder().encode(pendingChanges) {
-            try? data.write(
-                to: changesURL,
-                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-            )
+        do {
+            let data = try JSONEncoder().encode(pendingChanges)
+            try JARVISLocalVault.write(data, to: changesURL, purpose: vaultPurpose)
+            syncError = nil
+        } catch {
+            syncError = "Encrypted sync queue save failed: \(error.localizedDescription)"
         }
     }
 
     private func loadChanges() {
-        guard let data = try? Data(contentsOf: changesURL),
-              let decoded = try? JSONDecoder().decode([SyncChange].self, from: data) else { return }
+        if FileManager.default.fileExists(atPath: changesURL.path) {
+            do {
+                let data = try JARVISLocalVault.read(from: changesURL, purpose: vaultPurpose)
+                pendingChanges = try JSONDecoder().decode([SyncChange].self, from: data)
+            } catch {
+                syncError = "Encrypted sync queue could not be opened: \(error.localizedDescription)"
+            }
+            return
+        }
+
+        guard let legacyData = try? Data(contentsOf: legacyChangesURL),
+              let decoded = try? JSONDecoder().decode([SyncChange].self, from: legacyData) else { return }
+
         pendingChanges = decoded
+        saveChanges()
+        guard FileManager.default.fileExists(atPath: changesURL.path),
+              let verification = try? JARVISLocalVault.read(from: changesURL, purpose: vaultPurpose),
+              (try? JSONDecoder().decode([SyncChange].self, from: verification)) != nil else {
+            syncError = "Sync queue migration failed; the original JSON file was preserved."
+            return
+        }
+        do {
+            try FileManager.default.removeItem(at: legacyChangesURL)
+        } catch {
+            syncError = "Encrypted sync queue is active, but legacy JSON cleanup failed: \(error.localizedDescription)"
+        }
     }
 
     /// Clear synced changes (keep pending/errors).
