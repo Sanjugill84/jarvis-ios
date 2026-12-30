@@ -47,6 +47,16 @@ struct SettingsView: View {
                 .pickerStyle(.segmented)
             }
 
+            Section("Privacy and Memory") {
+                Toggle(
+                    "Share memory with remote AI providers",
+                    isOn: $appState.inferenceManager.shareMemoryWithRemoteModels
+                )
+                Text("Off by default. When enabled, JARVIS may attach relevant excerpts from previous conversations to prompts sent to a remote model. Local models can use local memory without this setting.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             Section("Remote MCP Server") {
                 TextField("MCP Server URL", text: Binding(
                     get: { appState.mcpClient.serverURL ?? "" },
