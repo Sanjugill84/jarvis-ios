@@ -82,8 +82,18 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         tasksURL = docs.appendingPathComponent("background_tasks.json", isDirectory: false)
+        protectExistingTaskFile()
         loadTasks()
         registerBackgroundTasks()
+    }
+
+    /// Protect queued task payloads that may contain sensitive user context.
+    private func protectExistingTaskFile() {
+        guard let existingData = try? Data(contentsOf: tasksURL) else { return }
+        try? existingData.write(
+            to: tasksURL,
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        )
     }
 
     // MARK: - Scheduling
