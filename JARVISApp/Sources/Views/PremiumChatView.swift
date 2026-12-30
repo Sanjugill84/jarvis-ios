@@ -61,7 +61,7 @@ struct PremiumChatView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 8)
                     }
-                    .onChange(of: isStreaming) { _ in
+                    .onChange(of: isStreaming) { _, _ in
                         withAnimation(.easeOut(duration: 0.3)) {
                             scrollProxy?.scrollTo("streaming", anchor: .bottom)
                         }
@@ -83,7 +83,7 @@ struct PremiumChatView: View {
         .onAppear {
             ensureActiveConversation()
         }
-        .onChange(of: appState.activeConversation?.id) { _ in
+        .onChange(of: appState.activeConversation?.id) { _, _ in
             ensureActiveConversation()
         }
     }
