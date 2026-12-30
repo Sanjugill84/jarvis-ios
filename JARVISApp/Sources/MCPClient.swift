@@ -228,9 +228,13 @@ final class MCPClient: ObservableObject {
             "method": method
         ]
 
+        let requestID: Int?
         if includeID {
+            requestID = nextRequestID
             message["id"] = nextRequestID
             nextRequestID += 1
+        } else {
+            requestID = nil
         }
         if let params {
             message["params"] = params
@@ -297,7 +301,13 @@ final class MCPClient: ObservableObject {
         }
 
         let contentType = http.value(forHTTPHeaderField: "Content-Type") ?? "application/json"
-        return try Self.decodeRPCResponse(data: data, contentType: contentType)
+        let decoded = try Self.decodeRPCResponse(data: data, contentType: contentType)
+        if let requestID,
+           decoded["error"] == nil,
+           (decoded["id"] as? Int) != requestID {
+            throw MCPError.responseIDMismatch(expected: requestID, received: decoded["id"] as? Int)
+        }
+        return decoded
     }
 
     // MARK: - Helpers
@@ -322,7 +332,12 @@ final class MCPClient: ObservableObject {
     private static func decodeRPCResponse(data: Data, contentType: String) throws -> [String: Any] {
         if contentType.lowercased().contains("text/event-stream"),
            let stream = String(data: data, encoding: .utf8) {
-            for event in stream.components(separatedBy: "\n\n").reversed() {
+            // SSE accepts LF, CRLF and CR line endings. Normalize before
+            // splitting events so a standards-compliant CRLF stream is parsed.
+            let normalizedStream = stream
+                .replacingOccurrences(of: "\r\n", with: "\n")
+                .replacingOccurrences(of: "\r", with: "\n")
+            for event in normalizedStream.components(separatedBy: "\n\n").reversed() {
                 let lines = event
                     .split(whereSeparator: \.isNewline)
                     .map(String.init)
@@ -374,6 +389,7 @@ enum MCPError: Error, LocalizedError {
     case toolsListFailed
     case invalidResponse
     case emptyStreamResponse
+    case responseIDMismatch(expected: Int, received: Int?)
     case encodingFailed
     case httpError(Int, String?)
     case serverMessage(String)
@@ -387,6 +403,8 @@ enum MCPError: Error, LocalizedError {
             return "MCP server returned an invalid response"
         case .emptyStreamResponse:
             return "MCP server returned an empty event stream"
+        case .responseIDMismatch(let expected, let received):
+            return "MCP response ID mismatch (expected \(expected), received \(received.map(String.init) ?? "missing"))."
         case .encodingFailed:
             return "Could not encode the MCP request"
         case .httpError(let status, let body):
