@@ -56,7 +56,7 @@ struct CommandCenterView: View {
                             StatusPill(
                                 label: "MCP",
                                 status: appState.mcpConnected,
-                                detail: appState.mcpError.map { "Error" } ?? "Ready"
+                                detail: appState.mcpError.map { _ in "Error" } ?? "Ready"
                             )
                         }
                     }
@@ -184,7 +184,7 @@ struct CommandCenterView: View {
 
                     SummaryTile(
                         title: "Tools",
-                        value: "\(ToolRegistry.shared.entries.count)",
+                        value: "\(JARVISToolManager.shared.registeredTools.count)",
                         icon: "wrench.and.screwdriver",
                         color: Color.jarvisCyan
                     )
