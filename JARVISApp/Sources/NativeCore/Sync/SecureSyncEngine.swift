@@ -243,6 +243,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
         guard FileManager.default.fileExists(atPath: changesURL.path),
               let verification = try? JARVISLocalVault.read(from: changesURL, purpose: vaultPurpose),
               (try? JSONDecoder().decode([SyncChange].self, from: verification)) != nil else {
+            vaultReadFailed = FileManager.default.fileExists(atPath: changesURL.path)
             syncError = "Sync queue migration failed; the original JSON file was preserved."
             return
         }
