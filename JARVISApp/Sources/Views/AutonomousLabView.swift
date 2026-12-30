@@ -102,6 +102,7 @@ struct LabTabButton: View {
         case .agents: return "person.fill"
         case .tools: return "wrench.and.screwdriver"
         case .missions: return "rocket"
+        case .approvals: return "checkmark.shield"
         case .audit: return "doc.text"
         }
     }
