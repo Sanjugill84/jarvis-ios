@@ -47,64 +47,132 @@ final class ModelManager: ObservableObject {
         selectedModel = model
     }
 
-    /// Download a model from a URL.
+    /// Download a GGUF model into a temporary file, verify it, then atomically install it.
+    /// Interrupted or invalid downloads never overwrite the user's existing model.
     func downloadModel(from urlString: String, modelId: String) async throws {
-        guard let url = URL(string: urlString) else { return }
+        guard let url = URL(string: urlString),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "https",
+              url.host != nil,
+              url.user == nil,
+              url.password == nil,
+              url.pathExtension.lowercased() == "gguf" else {
+            throw ModelError.secureTransportRequired
+        }
 
-        downloadsInProgress[modelId] = 0.0
+        let allowedFilenameCharacters = CharacterSet(
+            charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+        )
+        let safeModelId = String(
+            modelId.unicodeScalars.map { allowedFilenameCharacters.contains($0) ? Character($0) : "-" }
+        )
+        .trimmingCharacters(in: CharacterSet(charactersIn: ".-_"))
+        guard !safeModelId.isEmpty,
+              safeModelId != ".",
+              safeModelId != "..",
+              !safeModelId.contains(".."),
+              safeModelId.count <= 120 else {
+            throw ModelError.invalidModelIdentifier
+        }
+
+        try FileManager.default.createDirectory(
+            at: modelsDirectory,
+            withIntermediateDirectories: true
+        )
+        let root = modelsDirectory.standardizedFileURL
+        let destinationURL = root.appendingPathComponent("\(safeModelId).gguf").standardizedFileURL
+        guard destinationURL.deletingLastPathComponent() == root else {
+            throw ModelError.invalidModelIdentifier
+        }
+
+        let temporaryURL = root.appendingPathComponent(".download-\(UUID().uuidString).tmp")
+        downloadsInProgress[safeModelId] = 0
+        defer {
+            downloadsInProgress.removeValue(forKey: safeModelId)
+            try? FileManager.default.removeItem(at: temporaryURL)
+        }
 
         let (asyncBytes, response) = try await URLSession.shared.bytes(from: url)
         guard let httpResponse = response as? HTTPURLResponse,
-              (200...299).contains(httpResponse.statusCode) else {
+              (200...299).contains(httpResponse.statusCode),
+              httpResponse.url?.scheme?.lowercased() == "https" else {
             throw ModelError.downloadFailed
         }
 
         let expectedLength = httpResponse.expectedContentLength
-        let destinationURL = modelsDirectory.appendingPathComponent("\(modelId).gguf")
-
-        try FileManager.default.createDirectory(at: modelsDirectory, withIntermediateDirectories: true)
-
-        // Create the file if it doesn't exist
-        if !FileManager.default.fileExists(atPath: destinationURL.path) {
-            FileManager.default.createFile(atPath: destinationURL.path, contents: nil)
+        if expectedLength > 0 {
+            let fileSystem = try FileManager.default.attributesOfFileSystem(forPath: root.path)
+            let freeBytes = (fileSystem[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
+            let requiredWithReserve = expectedLength.addingReportingOverflow(32 * 1_024 * 1_024)
+            if requiredWithReserve.overflow || freeBytes < requiredWithReserve.partialValue {
+                throw ModelError.insufficientStorage
+            }
         }
 
-        var received: Int64 = 0
-        let fileHandle = try FileHandle(forWritingTo: destinationURL)
+        guard FileManager.default.createFile(atPath: temporaryURL.path, contents: nil) else {
+            throw ModelError.downloadFailed
+        }
 
+        let handle = try FileHandle(forWritingTo: temporaryURL)
+        var received: Int64 = 0
         var buffer = Data()
-        buffer.reserveCapacity(65536)
-        for try await byte in asyncBytes {
-            buffer.append(byte)
-            if buffer.count >= 65536 {
-                try fileHandle.write(contentsOf: buffer)
-                received += Int64(buffer.count)
-                buffer.removeAll(keepingCapacity: true)
-                if expectedLength > 0 {
-                    let progress = Double(received) / Double(expectedLength)
-                    await MainActor.run {
-                        self.downloadsInProgress[modelId] = progress
+        buffer.reserveCapacity(65_536)
+        var lastProgressUpdate = Date.distantPast
+
+        do {
+            for try await byte in asyncBytes {
+                try Task.checkCancellation()
+                buffer.append(byte)
+                if buffer.count >= 65_536 {
+                    try handle.write(contentsOf: buffer)
+                    received += Int64(buffer.count)
+                    buffer.removeAll(keepingCapacity: true)
+
+                    if expectedLength > 0, Date().timeIntervalSince(lastProgressUpdate) >= 0.25 {
+                        downloadsInProgress[safeModelId] = min(
+                            Double(received) / Double(expectedLength),
+                            0.99
+                        )
+                        lastProgressUpdate = Date()
                     }
                 }
             }
-        }
-        if !buffer.isEmpty {
-            try fileHandle.write(contentsOf: buffer)
-            received += Int64(buffer.count)
-            if expectedLength > 0 {
-                let progress = Double(received) / Double(expectedLength)
-                await MainActor.run {
-                    self.downloadsInProgress[modelId] = progress
-                }
+            if !buffer.isEmpty {
+                try handle.write(contentsOf: buffer)
+                received += Int64(buffer.count)
             }
+            try handle.close()
+        } catch {
+            try? handle.close()
+            throw error
         }
 
-        try fileHandle.close()
-
-        await MainActor.run {
-            self.downloadsInProgress.removeValue(forKey: modelId)
-            self.loadModelsFromDisk()
+        if expectedLength > 0, received != expectedLength {
+            throw ModelError.downloadIncomplete
         }
+        guard received >= 8,
+              let fileHandle = try? FileHandle(forReadingFrom: temporaryURL) else {
+            throw ModelError.invalidModel
+        }
+        defer { try? fileHandle.close() }
+        let magic = try fileHandle.read(upToCount: 4) ?? Data()
+        guard magic == Data("GGUF".utf8) else {
+            throw ModelError.invalidModel
+        }
+
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            _ = try FileManager.default.replaceItemAt(
+                destinationURL,
+                withItemAt: temporaryURL,
+                backupItemName: nil,
+                options: [.usingNewMetadataOnly]
+            )
+        } else {
+            try FileManager.default.moveItem(at: temporaryURL, to: destinationURL)
+        }
+
+        downloadsInProgress[safeModelId] = 1.0
+        loadModelsFromDisk()
     }
 
     /// Import a model from the Files app (document picker URL).
@@ -146,14 +214,22 @@ final class ModelManager: ObservableObject {
 
 enum ModelError: Error, LocalizedError {
     case downloadFailed
+    case downloadIncomplete
+    case secureTransportRequired
+    case invalidModelIdentifier
+    case insufficientStorage
     case importFailed
     case invalidModel
 
     var errorDescription: String? {
         switch self {
-        case .downloadFailed: return "Model download failed"
-        case .importFailed: return "Model import failed"
-        case .invalidModel: return "Invalid model file"
+        case .downloadFailed: return "Model download failed or the server rejected the request."
+        case .downloadIncomplete: return "The downloaded model size does not match the server's declared file size."
+        case .secureTransportRequired: return "Model downloads require an HTTPS URL to a .gguf file."
+        case .invalidModelIdentifier: return "Model file name contains invalid or unsafe characters."
+        case .insufficientStorage: return "There is not enough free iPhone storage to download this model safely."
+        case .importFailed: return "Model import failed."
+        case .invalidModel: return "The downloaded file is not a valid GGUF model."
         }
     }
 }
