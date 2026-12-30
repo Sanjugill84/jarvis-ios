@@ -2,15 +2,13 @@
 //  JARVISBackgroundScheduler.swift
 //  JARVISApp
 //
-//  JARVIS Native Core — Background Work Scheduler
-//  Manages scheduled, event-triggered, and background tasks.
-//  Works within iOS background execution limitations.
-//  Persistent task queue survives app termination and device reboot.
+//  Persistent task queue with iOS BGTaskScheduler integration.
+//  iOS decides when refresh/processing tasks run; this is not a 24/7 daemon.
 //
 
 import Foundation
+import BackgroundTasks
 
-/// A scheduled or queued background task.
 public struct BackgroundTask: Codable, Sendable, Identifiable {
     public let id: String
     public let type: TaskType
@@ -26,23 +24,23 @@ public struct BackgroundTask: Codable, Sendable, Identifiable {
     public var error: String?
 
     public enum TaskType: String, Codable, Sendable, CaseIterable {
-        case memorySync        = "memory_sync"        // Sync memory with backend
-        case modelUpdate       = "model_update"       // Check for model updates
-        case diagnostics       = "diagnostics"        // Run device diagnostics
-        case remoteTask        = "remote_task"        // Execute remote agent task
-        case notificationCheck = "notification_check" // Check for new notifications
-        case dataPrune         = "data_prune"         // Prune old memories/logs
-        case healthCheck       = "health_check"       // Health check of backend
+        case memorySync = "memory_sync"
+        case modelUpdate = "model_update"
+        case diagnostics = "diagnostics"
+        case remoteTask = "remote_task"
+        case notificationCheck = "notification_check"
+        case dataPrune = "data_prune"
+        case healthCheck = "health_check"
     }
 
     public enum TaskStatus: String, Codable, Sendable, CaseIterable {
-        case pending      = "pending"
-        case scheduled    = "scheduled"
-        case running      = "running"
-        case completed    = "completed"
-        case failed       = "failed"
-        case cancelled    = "cancelled"
-        case retrying     = "retrying"
+        case pending = "pending"
+        case scheduled = "scheduled"
+        case running = "running"
+        case completed = "completed"
+        case failed = "failed"
+        case cancelled = "cancelled"
+        case retrying = "retrying"
     }
 
     public init(id: String = UUID().uuidString, type: TaskType, payload: [String: AnyCodable] = [:],
@@ -65,129 +63,198 @@ public struct BackgroundTask: Codable, Sendable, Identifiable {
     }
 }
 
-/// Background Work Scheduler — manages persistent task queue and scheduling.
-/// Tasks survive app termination and device reboot via file persistence.
 @MainActor
 public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
     public static let shared = JARVISBackgroundScheduler()
+    public static let refreshIdentifier = "com.sanju.jarvis.agi.refresh"
+    public static let processingIdentifier = "com.sanju.jarvis.agi.processing"
 
     @Published public var tasks: [BackgroundTask] = []
     @Published public var isProcessing = false
     @Published public var lastRunAt: Date?
+    @Published public var lastBackgroundRunAt: Date?
+    @Published public var lastBackgroundError: String?
 
     private let tasksURL: URL
-    private let processingQueue = DispatchQueue(label: "com.jarvis.background.scheduler", qos: .utility)
     private var isProcessingQueue = false
+    private var backgroundWorkTask: Task<Void, Never>?
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        self.tasksURL = docs.appendingPathComponent("background_tasks.json", isDirectory: false)
+        tasksURL = docs.appendingPathComponent("background_tasks.json", isDirectory: false)
         loadTasks()
+        registerBackgroundTasks()
     }
 
-    /// Schedule a new background task.
+    // MARK: - Scheduling
+
+    @discardableResult
     public func schedule(_ type: BackgroundTask.TaskType,
                          payload: [String: AnyCodable] = [:],
                          scheduledAt: Date = Date(),
                          deadline: Date? = nil,
                          maxRetries: Int = 3) -> String {
-        let task = BackgroundTask(
-            type: type,
-            payload: payload,
-            scheduledAt: scheduledAt,
-            deadline: deadline,
-            maxRetries: maxRetries
-        )
+        let task = BackgroundTask(type: type, payload: payload, scheduledAt: scheduledAt,
+                                  deadline: deadline, maxRetries: maxRetries)
         tasks.append(task)
         saveTasks()
+        scheduleBackgroundWork()
         return task.id
     }
 
-    /// Cancel a task by ID.
+    /// Add a recurring seed task only when no active copy already exists.
+    public func ensureRecurringTask(_ type: BackgroundTask.TaskType, scheduledAt: Date) {
+        let exists = tasks.contains { task in
+            guard task.type == type else { return false }
+            return task.status == .pending || task.status == .scheduled ||
+                   task.status == .running || task.status == .retrying
+        }
+        guard !exists else { return }
+        _ = schedule(type, scheduledAt: scheduledAt)
+    }
+
+    /// Requests background opportunities; iOS chooses the actual execution time.
+    public func scheduleBackgroundWork() {
+        scheduleAppRefresh()
+        scheduleProcessing()
+    }
+
+    private func scheduleAppRefresh() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshIdentifier)
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshIdentifier)
+        request.earliestBeginDate = Date().addingTimeInterval(15 * 60)
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            lastBackgroundError = "Refresh scheduling failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func scheduleProcessing() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.processingIdentifier)
+        let request = BGProcessingTaskRequest(identifier: Self.processingIdentifier)
+        request.earliestBeginDate = Date().addingTimeInterval(30 * 60)
+        request.requiresNetworkConnectivity = false
+        request.requiresExternalPower = false
+        do {
+            try BGTaskScheduler.shared.submit(request)
+        } catch {
+            lastBackgroundError = "Processing scheduling failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func registerBackgroundTasks() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshIdentifier, using: nil) { [weak self] task in
+            guard let refreshTask = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Task { @MainActor [weak self] in
+                self?.handleBackgroundTask(refreshTask)
+            }
+        }
+
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.processingIdentifier, using: nil) { [weak self] task in
+            guard let processingTask = task as? BGProcessingTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Task { @MainActor [weak self] in
+                self?.handleBackgroundTask(processingTask)
+            }
+        }
+    }
+
+    private func handleBackgroundTask(_ task: BGTask) {
+        task.expirationHandler = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.backgroundWorkTask?.cancel()
+            }
+        }
+
+        backgroundWorkTask = Task { @MainActor in
+            await self.processPendingTasks()
+            let succeeded = !Task.isCancelled
+            self.lastBackgroundRunAt = Date()
+            task.setTaskCompleted(success: succeeded)
+            self.scheduleBackgroundWork()
+        }
+    }
+
+    // MARK: - Task Queue
+
     public func cancelTask(_ id: String) {
-        if let idx = tasks.firstIndex(where: { $0.id == id }) {
-            tasks[idx].status = .cancelled
+        if let index = tasks.firstIndex(where: { $0.id == id }) {
+            tasks[index].status = .cancelled
             saveTasks()
         }
     }
 
-    /// Get pending tasks (scheduled, retrying with backoff elapsed, or ready to run).
     public var pendingTasks: [BackgroundTask] {
-        return tasks.filter { $0.status == .pending || $0.status == .scheduled || $0.status == .retrying }
-            .filter { $0.scheduledAt <= Date() }
-            .sorted { $0.scheduledAt < $1.scheduledAt }
+        tasks.filter { task in
+            let isQueued = task.status == .pending || task.status == .scheduled || task.status == .retrying
+            return isQueued && task.scheduledAt <= Date()
+        }.sorted { $0.scheduledAt < $1.scheduledAt }
     }
 
-    /// Get failed tasks that can be retried.
     public var retryableTasks: [BackgroundTask] {
-        return tasks.filter { task in
-            task.status == .failed && task.retryCount < task.maxRetries
-        }.sorted { $0.createdAt < $1.createdAt }
+        tasks.filter { $0.status == .failed && $0.retryCount < $0.maxRetries }
+            .sorted { $0.createdAt < $1.createdAt }
     }
 
-    /// Get all tasks sorted by creation date.
     public var allTasks: [BackgroundTask] {
-        return tasks.sorted { $0.createdAt > $1.createdAt }
+        tasks.sorted { $0.createdAt > $1.createdAt }
     }
 
-    /// Mark a task as completed.
     public func completeTask(_ id: String, result: String? = nil) {
-        if let idx = tasks.firstIndex(where: { $0.id == id }) {
-            tasks[idx].status = .completed
-            tasks[idx].completedAt = Date()
-            tasks[idx].result = result
+        if let index = tasks.firstIndex(where: { $0.id == id }) {
+            tasks[index].status = .completed
+            tasks[index].completedAt = Date()
+            tasks[index].result = result
+            tasks[index].error = nil
             saveTasks()
         }
     }
 
-    /// Mark a task as failed (may be retried).
     public func failTask(_ id: String, error: String) {
-        if let idx = tasks.firstIndex(where: { $0.id == id }) {
-            tasks[idx].retryCount += 1
-            if tasks[idx].retryCount >= tasks[idx].maxRetries {
-                tasks[idx].status = .failed
-                tasks[idx].completedAt = Date()
-                tasks[idx].error = error
+        if let index = tasks.firstIndex(where: { $0.id == id }) {
+            tasks[index].retryCount += 1
+            tasks[index].error = error
+            if tasks[index].retryCount >= tasks[index].maxRetries {
+                tasks[index].status = .failed
+                tasks[index].completedAt = Date()
             } else {
-                tasks[idx].status = .retrying
-                tasks[idx].error = error
-                // Schedule retry with backoff
-                let backoffSeconds = pow(2.0, Double(tasks[idx].retryCount)) * 60.0
-                tasks[idx].scheduledAt = Date().addingTimeInterval(backoffSeconds)
+                tasks[index].status = .retrying
+                tasks[index].scheduledAt = Date().addingTimeInterval(pow(2.0, Double(tasks[index].retryCount)) * 60.0)
             }
             saveTasks()
         }
     }
 
-    /// Process all pending and retryable tasks.
-    /// Called periodically by the app or when network becomes available.
     public func processPendingTasks() async {
         guard !isProcessingQueue else { return }
         isProcessingQueue = true
         isProcessing = true
         lastRunAt = Date()
-
         defer {
             isProcessingQueue = false
             isProcessing = false
         }
 
         let tasksToProcess = pendingTasks + retryableTasks
-        guard !tasksToProcess.isEmpty else { return }
-
         for task in tasksToProcess {
-            // Check deadline
-            if let deadline = task.deadline, deadline < Date(),
-               let idx = firstIndex(of: task.id) {
-                tasks[idx].status = .failed
-                tasks[idx].error = "Task expired before execution"
-                saveTasks()
+            guard !Task.isCancelled else { return }
+
+            if let deadline = task.deadline, deadline < Date() {
+                failTask(task.id, error: "Task expired before execution.")
                 continue
             }
+            if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+                tasks[index].status = .running
+                saveTasks()
+            }
 
-            // Execute task
-            let result = await executeTask(task)
-            switch result {
+            switch await executeTask(task) {
             case .success(let output):
                 completeTask(task.id, result: output)
             case .failure(let error):
@@ -196,23 +263,23 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
         }
     }
 
-    private func firstIndex(of id: String) -> Int? {
-        return tasks.firstIndex(where: { $0.id == id })
+    private enum TaskResult {
+        case success(String?)
+        case failure(String)
     }
 
-    /// Execute a single background task.
     private func executeTask(_ task: BackgroundTask) async -> TaskResult {
         switch task.type {
         case .memorySync:
             return await syncMemoryWithBackend()
         case .modelUpdate:
-            return await checkForModelUpdates()
+            return .failure("Model catalogue endpoint is not configured; no update was claimed.")
         case .diagnostics:
             return await runDeviceDiagnostics()
         case .remoteTask:
             return await executeRemoteTask(task.payload)
         case .notificationCheck:
-            return await checkForNotifications()
+            return .failure("No backend notification feed is configured.")
         case .dataPrune:
             return await pruneOldData()
         case .healthCheck:
@@ -220,63 +287,99 @@ public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
         }
     }
 
-    private enum TaskResult {
-        case success(String?)
-        case failure(String)
-    }
-
-    // MARK: - Task Implementations
+    // MARK: - Real Task Implementations
 
     private func syncMemoryWithBackend() async -> TaskResult {
-        // Placeholder: would sync local memory with JARVIS backend via MCP
-        return .success("Memory synced")
-    }
-
-    private func checkForModelUpdates() async -> TaskResult {
-        // Placeholder: would check for new model versions
-        return .success("No model updates available")
+        guard MCPClient.shared.isConnected else {
+            return .failure("JARVIS MCP is disconnected.")
+        }
+        do {
+            let conversations = MemoryManager.shared.allConversations
+            let data = try JSONEncoder().encode(conversations)
+            guard let json = String(data: data, encoding: .utf8) else {
+                return .failure("Could not encode local memory.")
+            }
+            let result = await MCPClient.shared.callTool("write_workspace_file", arguments: [
+                "name": AnyCodable("sync/iphone/conversations.json"),
+                "content": AnyCodable(json)
+            ])
+            return result.success ? .success("Synced \(conversations.count) conversations.")
+                                 : .failure(result.error ?? "Memory sync failed.")
+        } catch {
+            return .failure("Memory sync error: \(error.localizedDescription)")
+        }
     }
 
     private func runDeviceDiagnostics() async -> TaskResult {
-        // Placeholder: would run device diagnostics
-        return .success("Diagnostics complete")
+        let report = await InferenceManager.shared.runDiagnostics()
+        return .success("Diagnostics captured at \(report.timestamp.formatted()).")
     }
 
     private func executeRemoteTask(_ payload: [String: AnyCodable]) async -> TaskResult {
-        // Placeholder: would execute a remote agent task via MCP
-        return .success("Remote task completed")
-    }
+        guard MCPClient.shared.isConnected else {
+            return .failure("JARVIS MCP is disconnected.")
+        }
+        guard let topic = payload["topic"]?.value as? String,
+              !topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .failure("Remote task requires a non-empty topic payload.")
+        }
 
-    private func checkForNotifications() async -> TaskResult {
-        // Placeholder: would check backend for new notifications
-        return .success("No new notifications")
+        var input = ToolInput()
+        input.parameters["topic"] = AnyCodable(topic)
+        input.parameters["priority"] = payload["priority"] ?? AnyCodable("P2")
+        input.parameters["maxAgents"] = payload["maxAgents"] ?? AnyCodable(3)
+        let result = await JARVISToolManager.shared.execute(
+            toolId: StartResearchMissionTool.toolId,
+            input: input
+        )
+        guard result.success else {
+            return .failure(result.error ?? "Research mission request failed.")
+        }
+        let missionId = result.output?.result["missionId"]?.value as? String ?? "accepted"
+        return .success("Research mission accepted: \(missionId)")
     }
 
     private func pruneOldData() async -> TaskResult {
-        // Placeholder: would prune old logs and memories
-        return .success("Data pruned")
+        let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
+        let originalCount = tasks.count
+        tasks.removeAll { task in
+            let terminal = task.status == .completed || task.status == .failed || task.status == .cancelled
+            return terminal && (task.completedAt ?? task.createdAt) < cutoff
+        }
+        let removed = originalCount - tasks.count
+        saveTasks()
+        return .success("Removed \(removed) terminal tasks older than 30 days.")
     }
 
     private func performHealthCheck() async -> TaskResult {
-        // Placeholder: would check backend health
-        return .success("Backend healthy")
+        if !MCPClient.shared.isConnected {
+            await MCPClient.shared.connectToJarvisMCP(token: MCPKeychain.load())
+        }
+        guard MCPClient.shared.isConnected else {
+            return .failure(MCPClient.shared.lastError ?? "JARVIS MCP health check failed.")
+        }
+        return .success("JARVIS MCP connected; \(MCPClient.shared.availableTools.count) tools discovered.")
     }
 
     // MARK: - Persistence
 
     private func saveTasks() {
-        if let data = try? JSONEncoder().encode(tasks) {
-            try? data.write(to: tasksURL)
+        do {
+            let data = try JSONEncoder().encode(tasks)
+            try data.write(to: tasksURL, options: .atomic)
+        } catch {
+            lastBackgroundError = "Task queue save failed: \(error.localizedDescription)"
         }
     }
 
     private func loadTasks() {
         guard let data = try? Data(contentsOf: tasksURL),
-              let decoded = try? JSONDecoder().decode([BackgroundTask].self, from: data) else { return }
+              let decoded = try? JSONDecoder().decode([BackgroundTask].self, from: data) else {
+            return
+        }
         tasks = decoded
     }
 
-    /// Clear all completed/failed tasks (keep pending).
     public func clearCompletedTasks() {
         tasks.removeAll { $0.status == .completed || $0.status == .failed || $0.status == .cancelled }
         saveTasks()
