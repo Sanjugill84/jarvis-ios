@@ -25,6 +25,7 @@ The audited app already contains:
 - A model capability router, model registry, and remote inference path.
 - Conversation memory with offline BM25-style lexical retrieval, a sync queue, and an iOS background task queue.
 - Speech framework input and AVSpeechSynthesizer output.
+- App Intents for capturing thoughts, starting research, status and resume actions; the research branch adds an on-device memory-search shortcut.
 
 The upgrade goal is to improve these existing layers, not replace them with a different AI chat application.
 
@@ -101,6 +102,7 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 - Decryption is fail-closed: a missing vault key never triggers creation of a replacement key. This prevents silently sealing an inaccessible dataset with the wrong key.
 - **Signing-team caveat:** Keychain access is tied to the app's signing access group/development team. Keep the same signing team for normal updates; before changing teams, build and test a deliberate data/key export-and-restore path. Do not assume a re-signed IPA can read existing vault keys.
 - A lightweight BM25-style local-memory search now retrieves up to three relevant snippets for the latest user query, including Unicode letters and Devanagari combining marks, without an embedding download. Retrieved memory is attached only when inference is genuinely on-device; remote and hybrid fallback requests receive no historical snippets by default. Results are added to local prompts as untrusted historical evidence.
+- A new Siri/Shortcuts App Intent, `SearchJARVISMemoryIntent`, returns up to three locally ranked past-conversation excerpts without contacting the backend.
 - Speech recognition now prefers on-device recognition when the selected system recognizer says it supports it.
 - TTS selects the device's preferred language before falling back to en-US, and playback completion/cancellation updates the UI state. This does not yet guarantee a Hindi voice is installed.
 
@@ -148,4 +150,4 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 - Apple continued task request: https://developer.apple.com/documentation/backgroundtasks/bgcontinuedprocessingtaskrequest
 
 ---
-**Build policy for this branch:** source research and edits only. No workflow was started from this feature branch. The existing master workflow must be checked independently; it does not validate these branch changes.
+**Build policy for this branch:** no release IPA workflow is run from this branch. A separate `validate-ios-sources.yml` workflow compiles for physical iOS and simulator targets only; it does not archive, package, sign, or upload an IPA. The existing master release workflow is separate.
