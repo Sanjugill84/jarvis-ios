@@ -1,49 +1,62 @@
 import Foundation
 
-/// Persistent memory: conversations and messages stored via JSON file persistence.
+/// Persistent conversation memory. New writes are AES-GCM encrypted; existing
+/// plaintext JSON is migrated once and removed only after encrypted write succeeds.
 @MainActor
 final class MemoryManager: ObservableObject {
     static let shared = MemoryManager()
 
     private let conversationsURL: URL
+    private let legacyConversationsURL: URL
+    private let vaultPurpose = "conversation-memory"
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        self.conversationsURL = docs.appendingPathComponent("conversations.json", isDirectory: false)
-        protectExistingMemoryFile()
+        self.conversationsURL = docs.appendingPathComponent("conversations.vault", isDirectory: false)
+        self.legacyConversationsURL = docs.appendingPathComponent("conversations.json", isDirectory: false)
     }
 
-    /// Apply iOS Data Protection to existing pre-upgrade conversation data.
-    private func protectExistingMemoryFile() {
-        guard let existingData = try? Data(contentsOf: conversationsURL) else { return }
-        try? existingData.write(
-            to: conversationsURL,
-            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        )
-    }
-
-    /// Load all conversations from persistent storage.
+    /// Load all conversations, migrating the legacy JSON file without losing it
+    /// if encryption or persistence fails.
     func loadConversations() -> [Conversation] {
-        guard let data = try? Data(contentsOf: conversationsURL) else { return [] }
+        if FileManager.default.fileExists(atPath: conversationsURL.path) {
+            do {
+                let data = try JARVISLocalVault.read(from: conversationsURL, purpose: vaultPurpose)
+                let conversations = try JSONDecoder().decode([Conversation].self, from: data)
+                return conversations.sorted { $0.updatedAt > $1.updatedAt }
+            } catch {
+                // Never overwrite an unreadable encrypted vault with an empty cache.
+                print("MemoryManager: encrypted memory could not be opened: \(error)")
+                return []
+            }
+        }
+
+        guard let legacyData = try? Data(contentsOf: legacyConversationsURL) else { return [] }
         do {
-            let conversations = try JSONDecoder().decode([Conversation].self, from: data)
+            let conversations = try JSONDecoder().decode([Conversation].self, from: legacyData)
+            do {
+                try JARVISLocalVault.write(legacyData, to: conversationsURL, purpose: vaultPurpose)
+                // Keep the source file until the encrypted file can be read back.
+                let verification = try JARVISLocalVault.read(from: conversationsURL, purpose: vaultPurpose)
+                _ = try JSONDecoder().decode([Conversation].self, from: verification)
+                try FileManager.default.removeItem(at: legacyConversationsURL)
+            } catch {
+                print("MemoryManager: migration not completed; original JSON preserved: \(error)")
+            }
             return conversations.sorted { $0.updatedAt > $1.updatedAt }
         } catch {
-            print("MemoryManager: failed to load conversations: \(error)")
+            print("MemoryManager: failed to decode legacy conversations: \(error)")
             return []
         }
     }
 
-    /// Save all conversations to persistent storage.
+    /// Save all conversations using AES-GCM with a purpose-specific Keychain key.
     func save() {
         do {
             let data = try JSONEncoder().encode(conversationsCache)
-            try data.write(
-                to: conversationsURL,
-                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-            )
+            try JARVISLocalVault.write(data, to: conversationsURL, purpose: vaultPurpose)
         } catch {
-            print("MemoryManager: failed to save: \(error)")
+            print("MemoryManager: encrypted save failed: \(error)")
         }
     }
 
