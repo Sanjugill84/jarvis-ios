@@ -7,6 +7,7 @@ struct ModelLoaderView: View {
     @State private var showingImport = false
     @State private var showingDownloadURL = false
     @State private var downloadURLText = ""
+    @State private var modelOperationError: String?
 
     var body: some View {
         List {
@@ -42,6 +43,12 @@ struct ModelLoaderView: View {
             }
 
             Section("Status") {
+                if let modelOperationError {
+                    Text(modelOperationError)
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                        .textSelection(.enabled)
+                }
                 HStack {
                     Text("Selected")
                     Spacer()
@@ -77,7 +84,12 @@ struct ModelLoaderView: View {
         ) { result in
             if case .success(let urls) = result, let url = urls.first {
                 Task {
-                    try? await appState.modelManager.importModel(from: url)
+                    do {
+                        try await appState.modelManager.importModel(from: url)
+                        modelOperationError = nil
+                    } catch {
+                        modelOperationError = error.localizedDescription
+                    }
                 }
             }
         }
@@ -87,8 +99,15 @@ struct ModelLoaderView: View {
             Button("Download") {
                 let urlText = downloadURLText
                 Task {
-                    try? await appState.modelManager.downloadModel(
-                        from: urlText, modelId: (urlText as NSString).lastPathComponent)
+                    do {
+                        try await appState.modelManager.downloadModel(
+                            from: urlText,
+                            modelId: (urlText as NSString).lastPathComponent
+                        )
+                        modelOperationError = nil
+                    } catch {
+                        modelOperationError = error.localizedDescription
+                    }
                 }
             }
         } message: {

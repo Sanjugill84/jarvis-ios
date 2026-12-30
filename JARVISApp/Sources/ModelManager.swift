@@ -10,6 +10,29 @@ final class ModelManager: ObservableObject {
     @Published var selectedModel: ModelInfo?
 
     private let modelsDirectory: URL
+    private var activeModelOperations: Set<String> = []
+
+    private static let maximumModelFileSize: Int64 = 16 * 1_024 * 1_024 * 1_024
+    private static let minimumFreeStorageReserve: Int64 = 512 * 1_024 * 1_024
+
+    private func safeModelIdentifier(_ raw: String) throws -> String {
+        let baseName = (raw as NSString).deletingPathExtension
+        let allowed = CharacterSet(
+            charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
+        )
+        let sanitized = String(
+            baseName.unicodeScalars.map { allowed.contains($0) ? Character($0) : "-" }
+        ).trimmingCharacters(in: CharacterSet(charactersIn: ".-_"))
+
+        guard !sanitized.isEmpty,
+              sanitized.count <= 120,
+              !sanitized.contains(".."),
+              sanitized != ".",
+              sanitized != ".." else {
+            throw ModelError.invalidModelIdentifier
+        }
+        return sanitized
+    }
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -60,20 +83,11 @@ final class ModelManager: ObservableObject {
             throw ModelError.secureTransportRequired
         }
 
-        let allowedFilenameCharacters = CharacterSet(
-            charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"
-        )
-        let safeModelId = String(
-            modelId.unicodeScalars.map { allowedFilenameCharacters.contains($0) ? Character($0) : "-" }
-        )
-        .trimmingCharacters(in: CharacterSet(charactersIn: ".-_"))
-        guard !safeModelId.isEmpty,
-              safeModelId != ".",
-              safeModelId != "..",
-              !safeModelId.contains(".."),
-              safeModelId.count <= 120 else {
-            throw ModelError.invalidModelIdentifier
+        let safeModelId = try safeModelIdentifier(modelId)
+        guard activeModelOperations.insert(safeModelId).inserted else {
+            throw ModelError.operationInProgress
         }
+        defer { activeModelOperations.remove(safeModelId) }
 
         try FileManager.default.createDirectory(
             at: modelsDirectory,
@@ -100,13 +114,15 @@ final class ModelManager: ObservableObject {
         }
 
         let expectedLength = httpResponse.expectedContentLength
-        if expectedLength > 0 {
-            let fileSystem = try FileManager.default.attributesOfFileSystem(forPath: root.path)
-            let freeBytes = (fileSystem[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
-            let requiredWithReserve = expectedLength.addingReportingOverflow(32 * 1_024 * 1_024)
-            if requiredWithReserve.overflow || freeBytes < requiredWithReserve.partialValue {
-                throw ModelError.insufficientStorage
-            }
+        let fileSystem = try FileManager.default.attributesOfFileSystem(forPath: root.path)
+        guard let freeBytes = (fileSystem[.systemFreeSize] as? NSNumber)?.int64Value else {
+            throw ModelError.insufficientStorage
+        }
+        let usableBytes = freeBytes - Self.minimumFreeStorageReserve
+        let maximumAllowedBytes = min(Self.maximumModelFileSize, usableBytes)
+        guard maximumAllowedBytes > 0,
+              expectedLength <= 0 || expectedLength <= maximumAllowedBytes else {
+            throw ModelError.insufficientStorage
         }
 
         guard FileManager.default.createFile(atPath: temporaryURL.path, contents: nil) else {
@@ -124,8 +140,13 @@ final class ModelManager: ObservableObject {
                 try Task.checkCancellation()
                 buffer.append(byte)
                 if buffer.count >= 65_536 {
+                    let nextReceived = received.addingReportingOverflow(Int64(buffer.count))
+                    guard !nextReceived.overflow,
+                          nextReceived.partialValue <= maximumAllowedBytes else {
+                        throw ModelError.insufficientStorage
+                    }
                     try handle.write(contentsOf: buffer)
-                    received += Int64(buffer.count)
+                    received = nextReceived.partialValue
                     buffer.removeAll(keepingCapacity: true)
 
                     if expectedLength > 0, Date().timeIntervalSince(lastProgressUpdate) >= 0.25 {
@@ -138,8 +159,13 @@ final class ModelManager: ObservableObject {
                 }
             }
             if !buffer.isEmpty {
+                let nextReceived = received.addingReportingOverflow(Int64(buffer.count))
+                guard !nextReceived.overflow,
+                      nextReceived.partialValue <= maximumAllowedBytes else {
+                    throw ModelError.insufficientStorage
+                }
                 try handle.write(contentsOf: buffer)
-                received += Int64(buffer.count)
+                received = nextReceived.partialValue
             }
             try handle.close()
         } catch {
@@ -155,8 +181,15 @@ final class ModelManager: ObservableObject {
             throw ModelError.invalidModel
         }
         defer { try? fileHandle.close() }
-        let magic = try fileHandle.read(upToCount: 4) ?? Data()
-        guard magic == Data("GGUF".utf8) else {
+        let header = try fileHandle.read(upToCount: 8) ?? Data()
+        guard header.count == 8,
+              Data(header.prefix(4)) == Data("GGUF".utf8) else {
+            throw ModelError.invalidModel
+        }
+        let version = header[4...7].enumerated().reduce(UInt32(0)) {
+            $0 | (UInt32($1.element) << (UInt32($1.offset) * 8))
+        }
+        guard version == 2 || version == 3 else {
             throw ModelError.invalidModel
         }
 
@@ -183,17 +216,66 @@ final class ModelManager: ObservableObject {
         guard url.pathExtension.lowercased() == "gguf" else {
             throw ModelError.invalidModel
         }
-        let destURL = modelsDirectory.appendingPathComponent(url.lastPathComponent)
+
+        let safeModelId = try safeModelIdentifier(url.lastPathComponent)
+        guard activeModelOperations.insert(safeModelId).inserted else {
+            throw ModelError.operationInProgress
+        }
+        defer { activeModelOperations.remove(safeModelId) }
+
+        try FileManager.default.createDirectory(
+            at: modelsDirectory,
+            withIntermediateDirectories: true
+        )
+        let root = modelsDirectory.standardizedFileURL
+        let destinationURL = root.appendingPathComponent("\(safeModelId).gguf").standardizedFileURL
+        guard destinationURL.deletingLastPathComponent() == root else {
+            throw ModelError.invalidModelIdentifier
+        }
+        let temporaryURL = root.appendingPathComponent(".import-\(UUID().uuidString).tmp")
+        let maximumFileSize = Self.maximumModelFileSize
+
         try await Task.detached(priority: .utility) {
             let didStart = url.startAccessingSecurityScopedResource()
             defer {
                 if didStart { url.stopAccessingSecurityScopedResource() }
+                try? FileManager.default.removeItem(at: temporaryURL)
             }
-            if FileManager.default.fileExists(atPath: destURL.path) {
-                try FileManager.default.removeItem(at: destURL)
+
+            try FileManager.default.copyItem(at: url, to: temporaryURL)
+            let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
+            guard let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+                  fileSize >= 8,
+                  fileSize <= maximumFileSize else {
+                throw ModelError.invalidModel
             }
-            try FileManager.default.copyItem(at: url, to: destURL)
+
+            let fileHandle = try FileHandle(forReadingFrom: temporaryURL)
+            defer { try? fileHandle.close() }
+            let header = try fileHandle.read(upToCount: 8) ?? Data()
+            guard header.count == 8,
+                  Data(header.prefix(4)) == Data("GGUF".utf8) else {
+                throw ModelError.invalidModel
+            }
+            let version = header[4...7].enumerated().reduce(UInt32(0)) {
+                $0 | (UInt32($1.element) << (UInt32($1.offset) * 8))
+            }
+            guard version == 2 || version == 3 else {
+                throw ModelError.invalidModel
+            }
+
+            if FileManager.default.fileExists(atPath: destinationURL.path) {
+                _ = try FileManager.default.replaceItemAt(
+                    destinationURL,
+                    withItemAt: temporaryURL,
+                    backupItemName: nil,
+                    options: [.usingNewMetadataOnly]
+                )
+            } else {
+                try FileManager.default.moveItem(at: temporaryURL, to: destinationURL)
+            }
         }.value
+
         loadModelsFromDisk()
     }
 
@@ -214,6 +296,7 @@ final class ModelManager: ObservableObject {
 
 enum ModelError: Error, LocalizedError {
     case downloadFailed
+    case operationInProgress
     case downloadIncomplete
     case secureTransportRequired
     case invalidModelIdentifier
@@ -224,6 +307,7 @@ enum ModelError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .downloadFailed: return "Model download failed or the server rejected the request."
+        case .operationInProgress: return "An operation for this model is already in progress."
         case .downloadIncomplete: return "The downloaded model size does not match the server's declared file size."
         case .secureTransportRequired: return "Model downloads require an HTTPS URL to a .gguf file."
         case .invalidModelIdentifier: return "Model file name contains invalid or unsafe characters."

@@ -154,3 +154,31 @@ These are code edits on the feature branch only. They are **not yet Xcode-build-
 
 ---
 **Build policy for this branch:** no release IPA workflow is run from this branch. A separate `validate-ios-sources.yml` workflow compiles for physical iOS and simulator targets only; it does not archive, package, sign, or upload an IPA. The existing master release workflow is separate.
+
+
+## 8. Additional evidence from the second source-level pass (2026-12-30)
+
+### On-device GGUF memory estimates (PocketPal fixtures)
+
+PocketPal publishes GGUF header fixtures and llama.cpp memory-breakdown captures made with its vendored llama.rn/llama.cpp CPU backend on an aarch64 host. These are **reference estimates, not measurements from Sanju's iPhone 17**. The capture used one inference sequence, f16 KV, and a context-specific allocation; Metal/GPU allocations, the iOS OS footprint, foreground apps, and runtime pressure can change physical-device results.
+
+| Model / quantization | File size | llama.cpp total at 4K context |
+|---|---:|---:|
+| Qwen3.5-2B Q4_0 | 1.21 GB | 1.82 GB |
+| Qwen3.5-4B Q4_0 | 2.58 GB | 3.31 GB |
+| Gemma-4-E4B-it Q4_0 (GGUF metadata labels 7.5B) | 4.84 GB | 5.55 GB |
+
+Implication: retain a 2B–4B device tier as the practical default range and treat 7.5B–9B as an opt-in experiment that must pass physical iPhone peak-memory, 4K/8K context, thermal and repeated-turn tests. Never equate a GGUF file size with required runtime RAM. PocketPal fixture sources: `jest/fixtures/gguf-memory/README.md`, `file-sizes.tsv`, and the model-specific `buffers/*.txt`.
+
+PocketPal's iPhone 17 Pro *simulator* TTS baseline reports active peak process footprints of roughly 270 MB (Kitten), 453 MB (Supertonic), and 626 MB (Kokoro). Those numbers are not a physical iPhone 17 benchmark and should only inform candidate selection; JARVIS still needs direct on-device profiling.
+
+### Newly verified multilingual TTS candidate
+
+FluidAudio v0.18.8 release notes confirm Paradee-8M v1.3 with eight voices, including Hindi (`hf_alpha`, `hm_omega`), French and Spanish; upstream reports one 8.5 MB int8 ONNX model and about 62× real-time on a single CPU thread. FluidAudio wraps/downloads separate voice/G2P resources. This is promising for an optional Hindi voice engine, but it is **not integrated yet**: validate package binary size, first-run model download, Core ML/CPU path and A19 thermal/voice quality before adding it. Kokoro's Hindi phoneme frontend has a separate G2P limitation; do not conflate Kokoro Hindi voice timbre with full Hindi phoneme support.
+
+### Latest Swift/toolchain and SDK gate
+
+- Official MCP Swift SDK 1.0 is Tier 1 and passes its conformance suite, but its package manifest requires Swift 6.2.3 / Xcode 26.2+ and iOS 18+. JARVIS remains Swift 6.0 / iOS 17, so retain the existing Streamable HTTP client until the target/toolchain upgrade is deliberate.
+- Argmax Open Source SDK (`WhisperKit`, `SpeakerKit`, `TTSKit`) is an alternative optional on-device voice stack. Verify the exact release, license and model download size before adoption.
+- SQLite Vector is Apache-2.0, but its Swift package manifest requires Swift tools 6.1 even though its Apple binary lists iOS 12. It remains deferred while JARVIS targets Swift tools 6.0.
+
