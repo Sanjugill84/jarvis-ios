@@ -12,6 +12,7 @@ enum JARVISLocalVault {
         case invalidPurpose
         case keychain(OSStatus)
         case invalidKey
+        case missingKey
         case invalidEnvelope
         case encryptionFailed
         case decryptionFailed
@@ -20,7 +21,8 @@ enum JARVISLocalVault {
             switch self {
             case .invalidPurpose: return "The vault purpose identifier is invalid."
             case .keychain(let status): return "Vault Keychain operation failed (status \(status))."
-            case .invalidKey: return "The vault encryption key is missing or invalid."
+            case .invalidKey: return "The vault encryption key is invalid."
+            case .missingKey: return "The vault encryption key is missing; refusing to create a replacement during decryption."
             case .invalidEnvelope: return "The encrypted vault file has an invalid format."
             case .encryptionFailed: return "Could not encrypt the vault data."
             case .decryptionFailed: return "Could not authenticate or decrypt the vault data."
@@ -38,7 +40,7 @@ enum JARVISLocalVault {
         return "key.\(purpose)"
     }
 
-    private static func loadOrCreateKey(for purpose: String) throws -> SymmetricKey {
+    private static func loadKey(for purpose: String, createIfMissing: Bool) throws -> SymmetricKey {
         let keyAccount = try account(for: purpose)
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
@@ -58,6 +60,9 @@ enum JARVISLocalVault {
         }
         guard status == errSecItemNotFound else {
             throw VaultError.keychain(status)
+        }
+        guard createIfMissing else {
+            throw VaultError.missingKey
         }
 
         let key = SymmetricKey(size: .bits256)
@@ -91,7 +96,7 @@ enum JARVISLocalVault {
 
     /// Encrypt and authenticate bytes with purpose-specific associated data.
     static func seal(_ plaintext: Data, purpose: String) throws -> Data {
-        let key = try loadOrCreateKey(for: purpose)
+        let key = try loadKey(for: purpose, createIfMissing: true)
         do {
             let box = try AES.GCM.seal(plaintext, using: key, authenticating: Data(purpose.utf8))
             guard let combined = box.combined else { throw VaultError.encryptionFailed }
