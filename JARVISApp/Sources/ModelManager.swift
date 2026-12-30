@@ -234,6 +234,7 @@ final class ModelManager: ObservableObject {
         }
         let temporaryURL = root.appendingPathComponent(".import-\(UUID().uuidString).tmp")
         let maximumFileSize = Self.maximumModelFileSize
+        let minimumFreeStorageReserve = Self.minimumFreeStorageReserve
 
         try await Task.detached(priority: .utility) {
             let didStart = url.startAccessingSecurityScopedResource()
@@ -242,9 +243,27 @@ final class ModelManager: ObservableObject {
                 try? FileManager.default.removeItem(at: temporaryURL)
             }
 
+            // Refuse before copying a multi-gigabyte source if the sandbox cannot
+            // retain the new file plus a practical 512 MB OS/app storage reserve.
+            let sourceAttributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            guard let sourceSize = (sourceAttributes[.size] as? NSNumber)?.int64Value,
+                  sourceSize >= 8,
+                  sourceSize <= maximumFileSize else {
+                throw ModelError.invalidModel
+            }
+            let fileSystem = try FileManager.default.attributesOfFileSystem(forPath: root.path)
+            guard let freeBytes = (fileSystem[.systemFreeSize] as? NSNumber)?.int64Value else {
+                throw ModelError.insufficientStorage
+            }
+            let requiredBytes = sourceSize.addingReportingOverflow(minimumFreeStorageReserve)
+            guard !requiredBytes.overflow, freeBytes >= requiredBytes.partialValue else {
+                throw ModelError.insufficientStorage
+            }
+
             try FileManager.default.copyItem(at: url, to: temporaryURL)
             let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
             guard let fileSize = (attributes[.size] as? NSNumber)?.int64Value,
+                  fileSize == sourceSize,
                   fileSize >= 8,
                   fileSize <= maximumFileSize else {
                 throw ModelError.invalidModel

@@ -102,7 +102,8 @@ final class InferenceManager: ObservableObject {
                         ? systemPromptIncludingRelevantMemory(
                             systemPrompt,
                             messages: messages,
-                            contextLength: model?.contextLength ?? 4096
+                            contextLength: model?.contextLength ?? 4096,
+                            useLocalTokenizer: isLocalInference
                         )
                         : systemPrompt
                     switch connectionMode {
@@ -279,7 +280,8 @@ final class InferenceManager: ObservableObject {
     private func systemPromptIncludingRelevantMemory(
         _ basePrompt: String?,
         messages: [Message],
-        contextLength: Int
+        contextLength: Int,
+        useLocalTokenizer: Bool
     ) -> String? {
         guard let latestQuestion = messages.last(where: { $0.isUser })?.text,
               !latestQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -295,12 +297,15 @@ final class InferenceManager: ObservableObject {
 
         let boundedContext = max(contextLength, 512)
         let currentPrompt = buildPrompt(messages: messages, systemPrompt: basePrompt)
-        let currentPromptTokens = estimatePromptTokens(currentPrompt)
+        let currentPromptTokens = estimatePromptTokens(
+            currentPrompt,
+            useLocalTokenizer: useLocalTokenizer
+        )
         let responseReserve = max(256, boundedContext / 10)
         let availableForMemory = max(0, boundedContext - currentPromptTokens - responseReserve)
 
         // Never let memory consume an unbounded share of context.
-        let memoryTokenBudget = min(512, boundedContext / 16, availableForMemory)
+        let memoryTokenBudget = min(512, min(boundedContext / 16, availableForMemory))
         guard memoryTokenBudget >= 48 else { return basePrompt }
 
         let preamble = """
@@ -311,17 +316,22 @@ final class InferenceManager: ObservableObject {
 
         """
         var included: [String] = []
-        var usedTokens = estimatePromptTokens(preamble)
-        let usableBudget = max(0, memoryTokenBudget - usedTokens)
-        guard usableBudget > 0 else { return basePrompt }
+        var usedTokens = estimatePromptTokens(
+            preamble,
+            useLocalTokenizer: useLocalTokenizer
+        )
+        guard usedTokens < memoryTokenBudget else { return basePrompt }
 
         for (index, hit) in hits.enumerated() {
             let excerpt = """
             [Memory \(index + 1)] \(hit.conversationTitle) · \(hit.timestamp.formatted(date: .abbreviated, time: .shortened))
             \(wrapUntrustedToolOutput(hit.excerpt, toolName: "local_memory_search"))
             """
-            let excerptTokens = estimatePromptTokens(excerpt)
-            guard excerptTokens <= usableBudget - usedTokens else { continue }
+            let excerptTokens = estimatePromptTokens(
+                excerpt,
+                useLocalTokenizer: useLocalTokenizer
+            )
+            guard excerptTokens <= memoryTokenBudget - usedTokens else { continue }
             included.append(excerpt)
             usedTokens += excerptTokens
         }
@@ -339,8 +349,9 @@ final class InferenceManager: ObservableObject {
             .joined(separator: "\n\n")
     }
 
-    private func estimatePromptTokens(_ text: String) -> Int {
-        if let context = llamaContext,
+    private func estimatePromptTokens(_ text: String, useLocalTokenizer: Bool) -> Int {
+        if useLocalTokenizer,
+           let context = llamaContext,
            let tokens = try? context.tokenize(text: text) {
             return tokens.count
         }
