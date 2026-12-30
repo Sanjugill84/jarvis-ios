@@ -141,7 +141,10 @@ struct CommandCenterView: View {
                 )
 
                 // Real agent task data from ToolRegistry / scheduler
-                let activeTasks = appState.scheduler.tasks.filter { $0.status == .running || $0.status == .pending }
+                let allScheduledTasks = JARVISBackgroundScheduler.shared.tasks
+                let activeTasks = allScheduledTasks.filter { task in
+                    task.status == .running || task.status == .pending || task.status == .retrying
+                }
 
                 if activeTasks.isEmpty {
                     EmptyStateView(
@@ -184,7 +187,7 @@ struct CommandCenterView: View {
 
                     SummaryTile(
                         title: "Tools",
-                        value: "\(JARVISToolManager.shared.registeredTools.count)",
+                        value: "\(JARVISToolRegistry.shared.entries.count)",
                         icon: "wrench.and.screwdriver",
                         color: Color.jarvisCyan
                     )
