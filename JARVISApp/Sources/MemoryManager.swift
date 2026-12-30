@@ -1,3 +1,11 @@
+struct MemorySearchHit: Identifiable {
+    let id: String
+    let conversationTitle: String
+    let excerpt: String
+    let timestamp: Date
+    let relevanceScore: Double
+}
+
 import Foundation
 
 /// Persistent conversation memory. New writes are AES-GCM encrypted; existing
@@ -24,6 +32,7 @@ final class MemoryManager: ObservableObject {
             do {
                 let data = try JARVISLocalVault.read(from: conversationsURL, purpose: vaultPurpose)
                 let conversations = try JSONDecoder().decode([Conversation].self, from: data)
+                vaultReadFailed = false
                 return conversations.sorted { $0.updatedAt > $1.updatedAt }
             } catch {
                 // Never overwrite an unreadable encrypted vault with an empty cache.
@@ -33,7 +42,10 @@ final class MemoryManager: ObservableObject {
             }
         }
 
-        guard let legacyData = try? Data(contentsOf: legacyConversationsURL) else { return [] }
+        guard let legacyData = try? Data(contentsOf: legacyConversationsURL) else {
+            vaultReadFailed = false
+            return []
+        }
         do {
             let conversations = try JSONDecoder().decode([Conversation].self, from: legacyData)
             do {
@@ -101,6 +113,125 @@ final class MemoryManager: ObservableObject {
     /// Get all cached conversations.
     var allConversations: [Conversation] {
         return conversationsCache
+    }
+
+    /// Retrieve relevant past messages using a lightweight BM25-style lexical ranker.
+    /// It runs offline, needs no downloaded embedding model, and tokenizes Unicode
+    /// letters/numbers so Devanagari and Latin Hinglish can both be searched.
+    func searchMemory(
+        query: String,
+        limit: Int = 5,
+        excludingExactText: String? = nil
+    ) -> [MemorySearchHit] {
+        let queryTokens = Self.searchTokens(query)
+        guard !queryTokens.isEmpty, limit > 0 else { return [] }
+
+        struct Document {
+            let id: String
+            let title: String
+            let text: String
+            let timestamp: Date
+            let tokens: [String]
+        }
+
+        let excluded = excludingExactText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let documents: [Document] = conversationsCache.flatMap { conversation in
+            conversation.messages.compactMap { message in
+                let body = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !body.isEmpty, body != excluded else { return nil }
+                let tokens = Self.searchTokens(body)
+                guard !tokens.isEmpty else { return nil }
+                return Document(
+                    id: "\(conversation.id.uuidString)-\(message.id.uuidString)",
+                    title: conversation.title,
+                    text: body,
+                    timestamp: message.timestamp,
+                    tokens: tokens
+                )
+            }
+        }
+        guard !documents.isEmpty else { return [] }
+
+        var documentFrequency: [String: Int] = [:]
+        for document in documents {
+            for term in Set(document.tokens) {
+                documentFrequency[term, default: 0] += 1
+            }
+        }
+
+        let averageLength = max(
+            Double(documents.reduce(0) { $0 + $1.tokens.count }) / Double(documents.count),
+            1.0
+        )
+        let documentCount = Double(documents.count)
+        let uniqueQueryTerms = Set(queryTokens)
+        let k1 = 1.2
+        let b = 0.75
+
+        let ranked: [MemorySearchHit] = documents.compactMap { document in
+            var termFrequency: [String: Int] = [:]
+            for term in document.tokens {
+                termFrequency[term, default: 0] += 1
+            }
+
+            let titleTerms = Set(Self.searchTokens(document.title))
+            var score = 0.0
+            for term in uniqueQueryTerms {
+                guard let frequency = termFrequency[term],
+                      let frequencyInDocuments = documentFrequency[term] else { continue }
+                let df = Double(frequencyInDocuments)
+                let inverseDocumentFrequency = log(1.0 + (documentCount - df + 0.5) / (df + 0.5))
+                let tf = Double(frequency)
+                let lengthNormalization = Double(document.tokens.count) / averageLength
+                let bm25 = inverseDocumentFrequency * (tf * (k1 + 1.0)) /
+                    (tf + k1 * (1.0 - b + b * lengthNormalization))
+                score += bm25
+                if titleTerms.contains(term) {
+                    score += inverseDocumentFrequency * 0.6
+                }
+            }
+
+            guard score > 0 else { return nil }
+            let excerpt = String(document.text.prefix(700))
+            return MemorySearchHit(
+                id: document.id,
+                conversationTitle: document.title,
+                excerpt: excerpt,
+                timestamp: document.timestamp,
+                relevanceScore: score
+            )
+        }
+
+        return ranked
+            .sorted {
+                if abs($0.relevanceScore - $1.relevanceScore) > 0.0001 {
+                    return $0.relevanceScore > $1.relevanceScore
+                }
+                return $0.timestamp > $1.timestamp
+            }
+            .prefix(limit)
+            .map { $0 }
+    }
+
+    private static func searchTokens(_ text: String) -> [String] {
+        let normalized = text
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .lowercased()
+        var results: [String] = []
+        var current = ""
+
+        for scalar in normalized.unicodeScalars {
+            if CharacterSet.alphanumerics.contains(scalar) {
+                current.unicodeScalars.append(scalar)
+            } else if !current.isEmpty {
+                results.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty {
+            results.append(current)
+        }
+        return results
     }
 
     /// Set the cached conversations (used after initial load).
