@@ -129,8 +129,8 @@ struct SearchJARVISMemoryIntent: AppIntent {
             }
 
             return hits.enumerated().map { index, hit in
-                "[\\(index + 1)] \\(hit.conversationTitle) — \\(hit.timestamp.formatted(date: .abbreviated, time: .shortened))\\n\\(hit.excerpt)"
-            }.joined(separator: "\\n\\n")
+                "[\(index + 1)] \(hit.conversationTitle) — \(hit.timestamp.formatted(date: .abbreviated, time: .shortened))\n\(hit.excerpt)"
+            }.joined(separator: "\n\n")
         }
         return .result(value: resultText)
     }
@@ -209,7 +209,7 @@ struct JARVISAppShortcuts: AppShortcutsProvider {
         )
         AppShortcut(
             intent: SearchJARVISMemoryIntent(),
-            phrases: ["Search my JARVIS memory with \\(.applicationName)"],
+            phrases: ["Search my JARVIS memory with \(.applicationName)"],
             shortTitle: "Search Memory",
             systemImageName: "magnifyingglass"
         )
