@@ -16,12 +16,24 @@ final class InferenceManager: ObservableObject {
     @Published var isModelLoaded = false
     @Published var currentModel: ModelInfo?
     @Published var inferenceLatencyMs: Double = 0
+    @Published var shareMemoryWithRemoteModels: Bool {
+        didSet {
+            UserDefaults.standard.set(
+                shareMemoryWithRemoteModels,
+                forKey: "com.sanju.jarvis.agi.shareMemoryWithRemoteModels"
+            )
+        }
+    }
 
     private var llamaModel: LLMModel?
     private var llamaContext: LLMContext?
     private var cancellables = Set<AnyCancellable>()
 
-    private init() {}
+    private init() {
+        shareMemoryWithRemoteModels = UserDefaults.standard.bool(
+            forKey: "com.sanju.jarvis.agi.shareMemoryWithRemoteModels"
+        )
+    }
 
     @MainActor deinit {
         unloadModel()
@@ -81,17 +93,13 @@ final class InferenceManager: ObservableObject {
         AsyncThrowingStream { continuation in
             Task {
                 do {
-                    // Local memories are included only in a genuinely on-device inference path.
-                    // Remote and hybrid fallback requests never upload historical conversation snippets.
-                    let contextualSystemPrompt: String?
-                    if connectionMode != .remote, model?.isLocal == true {
-                        contextualSystemPrompt = systemPromptIncludingRelevantMemory(
-                            systemPrompt,
-                            messages: messages
-                        )
-                    } else {
-                        contextualSystemPrompt = systemPrompt
-                    }
+                    // Local memory stays on-device by default. Sending historical
+                    // excerpts to a remote provider requires an explicit settings opt-in.
+                    let isLocalInference = connectionMode != .remote && (model?.isLocal ?? false)
+                    let mayUseMemory = isLocalInference || shareMemoryWithRemoteModels
+                    let contextualSystemPrompt = mayUseMemory
+                        ? systemPromptIncludingRelevantMemory(systemPrompt, messages: messages)
+                        : systemPrompt
                     switch connectionMode {
                     case .local, .hybrid:
                         if let model = model, model.isLocal {
