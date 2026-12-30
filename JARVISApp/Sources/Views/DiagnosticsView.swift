@@ -36,8 +36,12 @@ struct DiagnosticsView: View {
                              value: appState.inferenceManager.isModelLoaded ? "Yes" : "No")
                 DiagnosticsMetricRow(label: "Current Model",
                              value: appState.currentModel?.name ?? "None")
-                DiagnosticsMetricRow(label: "Latency",
-                             value: String(format: "%.1f ms", appState.inferenceManager.inferenceLatencyMs))
+                DiagnosticsMetricRow(
+                    label: "First-token latency",
+                    value: appState.inferenceManager.inferenceLatencyMs > 0
+                        ? String(format: "%.1f ms", appState.inferenceManager.inferenceLatencyMs)
+                        : "Not measured yet"
+                )
             }
 
             Section("MCP Connection") {
@@ -70,12 +74,17 @@ struct DiagnosticsView: View {
                         Text("Last Report")
                             .font(.headline)
                         DiagnosticsMetricRow(label: "Timestamp", value: dateFormatter.string(from: report.timestamp))
-                        DiagnosticsMetricRow(label: "Memory (MB)", value: String(format: "%.0f", report.memoryUsageMB))
+                        DiagnosticsMetricRow(label: "Device RAM (MB)", value: String(format: "%.0f", report.memoryUsageMB))
                         DiagnosticsMetricRow(label: "Disk Free (MB)", value: String(format: "%.0f", report.diskFreeMB))
                         DiagnosticsMetricRow(label: "Tailscale", value: report.tailscaleConnected ? "Yes" : "No")
                         DiagnosticsMetricRow(label: "MCP", value: report.mcpConnected ? "Yes" : "No")
                         DiagnosticsMetricRow(label: "Local Model", value: report.localModelLoaded ? "Yes" : "No")
-                        DiagnosticsMetricRow(label: "Inference Latency", value: String(format: "%.1f ms", report.inferenceLatencyMs))
+                        DiagnosticsMetricRow(
+                            label: "First-token latency",
+                            value: report.inferenceLatencyMs > 0
+                                ? String(format: "%.1f ms", report.inferenceLatencyMs)
+                                : "Not measured yet"
+                        )
                     }
                     .padding(.vertical, 4)
                 }
