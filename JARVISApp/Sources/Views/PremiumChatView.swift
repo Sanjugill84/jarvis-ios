@@ -83,7 +83,7 @@ struct PremiumChatView: View {
         .onAppear {
             ensureActiveConversation()
         }
-        .onChange(of: appState.activeConversation) { _ in
+        .onChange(of: appState.activeConversation?.id) { _ in
             ensureActiveConversation()
         }
     }
@@ -347,7 +347,7 @@ struct ChatBubble: View {
             if message.isUser {
                 Spacer(minLength: 60)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(renderMessage(message.text))
+                    renderMessage(message.text)
                         .font(JARVISFont.body)
                         .foregroundColor(Color.white)
                         .padding(14)
@@ -427,7 +427,7 @@ struct ChatBubble: View {
         for line in lines {
             if line.hasPrefix("```") {
                 if inCodeBlock {
-                    parts.append(.code(code: codeBuffer, language: codeLanguage))
+                    parts.append(.code(codeBuffer, codeLanguage))
                     codeBuffer = ""
                     codeLanguage = ""
                     inCodeBlock = false
@@ -461,7 +461,7 @@ struct StreamingBubble: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(renderStreaming(text))
+                renderStreaming(text)
                     .font(JARVISFont.body)
                     .foregroundColor(Color.jarvisTextPrimary)
                     .padding(14)
@@ -498,7 +498,7 @@ struct StreamingBubble: View {
                         .foregroundColor(Color.jarvisTextPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 case .code(let code, let language):
-                    CodeBlockView(code: code, language: code)
+                    CodeBlockView(code: code, language: language)
                 }
             }
         }
