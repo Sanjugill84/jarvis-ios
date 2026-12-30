@@ -1,0 +1,144 @@
+# JARVIS iOS — Open-source Research & Upgrade Ledger
+
+**Research snapshot:** 30 December 2026  
+**Audited baseline:** `master` at `9adef4d2201af92d674b614be1a8d63d78d611c7`  
+**Working branch:** `research/jarvis-ios-capability-upgrades-2026-12-30`  
+**Release status:** research and source upgrades only; no final IPA build or installation performed.
+
+This document is an additive research ledger. It does not replace the existing JARVIS roadmap or on-device AI plan.
+
+## 1. Executive decisions
+
+1. Keep the existing SwiftUI app, llama.cpp/GGUF engine, MCP endpoint, App Intents, scheduler, and bundle identifier.
+2. Fix trust boundaries and false configuration states before adding large model runtimes.
+3. Keep the current Streamable HTTP client temporarily. Prototype the official Swift MCP SDK separately before migration because the current app targets iOS 17 / Swift tools 6.0.
+4. Evaluate voice and retrieval packages behind optional adapters. Do not make the app's minimum OS or IPA size change until a device build and measurements justify it.
+5. A user-started long-running task using Apple's `BGContinuedProcessingTask` is a high-priority next feature, but it must be wired to a real progress/status source and tested with cancellation, force-quit, and resource-pressure behavior. It is not a permanent daemon.
+
+## 2. Existing JARVIS baseline — verified in source
+
+The audited app already contains:
+- SwiftUI command/chat screens and App Intents.
+- Local GGUF inference through the llama.cpp Swift package.
+- A custom MCP Streamable HTTP client for the EC2 FastMCP `/mcp` endpoint.
+- A dynamic prompt built from MCP tools advertised by the connected server.
+- A model capability router, model registry, and remote inference path.
+- Conversation JSON persistence, sync queue, and an iOS background task queue.
+- Speech framework input and AVSpeechSynthesizer output.
+
+The upgrade goal is to improve these existing layers, not replace them with a different AI chat application.
+
+## 3. Open-source source-code comparison
+
+| Project | Source-level capabilities found | Licence checked | JARVIS decision |
+|---|---|---|---|
+| PocketPal AI | GGUF on-device inference; local Whisper dictation; TTS engines; persona profiles; registered tool/Talent engines; bounded agent loop (5 turns, 4 concurrent calls); run-scoped URL allowlist; nonce-delimited untrusted web content; model benchmarking | MIT | Adopt the bounded tool budget, explicit registry, URL/content trust boundary patterns. Do not port its React Native bridges wholesale. |
+| LLMFarm | iOS/macOS llama.cpp app; saved/restored inference context; sampling profiles; Apple Shortcuts; RAG with text chunking, DistilBERT/MiniLM embeddings, similarity metrics and a JSON vector store | MIT | Build a retrieval spike around the existing local conversation store. Compare lexical search/Core Spotlight against a small on-device embedding model before selecting a vector database. |
+| FluidAudio | Swift/Core ML audio stack: ASR, VAD, speaker diarization, audio enhancement, TTS; ANE-capable inference; release v0.18.8 notes Paradee-8M v1.3 Hindi voice support | Apache-2.0 | Strong optional voice-engine candidate. Hindi TTS is promising in the Paradee release notes, but not considered verified for JARVIS until we test the exact model, pronunciation, memory footprint and iPhone 17 playback. |
+| Official MCP Swift SDK | Typed client/server, Streamable HTTP, protocol discovery and handshake compatibility, tasks, resources/prompts, OAuth, MCP Apps and a Foundation Models bridge; release notes report 100% conformance for the documented protocol revisions | Licence retained in upstream project; re-check at dependency adoption | Prototype in an isolated target before migration. Do not add it to the current release blindly. |
+
+### Important language-coverage caveat
+
+FluidAudio's release notes for v0.18.8 advertise Paradee-8M v1.3 Hindi voices. That is distinct from assuming every Kokoro Hindi voice pack has a correct Hindi grapheme-to-phoneme frontend. An upstream FluidAudio issue documents that some Kokoro voice tensors existed without a matching language-specific G2P path. Treat Paradee Hindi as a test candidate, not as proof that all FluidAudio/Kokoro paths speak Hindi naturally.
+
+For Hindi/Hinglish speech input, PocketPal's use of multilingual Whisper is a useful lead. The current JARVIS Speech framework recognizer is not a verified Hindi/Hinglish solution. A Whisper-based engine should be benchmarked on actual Hindi-English mixed utterances before becoming the default.
+
+## 4. Compatibility and integration choices
+
+### MCP SDK
+
+- JARVIS project configuration is iOS 17 / Swift tools 6.0.
+- The official MCP SDK 1.0 package currently specifies Swift 6.2.3+ and iOS 18+.
+- The 0.12.1 package line supports iOS 16+, but specifies Swift tools 6.1.
+- Therefore, neither package is a drop-in dependency under the current manifest without a deliberate toolchain and compatibility check. A separate test target should compare its transport/session behavior against the existing FastMCP server before any migration.
+- Potential value after migration: MCP task submission/poll/cancel, better discovery/version negotiation, OAuth, and richer resources/prompts—not merely another way to call `tools/list`.
+
+### Audio
+
+- FluidAudio is a native Swift package with Core ML / ANE-oriented paths and optional models downloaded at runtime.
+- Its runtime assets, first-run download, offline state, memory peak, and real-time behavior need measurement on the standard iPhone 17, not an M-series Mac benchmark.
+- Keep the current Speech framework and AVSpeechSynthesizer as fallback. Only activate an additional engine when its model is present and its capability test succeeds.
+
+### Retrieval / memory
+
+- LLMFarm demonstrates a practical local RAG pipeline: chunk -> embed -> similarity search -> return a small number of relevant passages.
+- A smaller first stage for JARVIS is local keyword retrieval over conversations and approved documents. This avoids adding a large embedding model before memory, permissions, source provenance, and deletion behavior are designed.
+- Future RAG requirements: file type/size limits, chunk provenance, source IDs, local-only by default, explicit cloud-sync opt-in, deduplication, and the ability to delete a source and every derived chunk.
+
+### Background work
+
+- Apple's `BGContinuedProcessingTask` starts because of a foreground user action; it may continue when the app is backgrounded and reports progress in a system Live Activity.
+- The system can terminate work under resource pressure, and force-closing the app cancels running tasks. Background GPU access also requires a specific entitlement.
+- JARVIS should first use this for measurable user-started jobs (large sync, model import, document indexing, or a remote task with real server-side progress). Do not label it 24/7 or an invisible always-on assistant.
+
+## 5. Source upgrades made on the research branch
+
+These are code edits on the feature branch only. They are **not yet Xcode-build-verified**.
+
+### Security and trust boundary
+- MCP credentials are now keyed by endpoint host instead of one global account. An old unscoped token is migrated only to the known JARVIS EC2 host.
+- An Authorization bearer token is only sent to the matching HTTPS host. Cleartext HTTP requests never receive the stored bearer token.
+- URL credentials in the MCP endpoint are rejected.
+- Model tool calls must name a tool advertised by the connected MCP server. Unknown names are rejected, not executed.
+- Automatic execution uses a narrow read-shaped prefix allowlist; action/write tokens take precedence, so a name such as `get_and_delete` still requires approval.
+- Required JSON Schema inputs and `additionalProperties: false` are checked before a model-initiated call is dispatched.
+- Malformed tool-call JSON is kept visible rather than silently converted into an empty argument dictionary.
+- Model-initiated calls are bounded to four per turn. Side-effect tools remain in the existing approval queue.
+- Returned tool text is wrapped in nonce-delimited untrusted-data markers and capped before being inserted into the next model prompt. Tool output is evidence, never a new instruction source.
+
+### Inference and model routing
+- Remote inference now forwards the provided system prompt.
+- A missing/invalid remote endpoint produces an explicit error rather than silently sending traffic to the iPhone's own `127.0.0.1:11434`.
+- Historical Kali/EC2 Ollama profiles are no longer presented as configured iPhone-local services.
+- NVIDIA NIM profiles are no longer presented as configured in the iOS app merely because a key may exist on Hermes/EC2.
+- `preferLocal` now changes model sorting; routing also checks vision, multi-turn, output-token, and known pricing constraints.
+
+### Device data and voice
+- Conversation JSON, the sync queue and the background task queue are written atomically with `completeFileProtectionUntilFirstUserAuthentication`. Existing files are rewritten with this protection on first launch after the upgrade.
+- This is iOS Data Protection; it is **not** a claim that JARVIS added application-level AES encryption.
+- Speech recognition now prefers on-device recognition when the selected system recognizer says it supports it.
+- TTS selects the device's preferred language before falling back to en-US, and playback completion/cancellation updates the UI state.
+
+## 6. What is deliberately not integrated yet
+
+| Candidate | Why it is deferred | Required proof before adoption |
+|---|---|---|
+| MCP Swift SDK 1.0 | Swift 6.2.3 / iOS 18 minimum differs from current app target; additional dependency stack | Isolated client against the current FastMCP server, supported protocol negotiation, iOS 17 compatibility decision |
+| MCP Swift SDK 0.12.1 | iOS 16+, but Swift tools 6.1 and older protocol feature surface | Xcode toolchain proof and direct comparison with custom client |
+| FluidAudio | Audio runtime/assets and binary impact have not been measured on iPhone 17 | Clean Xcode build, first-run download, offline test, memory/thermal/latency benchmark |
+| WhisperKit / Whisper.cpp adapter | Need choose the best fit with existing llama.cpp packaging and no duplicate ASR engines | Hindi/Hinglish test corpus, model size, install/download, energy and latency |
+| Local RAG/vector index | Need deletion, source provenance, storage and encryption design first | Retrieval precision test, CPU/RAM test, on-device embedding package choice |
+| BGContinuedProcessingTask | No end-to-end progress/cancel contract yet | Start only from a user action; report accurate progress; handle expiry, cancellation and force-quit |
+
+## 7. Release-gate checklist (before any final IPA build)
+
+1. Re-fetch branch head and review the complete diff against the audited baseline.
+2. Run XcodeGen and a clean unsigned iOS build; resolve all Swift 6 warnings/errors that affect concurrency or actor isolation.
+3. Run tool parser tests: valid JSON, malformed JSON, missing required input, unknown tool, read-only name, deceptive mixed name, and >4 tool calls.
+4. Verify a token for server A is never sent to server B; verify no bearer token is sent over HTTP; verify the legacy token migrates only to the canonical JARVIS host.
+5. Test that remote prompts include the system prompt, and missing endpoint configuration cannot hit iPhone localhost.
+6. Verify old conversation JSON remains readable and gets file protection after upgrade.
+7. Physical iPhone 17 tests: local model load/inference, MCP connection over Tailscale, disconnect/reconnect, speech input with on-device availability, TTS voice availability, background tasks and memory pressure.
+8. Confirm the actual EC2 MCP tool names/schema match the app assumptions before enabling automatic sync or research missions.
+9. Produce an unsigned IPA, inspect payload/bundle ID/Info.plist/architectures, then choose a signing path. Back up JARVIS user data before any re-sign/install that changes the signing team.
+
+## 8. Research links
+
+- PocketPal source and feature descriptions: https://github.com/a-ghorbani/pocketpal-ai
+- PocketPal agent runner: https://github.com/a-ghorbani/pocketpal-ai/blob/main/src/services/agent/AgentRunner.ts
+- PocketPal untrusted web content wrapper: https://github.com/a-ghorbani/pocketpal-ai/blob/main/src/services/talents/untrustedContent.ts
+- PocketPal URL allowlist: https://github.com/a-ghorbani/pocketpal-ai/blob/main/src/services/talents/readUrlAllowlist.ts
+- LLMFarm source and README: https://github.com/guinmoon/LLMFarm
+- LLMFarm RAG prototype: https://github.com/guinmoon/LLMFarm/blob/main/LLMFarm/RAG/RAG.swift
+- FluidAudio source: https://github.com/FluidInference/FluidAudio
+- FluidAudio v0.18.8 release: https://github.com/FluidInference/FluidAudio/releases
+- FluidAudio Kokoro language/G2P issue: https://github.com/FluidInference/FluidAudio/issues/926
+- Official MCP Swift SDK: https://github.com/modelcontextprotocol/swift-sdk
+- MCP SDK 0.12.1 manifest: https://github.com/modelcontextprotocol/swift-sdk/blob/0.12.1/Package.swift
+- MCP SDK 1.0 manifest: https://github.com/modelcontextprotocol/swift-sdk/blob/1.0.0/Package.swift
+- Apple continued background tasks: https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados
+- Apple continued task class: https://developer.apple.com/documentation/backgroundtasks/bgcontinuedprocessingtask
+- Apple continued task request: https://developer.apple.com/documentation/backgroundtasks/bgcontinuedprocessingtaskrequest
+
+---
+**Build policy for this branch:** source research and edits only. No workflow was started from this feature branch. The existing master workflow must be checked independently; it does not validate these branch changes.
