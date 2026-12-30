@@ -28,7 +28,10 @@ final class MemoryManager: ObservableObject {
     func save() {
         do {
             let data = try JSONEncoder().encode(conversationsCache)
-            try data.write(to: conversationsURL)
+            try data.write(
+                to: conversationsURL,
+                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+            )
         } catch {
             print("MemoryManager: failed to save: \(error)")
         }
