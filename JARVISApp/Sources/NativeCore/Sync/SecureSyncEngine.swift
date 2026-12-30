@@ -198,7 +198,10 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
 
     private func saveChanges() {
         if let data = try? JSONEncoder().encode(pendingChanges) {
-            try? data.write(to: changesURL)
+            try? data.write(
+                to: changesURL,
+                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+            )
         }
     }
 
