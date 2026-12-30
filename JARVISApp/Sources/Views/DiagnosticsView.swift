@@ -26,28 +26,28 @@ struct DiagnosticsView: View {
         List {
             Section("Device") {
                 DiagnosticsMetricRow(label: "Model", value: deviceModel)
-                DiagnosticRow(label: "iOS Version", value: iOSVersion)
-                DiagnosticRow(label: "Interface", value: appState.networkMonitor.interfaceType.rawValue)
-                DiagnosticRow(label: "Online", value: appState.isOnline ? "Yes" : "No")
+                DiagnosticsMetricRow(label: "iOS Version", value: iOSVersion)
+                DiagnosticsMetricRow(label: "Interface", value: appState.networkMonitor.interfaceType.rawValue)
+                DiagnosticsMetricRow(label: "Online", value: appState.isOnline ? "Yes" : "No")
             }
 
             Section("Local Inference") {
-                DiagnosticRow(label: "Model Loaded",
+                DiagnosticsMetricRow(label: "Model Loaded",
                              value: appState.inferenceManager.isModelLoaded ? "Yes" : "No")
-                DiagnosticRow(label: "Current Model",
+                DiagnosticsMetricRow(label: "Current Model",
                              value: appState.currentModel?.name ?? "None")
-                DiagnosticRow(label: "Latency",
+                DiagnosticsMetricRow(label: "Latency",
                              value: String(format: "%.1f ms", appState.inferenceManager.inferenceLatencyMs))
             }
 
             Section("MCP Connection") {
-                DiagnosticRow(label: "Connected",
+                DiagnosticsMetricRow(label: "Connected",
                              value: appState.mcpConnected ? "Yes" : "No")
                 if let error = appState.mcpError {
-                    DiagnosticRow(label: "Error", value: error)
+                    DiagnosticsMetricRow(label: "Error", value: error)
                         .foregroundColor(.orange)
                 }
-                DiagnosticRow(label: "Server URL",
+                DiagnosticsMetricRow(label: "Server URL",
                              value: appState.mcpClient.serverURL ?? "Not connected")
             }
 
@@ -69,13 +69,13 @@ struct DiagnosticsView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Last Report")
                             .font(.headline)
-                        DiagnosticRow(label: "Timestamp", value: report.timestamp, formatter: dateFormatter)
-                        DiagnosticRow(label: "Memory (MB)", value: String(format: "%.0f", report.memoryUsageMB))
-                        DiagnosticRow(label: "Disk Free (MB)", value: String(format: "%.0f", report.diskFreeMB))
-                        DiagnosticRow(label: "Tailscale", value: report.tailscaleConnected ? "Yes" : "No")
-                        DiagnosticRow(label: "MCP", value: report.mcpConnected ? "Yes" : "No")
-                        DiagnosticRow(label: "Local Model", value: report.localModelLoaded ? "Yes" : "No")
-                        DiagnosticRow(label: "Inference Latency", value: String(format: "%.1f ms", report.inferenceLatencyMs))
+                        DiagnosticsMetricRow(label: "Timestamp", value: dateFormatter.string(from: report.timestamp))
+                        DiagnosticsMetricRow(label: "Memory (MB)", value: String(format: "%.0f", report.memoryUsageMB))
+                        DiagnosticsMetricRow(label: "Disk Free (MB)", value: String(format: "%.0f", report.diskFreeMB))
+                        DiagnosticsMetricRow(label: "Tailscale", value: report.tailscaleConnected ? "Yes" : "No")
+                        DiagnosticsMetricRow(label: "MCP", value: report.mcpConnected ? "Yes" : "No")
+                        DiagnosticsMetricRow(label: "Local Model", value: report.localModelLoaded ? "Yes" : "No")
+                        DiagnosticsMetricRow(label: "Inference Latency", value: String(format: "%.1f ms", report.inferenceLatencyMs))
                     }
                     .padding(.vertical, 4)
                 }
@@ -106,15 +106,6 @@ struct DiagnosticsMetricRow: View {
         self.foreground = foreground
     }
 
-    init<T>(label: String, value: T, formatter: DateFormatter? = nil, foreground: Color? = nil) {
-        self.label = label
-        if let formatter = formatter {
-            self.value = formatter.string(from: value as! Date)
-        } else {
-            self.value = "\(value)"
-        }
-        self.foreground = foreground
-    }
 
     var body: some View {
         HStack {
