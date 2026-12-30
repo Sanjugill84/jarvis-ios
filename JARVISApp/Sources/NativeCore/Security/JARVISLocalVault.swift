@@ -113,7 +113,7 @@ enum JARVISLocalVault {
         guard envelope.starts(with: header), envelope.count > header.count else {
             throw VaultError.invalidEnvelope
         }
-        let key = try loadOrCreateKey(for: purpose)
+        let key = try loadKey(for: purpose, createIfMissing: false)
         do {
             let box = try AES.GCM.SealedBox(combined: Data(envelope.dropFirst(header.count)))
             return try AES.GCM.open(box, using: key, authenticating: Data(purpose.utf8))
