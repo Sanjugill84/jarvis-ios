@@ -8,6 +8,7 @@
 
 import Foundation
 import Combine
+import CoreFoundation
 
 /// A tool call requested by the model during inference.
 public struct ToolCall: Identifiable, Codable {
@@ -183,15 +184,62 @@ public final class ToolCallManager: ObservableObject {
             return "Missing required argument(s): \(missing.joined(separator: ", "))."
         }
 
-        if let additionalProperties = schema["additionalProperties"] as? Bool,
-           additionalProperties == false,
-           let properties = schema["properties"] as? [String: Any] {
+        let properties = schema["properties"] as? [String: Any] ?? [:]
+        if schema["additionalProperties"] as? Bool == false {
             let unknown = arguments.keys.filter { properties[$0] == nil }
             if !unknown.isEmpty {
                 return "Unknown argument(s): \(unknown.sorted().joined(separator: ", "))."
             }
         }
+
+        for (key, argument) in arguments {
+            guard let propertySchema = properties[key] as? [String: Any] else { continue }
+            if let expectedType = propertySchema["type"] as? String,
+               !Self.matchesJSONType(argument.value, expectedType: expectedType) {
+                return "Argument '\(key)' must be of JSON type '\(expectedType)'."
+            }
+            if let allowedValues = propertySchema["enum"] as? [Any],
+               !allowedValues.contains(where: { Self.jsonValuesEqual($0, argument.value) }) {
+                return "Argument '\(key)' is not one of the schema's allowed values."
+            }
+        }
         return nil
+    }
+
+    private static func matchesJSONType(_ value: Any, expectedType: String) -> Bool {
+        switch expectedType {
+        case "string":
+            return value is String
+        case "boolean":
+            guard let number = value as? NSNumber else { return value is Bool }
+            return CFGetTypeID(number) == CFBooleanGetTypeID()
+        case "integer":
+            guard let number = value as? NSNumber,
+                  CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+            let encoding = String(cString: number.objCType)
+            return !["f", "d"].contains(encoding)
+        case "number":
+            guard let number = value as? NSNumber else { return false }
+            return CFGetTypeID(number) != CFBooleanGetTypeID()
+        case "object":
+            return value is [String: Any] || value is [String: AnyCodable]
+        case "array":
+            return value is [Any] || value is [AnyCodable]
+        case "null":
+            return value is NSNull
+        default:
+            return true
+        }
+    }
+
+    private static func jsonValuesEqual(_ lhs: Any, _ rhs: Any) -> Bool {
+        if let left = lhs as? NSNumber, let right = rhs as? NSNumber {
+            return CFGetTypeID(left) == CFGetTypeID(right) && left == right
+        }
+        if let left = lhs as? String, let right = rhs as? String {
+            return left == right
+        }
+        return String(describing: lhs) == String(describing: rhs)
     }
 
     /// Parse tool calls from model-generated text.
@@ -324,8 +372,39 @@ public final class ToolCallManager: ObservableObject {
     @discardableResult
     public func approveToolCall(id: String) async -> ToolResult? {
         guard let index = pendingApprovals.firstIndex(where: { $0.id == id }) else { return nil }
-        let call = pendingApprovals.remove(at: index)
-        let result = await executeToolCall(call)
+        let call = pendingApprovals[index]
+
+        let result: ToolResult
+        if let tool = advertisedTool(named: call.toolName),
+           let validationError = argumentValidationError(call.arguments, for: tool) {
+            result = ToolResult(
+                toolCallId: call.id,
+                toolName: call.toolName,
+                success: false,
+                output: nil,
+                error: "Approval cancelled because the advertised tool schema changed: \(validationError)"
+            )
+        } else if advertisedTool(named: call.toolName) == nil {
+            result = ToolResult(
+                toolCallId: call.id,
+                toolName: call.toolName,
+                success: false,
+                output: nil,
+                error: "Approval cancelled because this tool is no longer advertised by the MCP server."
+            )
+        } else if !MCPClient.shared.isConnected {
+            result = ToolResult(
+                toolCallId: call.id,
+                toolName: call.toolName,
+                success: false,
+                output: nil,
+                error: "Approval was recorded, but MCP is disconnected; no action was executed."
+            )
+        } else {
+            result = await executeToolCall(call)
+        }
+
+        pendingApprovals.remove(at: index)
         completedToolResults.append(result)
         return result
     }
