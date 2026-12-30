@@ -34,6 +34,9 @@ struct JARVISApp: App {
 
     /// Initialize all JARVIS native core components on app launch.
     private func initializeJARVIS() {
+        guard !appState.isInitialized else { return }
+        appState.initialize()
+
         // 1. Initialize identity (device ID, session)
         identityManager.initialize()
 
@@ -57,10 +60,16 @@ struct JARVISApp: App {
         // 6. Donate app intents to Siri/Shortcuts
         intentDonator.donateAllIntents()
 
-        // 7. Schedule periodic background tasks
-        scheduler.schedule(.healthCheck, scheduledAt: Date().addingTimeInterval(300)) // 5 min
-        scheduler.schedule(.dataPrune, scheduledAt: Date().addingTimeInterval(3600))   // 1 hour
-        scheduler.schedule(.modelUpdate, scheduledAt: Date().addingTimeInterval(86400)) // 24 hours
+        // 7. Seed recurring work once; iOS will decide when background windows run.
+        scheduler.ensureRecurringTask(.healthCheck, scheduledAt: Date().addingTimeInterval(300))
+        scheduler.ensureRecurringTask(.dataPrune, scheduledAt: Date().addingTimeInterval(3600))
+        scheduler.ensureRecurringTask(.modelUpdate, scheduledAt: Date().addingTimeInterval(86400))
+        scheduler.scheduleBackgroundWork()
+
+        Task {
+            await scheduler.processPendingTasks()
+            await appState.mcpClient.connectToJarvisMCP(token: MCPKeychain.load())
+        }
 
         // 8. Update last seen
         identityManager.updateLastSeen()
