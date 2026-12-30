@@ -219,6 +219,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
             do {
                 let data = try JARVISLocalVault.read(from: changesURL, purpose: vaultPurpose)
                 pendingChanges = try JSONDecoder().decode([SyncChange].self, from: data)
+                vaultReadFailed = false
             } catch {
                 vaultReadFailed = true
                 syncError = "Encrypted sync queue could not be opened: \(error.localizedDescription)"
