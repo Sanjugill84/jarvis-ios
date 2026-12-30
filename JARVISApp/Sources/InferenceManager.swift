@@ -156,6 +156,8 @@ final class InferenceManager: ObservableObject {
             fullSystemPrompt = discoveredToolPrompt + "\n\n" + fullSystemPrompt
         }
 
+        let inferenceStartedAt = Date()
+        var didRecordFirstToken = false
         let prompt = buildPrompt(messages: messages, systemPrompt: fullSystemPrompt)
 
         // Tokenize the prompt
@@ -189,6 +191,10 @@ final class InferenceManager: ObservableObject {
             // Detokenize the new token, accumulate output, and yield it
             if let text = try? context.detokenize(tokens: [token]) {
                 fullOutput += text
+                if !didRecordFirstToken {
+                    inferenceLatencyMs = Date().timeIntervalSince(inferenceStartedAt) * 1000
+                    didRecordFirstToken = true
+                }
                 continuation.yield(text)
             }
 
@@ -357,6 +363,8 @@ final class InferenceManager: ObservableObject {
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        let inferenceStartedAt = Date()
+        var didRecordFirstToken = false
         let (stream, response) = try await URLSession.shared.bytes(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse,
@@ -374,6 +382,10 @@ final class InferenceManager: ObservableObject {
                    let choices = json["choices"] as? [[String: Any]],
                    let delta = choices.first?["delta"] as? [String: Any],
                    let content = delta["content"] as? String {
+                    if !didRecordFirstToken {
+                        inferenceLatencyMs = Date().timeIntervalSince(inferenceStartedAt) * 1000
+                        didRecordFirstToken = true
+                    }
                     continuation.yield(content)
                 }
             }
@@ -393,9 +405,10 @@ final class InferenceManager: ObservableObject {
     }
 
     func runDiagnostics() async -> DiagnosticsReport {
-        let start = Date()
-        _ = "warmup"
-        let latency = Date().timeIntervalSince(start) * 1000
+        let latency = inferenceLatencyMs
+        let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let fileSystemAttributes = try? FileManager.default.attributesOfFileSystem(forPath: documentsURL.path)
+        let freeDiskBytes = (fileSystemAttributes?[.systemFreeSize] as? NSNumber)?.doubleValue ?? 0
 
         #if os(iOS)
         let deviceModel = UIDevice.current.model
@@ -409,7 +422,7 @@ final class InferenceManager: ObservableObject {
             deviceModel: deviceModel,
             iosVersion: iosVersion,
             memoryUsageMB: Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576,
-            diskFreeMB: 0,
+            diskFreeMB: freeDiskBytes / 1_048_576,
             localModelLoaded: isModelLoaded,
             mcpConnected: MCPClient.shared.isConnected,
             tailscaleConnected: NetworkMonitor.shared.isConnected,
