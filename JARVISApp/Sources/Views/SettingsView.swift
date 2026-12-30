@@ -52,10 +52,7 @@ struct SettingsView: View {
             Section("Privacy and Memory") {
                 Toggle(
                     "Share memory with remote AI providers",
-                    isOn: Binding(
-                        get: { appState.inferenceManager.shareMemoryWithRemoteModels },
-                        set: { appState.inferenceManager.shareMemoryWithRemoteModels = $0 }
-                    )
+                    isOn: $inferenceManager.shareMemoryWithRemoteModels
                 )
                 Text("Off by default. When enabled, JARVIS may attach relevant excerpts from previous conversations to prompts sent to a remote model. Local models can use local memory without this setting.")
                     .font(.caption)
