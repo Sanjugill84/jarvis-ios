@@ -104,6 +104,38 @@ struct StartResearchMissionIntent: AppIntent {
     }
 }
 
+/// Intent: Search prior JARVIS conversations without sending them to a server.
+/// Usage: "Search my JARVIS memory for ..."
+@available(iOS 16.0, *)
+@preconcurrency
+struct SearchJARVISMemoryIntent: AppIntent {
+    static let title: LocalizedStringResource = "Search JARVIS Memory"
+    static let description = IntentDescription("Find relevant excerpts from your saved JARVIS conversations on this iPhone.")
+
+    @Parameter(title: "Query", description: "A word, phrase, or question to search for.")
+    var query: String
+
+    public init() {}
+
+    public init(query: String) {
+        self.query = query
+    }
+
+    public func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let resultText = await MainActor.run {
+            let hits = MemoryManager.shared.searchMemory(query: query, limit: 3)
+            guard !hits.isEmpty else {
+                return "No matching saved conversations were found on this iPhone."
+            }
+
+            return hits.enumerated().map { index, hit in
+                "[\\(index + 1)] \\(hit.conversationTitle) — \\(hit.timestamp.formatted(date: .abbreviated, time: .shortened))\\n\\(hit.excerpt)"
+            }.joined(separator: "\\n\\n")
+        }
+        return .result(value: resultText)
+    }
+}
+
 /// Intent: Check JARVIS status.
 /// Usage: "Hey Siri, what is JARVIS working on?"
 @available(iOS 16.0, *)
@@ -174,6 +206,12 @@ struct JARVISAppShortcuts: AppShortcutsProvider {
             phrases: ["Start a research mission with \(.applicationName)"],
             shortTitle: "Start Research",
             systemImageName: "scope"
+        )
+        AppShortcut(
+            intent: SearchJARVISMemoryIntent(),
+            phrases: ["Search my JARVIS memory with \\(.applicationName)"],
+            shortTitle: "Search Memory",
+            systemImageName: "magnifyingglass"
         )
         AppShortcut(
             intent: JARVISStatusIntent(),
