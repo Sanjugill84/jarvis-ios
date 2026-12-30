@@ -73,7 +73,7 @@ struct BrainView: View {
                         EmptyStateView(
                             icon: "arrow.down.circle",
                             title: "No local models",
-                            subtitle = "Import a GGUF model from Files or download from a URL"
+                            subtitle: "Import a GGUF model from Files or download from a URL"
                         )
                         .padding(.horizontal, 24)
                     } else {
