@@ -366,7 +366,7 @@ struct ChatBubble: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(renderMessage(message.text))
+                    renderMessage(message.text)
                         .font(JARVISFont.body)
                         .foregroundColor(Color.jarvisTextPrimary)
                         .padding(14)
@@ -442,7 +442,7 @@ struct ChatBubble: View {
             }
         }
         if !codeBuffer.isEmpty {
-            parts.append(.code(code: codeBuffer, language: codeLanguage))
+            parts.append(.code(codeBuffer, codeLanguage))
         }
         return parts
     }
@@ -515,7 +515,7 @@ struct StreamingBubble: View {
         for line in lines {
             if line.hasPrefix("```") {
                 if inCodeBlock {
-                    parts.append(.code(code: codeBuffer, language: codeLanguage))
+                    parts.append(.code(codeBuffer, codeLanguage))
                     codeBuffer = ""
                     codeLanguage = ""
                     inCodeBlock = false
@@ -530,7 +530,7 @@ struct StreamingBubble: View {
             }
         }
         if !codeBuffer.isEmpty {
-            parts.append(.code(code: codeBuffer, language: codeLanguage))
+            parts.append(.code(codeBuffer, codeLanguage))
         }
         return parts
     }
