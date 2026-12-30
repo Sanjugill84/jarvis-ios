@@ -19,6 +19,7 @@ final class MemoryManager: ObservableObject {
     private let legacyConversationsURL: URL
     private let vaultPurpose = "conversation-memory"
     private var vaultReadFailed = false
+    private var hasLoadedCache = false
 
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -96,14 +97,23 @@ final class MemoryManager: ObservableObject {
 
     private var conversationsCache: [Conversation] = []
 
-    /// Load conversations into cache.
-    func loadIntoCache() {
+    /// Load the encrypted conversation store once, including for Siri/App Intent calls
+    /// that execute before the SwiftUI command-center view appears.
+    private func ensureCacheLoaded() {
+        guard !hasLoadedCache else { return }
         conversationsCache = loadConversations()
+        hasLoadedCache = true
         ConversationSpotlightIndexer.shared.reindexAll(conversationsCache)
+    }
+
+    /// Load conversations into cache when the app enters its initialized state.
+    func loadIntoCache() {
+        ensureCacheLoaded()
     }
 
     /// Add a message to a conversation and persist.
     func addMessage(_ message: Message, to conversation: Conversation) {
+        ensureCacheLoaded()
         if let index = conversationsCache.firstIndex(where: { $0.id == conversation.id }) {
             conversationsCache[index].messages.append(message)
             conversationsCache[index].updatedAt = Date()
@@ -115,6 +125,7 @@ final class MemoryManager: ObservableObject {
 
     /// Create and persist a new conversation.
     func createConversation(title: String) -> Conversation {
+        ensureCacheLoaded()
         let conv = Conversation(title: title)
         conversationsCache.insert(conv, at: 0)
         if save() {
@@ -125,6 +136,7 @@ final class MemoryManager: ObservableObject {
 
     /// Delete a conversation and persist.
     func deleteConversation(_ conversation: Conversation) {
+        ensureCacheLoaded()
         conversationsCache.removeAll { $0.id == conversation.id }
         if save() {
             ConversationSpotlightIndexer.shared.deleteConversation(conversation.id)
@@ -133,6 +145,7 @@ final class MemoryManager: ObservableObject {
 
     /// Get all cached conversations.
     var allConversations: [Conversation] {
+        ensureCacheLoaded()
         return conversationsCache
     }
 
@@ -144,6 +157,7 @@ final class MemoryManager: ObservableObject {
         limit: Int = 5,
         excludingExactText: String? = nil
     ) -> [MemorySearchHit] {
+        ensureCacheLoaded()
         let queryTokens = Self.searchTokens(query)
         guard !queryTokens.isEmpty, limit > 0 else { return [] }
 
@@ -327,6 +341,7 @@ final class MemoryManager: ObservableObject {
     /// Set the cached conversations (used after initial load).
     func setConversations(_ conversations: [Conversation]) {
         conversationsCache = conversations
+        hasLoadedCache = true
         ConversationSpotlightIndexer.shared.reindexAll(conversationsCache)
     }
 }
