@@ -194,12 +194,12 @@ public final class ToolCallManager: ObservableObject {
         return nil
     }
 
-    /// Parse tool calls from model-generated text.    /// Parse tool calls from model-generated text.
+    /// Parse tool calls from model-generated text.
     /// Looks for <TOOL_CALL>...</TOOL_CALL> XML blocks.
     /// - Parameter text: The model-generated text to parse.
     /// - Returns: Tuple of (parsed tool calls, clean text with tool call blocks removed).
     public func parseToolCalls(from text: String) -> (calls: [ToolCall], cleanText: String) {
-        let pattern = #"<TOOL_CALL>\\s*<tool>([^<]+)</tool>\\s*<arguments>(.*?)</arguments>\\s*</TOOL_CALL>"#
+        let pattern = #"<TOOL_CALL>\s*<tool>([^<]+)</tool>\s*<arguments>(.*?)</arguments>\s*</TOOL_CALL>"#
         guard let regex = try? NSRegularExpression(
             pattern: pattern,
             options: [.dotMatchesLineSeparators, .caseInsensitive]
@@ -250,7 +250,7 @@ public final class ToolCallManager: ObservableObject {
         return (calls, cleanParts.joined())
     }
 
-    /// Execute tool calls via the MCP client.    /// Execute tool calls via the MCP client.
+    /// Execute tool calls via the MCP client.
     /// - Parameter calls: The tool calls to execute.
     /// - Returns: Array of tool results.
     public func executeToolCalls(_ calls: [ToolCall]) async -> [ToolResult] {
