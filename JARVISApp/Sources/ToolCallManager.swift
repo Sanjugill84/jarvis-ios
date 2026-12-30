@@ -120,7 +120,7 @@ Always include source URLs in your answers when using web tools.
     @Published public private(set) var completedToolResults: [ToolResult] = []
 
     private let approvalKeywords = [
-        "write", "edit", "delete", "remove", "update", "upgrade", "install", "uninstall",
+        "write", "edit", "create", "start", "delete", "remove", "update", "upgrade", "install", "uninstall",
         "restart", "shutdown", "reboot", "exec", "shell", "command", "provision",
         "terminate", "purchase", "payment", "send", "publish", "transfer", "grant", "revoke"
     ]
