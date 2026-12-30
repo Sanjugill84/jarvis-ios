@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import Combine
 
 /// A tool call requested by the model during inference.
 public struct ToolCall: Identifiable, Codable {
@@ -91,7 +92,7 @@ public struct WebSource: Identifiable, Codable {
 
 /// Coordinates tool call parsing and execution.
 @MainActor
-public final class ToolCallManager {
+public final class ToolCallManager: ObservableObject {
     public static let shared = ToolCallManager()
 
     /// System prompt that instructs the model on how to request tool calls.
@@ -112,10 +113,25 @@ Only use tools when the user asks for current information, web research, or fact
 Always include source URLs in your answers when using web tools.
 """
 
-    /// Completed tool call results from the current conversation turn.
-    public var completedToolResults: [ToolResult] = []
+    /// Model-proposed calls that need a person to approve before execution.
+    @Published public private(set) var pendingApprovals: [ToolCall] = []
+
+    /// Results from the current app session, including approval decisions.
+    @Published public private(set) var completedToolResults: [ToolResult] = []
+
+    private let approvalKeywords = [
+        "write", "edit", "delete", "remove", "update", "upgrade", "install", "uninstall",
+        "restart", "shutdown", "reboot", "exec", "shell", "command", "provision",
+        "terminate", "purchase", "payment", "send", "publish", "transfer", "grant", "revoke"
+    ]
 
     private init() {}
+
+    /// Writes and other side effects pause for approval; read/search tools can run autonomously.
+    public func requiresApproval(for toolName: String) -> Bool {
+        let normalized = toolName.lowercased()
+        return approvalKeywords.contains { normalized.contains($0) }
+    }
 
     /// Parse tool calls from model-generated text.
     /// Looks for <TOOL_CALL>...</TOOL_CALL> XML blocks.
@@ -189,12 +205,54 @@ Always include source URLs in your answers when using web tools.
         var results: [ToolResult] = []
 
         for call in calls {
+            if requiresApproval(for: call.toolName) {
+                if !pendingApprovals.contains(where: { $0.id == call.id }) {
+                    pendingApprovals.append(call)
+                }
+                let waiting = ToolResult(
+                    toolCallId: call.id,
+                    toolName: call.toolName,
+                    success: false,
+                    output: "Queued for approval in Autonomous Lab.",
+                    error: "This tool may change data or perform an external action. Approve it before execution."
+                )
+                completedToolResults.append(waiting)
+                results.append(waiting)
+                continue
+            }
+
             let result = await executeToolCall(call)
             completedToolResults.append(result)
             results.append(result)
         }
 
         return results
+    }
+
+    /// Approve and execute a queued call.
+    @discardableResult
+    public func approveToolCall(id: String) async -> ToolResult? {
+        guard let index = pendingApprovals.firstIndex(where: { $0.id == id }) else { return nil }
+        let call = pendingApprovals.remove(at: index)
+        let result = await executeToolCall(call)
+        completedToolResults.append(result)
+        return result
+    }
+
+    /// Reject a queued call without executing it.
+    @discardableResult
+    public func rejectToolCall(id: String) -> ToolResult? {
+        guard let index = pendingApprovals.firstIndex(where: { $0.id == id }) else { return nil }
+        let call = pendingApprovals.remove(at: index)
+        let result = ToolResult(
+            toolCallId: call.id,
+            toolName: call.toolName,
+            success: false,
+            output: nil,
+            error: "Rejected by the user."
+        )
+        completedToolResults.append(result)
+        return result
     }
 
     /// Execute a single tool call.
