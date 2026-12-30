@@ -565,3 +565,59 @@ plan doc, jarvis-lab fix snapshot, and all repo bundles/diffs.
 - **Backup reference:** initial `/home/ec2-user/backups/opencode-kali-migration/20261228T053412Z`;
   latest `/home/ec2-user/backups/opencode-kali-migration/20261228T060345Z` (34 MB, checksums present).
 - **Recovery/handoff canonical doc:** `~/.config/opencode/docs/JARVIS_RECOVERY_AND_HANDOFF.md`.
+
+
+---
+
+## 13. 2026-12-30 Addendum — iOS app reliability, autonomy and installation
+
+This section is an append-only update to the existing plan. It supersedes stale handoff notes above where the endpoint or latest build revision differs.
+
+### 13.1 Current source improvements in progress
+
+- Fixed the SwiftUI build blockers found in the 2026-12-30 GitHub Actions logs: duplicate row types, incorrect tool registry names, Markdown renderer returning Views wrapped in Text, bad initializer labels, timestamp formatting and invalid overlay alignment.
+- Fixed tool registration so native tools are registered with both `JARVISToolRegistry` (discovery/audit) and `JARVISToolManager` (execution/App Intents).
+- Replaced the old custom REST bridge assumption with MCP Streamable HTTP requests to the actual FastMCP endpoint.
+- Current server URL: `https://jarvis-ec2.taildddc83.ts.net/mcp`. It requires the iPhone to be connected to the user's Tailscale tailnet.
+- Added Siri App Shortcuts for Capture Thought, Start Research, JARVIS Status and Resume Last Task.
+- Added a pending-approval queue for model-proposed writes and high-impact MCP tools. Read/search calls can run automatically; side effects pause until approved in Autonomous Lab.
+- Agent Lab status now reflects actual local model, network, MCP, memory and scheduler state rather than static “online” placeholders.
+- Research mission scheduling now requires a topic rather than enqueuing an empty remote task.
+- Replaced placeholder background-task success responses with actual work or an explicit “not configured”/error result.
+- Added iOS `BGAppRefreshTask` and `BGProcessingTask` registration, permitted identifiers and rescheduling. iOS chooses the actual time; this is not a persistent 24/7 daemon.
+
+### 13.2 iOS 26 long-running execution opportunity
+
+Apple's `BGContinuedProcessingTask` is a new iOS 26+ opportunity for user-initiated work that starts in the foreground and may continue after the app is backgrounded. The system displays progress and allows cancellation. GPU work in the background additionally requires the Background GPU Access entitlement; do not claim background GPU inference until the entitlement is available and device-tested.
+
+Reference: https://developer.apple.com/documentation/backgroundtasks/performing-long-running-tasks-on-ios-and-ipados
+
+### 13.3 Phone-only signing strategy
+
+- **Best fully on-device signer when a valid certificate pair already exists:** Feather. It can sign and install an IPA locally from Files using a `.p12` certificate and matching `.mobileprovision` profile. It does not create a signing identity from nothing.
+- **Free Apple Account route:** SideStore can sign/refresh on-device after it has been initially installed. Its official setup requires a computer, USB, Wi-Fi and iLoader for the initial bootstrap. Free Personal Team profiles expire after 7 days.
+- **Avoid** uploading a private `.p12` and password to an unknown online signing service. Do not rely on revoked enterprise certificates or unverified “no-computer” install portals.
+
+Detailed steps and decision tree: [PHONE_ONLY_SIGNING_AND_INSTALL.md](PHONE_ONLY_SIGNING_AND_INSTALL.md).
+
+### 13.4 Current known blockers / verification still required
+
+1. The 2026-12-30 builds up to commit `95e7c08` did not produce a current 2.0 IPA. Compile errors were found and corrected in subsequent commits; the latest CI run must finish before an artifact is claimed.
+2. No physical iPhone test has yet verified the updated app's MCP Streamable HTTP handshake, tool listing, memory sync, local GGUF load, voice, App Shortcuts or background task behaviour.
+3. Remote `start_research_mission` is still dependent on that MCP tool actually being present on the EC2 server. The app must surface “tool not found” rather than report a mission as started.
+4. The iPhone 17 / iOS 26.6 installation signature must match the installed app's signing team to preserve its sandbox data during replacement. Back up the existing app's data before changing the signing team or uninstalling it.
+5. A signed IPA and successful installation do not grant iOS root, private API access, arbitrary system-file access or an unbounded background daemon.
+
+### 13.5 Acceptance gates before final IPA
+
+- [ ] Latest macOS CI build succeeds and artifact checksum is recorded.
+- [ ] IPA contains `Payload/JARVIS.app`, bundle ID `com.sanju.jarvis.agi`, arm64 executable and expected version/build.
+- [ ] Signing route is chosen and verified before touching the currently installed app.
+- [ ] Existing app memory/configuration is backed up.
+- [ ] iPhone install and launch succeed on iOS 26.6.
+- [ ] Tailscale MCP connection, discovery and one safe read tool pass.
+- [ ] Destructive tool request enters approval queue and does not execute until approved.
+- [ ] Local model import/inference, voice, Siri App Shortcuts and recovery after network loss are tested.
+- [ ] Background-task test is user-initiated and reports actual iOS execution outcomes.
+
+**Rule:** Do not label a feature “working” solely because its Swift code compiles. Mark it “built”, “CI-verified”, or “device-verified” distinctly.
