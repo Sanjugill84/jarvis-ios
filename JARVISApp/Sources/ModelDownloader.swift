@@ -78,6 +78,14 @@ struct DownloadProgress: Sendable, Equatable {
     var percent: Int { Int(fraction * 100) }
 }
 
+/// Check if a file has the GGUF magic bytes.
+func hasGGUFMagic(at url: URL) -> Bool {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+    defer { try? handle.close() }
+    guard let data = try? handle.read(upToCount: 4), data.count == 4 else { return false }
+    return data == Data([0x47, 0x47, 0x55, 0x46]) // "GGUF"
+}
+
 /// Streams a model download to a `.part` file with progress and SHA-256 verification.
 /// Uses URLSessionDataDelegate so data is written in chunks without per-byte overhead.
 /// Supports both foreground and background downloads.
@@ -197,7 +205,6 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
     private let expectedSHA256: String
     private let onProgress: @Sendable (Double) -> Void
 
-    private let lock = NSLock()
     private var continuation: CheckedContinuation<Int64, Error>?
     private var session: URLSession?
     private var dataTask: URLSessionDataTask?
@@ -230,9 +237,7 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
     func run() async throws -> Int64 {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int64, Error>) in
-                self.lock.lock()
                 self.continuation = continuation
-                self.lock.unlock()
 
                 do {
                     let manager = FileManager.default
@@ -258,10 +263,8 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
                     request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
                     let task = session.dataTask(with: request)
 
-                    self.lock.lock()
                     self.session = session
                     self.dataTask = task
-                    self.lock.unlock()
                     task.resume()
                 } catch {
                     self.fail(continuation: continuation, error: ModelDownloadError.fileWrite(error.localizedDescription))
@@ -274,6 +277,8 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
             task?.cancel()
         }
     }
+
+    private let lock = NSLock()
 
     // MARK: URLSessionDataDelegate
 
@@ -378,7 +383,7 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
         }
 
         // Validate the GGUF magic bytes before promoting the file into place.
-        guard Self.hasGGUFMagic(at: partURL) else {
+        guard hasGGUFMagic(at: partURL) else {
             session.invalidateAndCancel()
             continuation?.resume(throwing: ModelDownloadError.invalidModelFile)
             return
@@ -417,12 +422,11 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
         continuation.resume(throwing: error)
     }
 
-    private static func hasGGUFMagic(at url: URL) -> Bool {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
-        defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: 4), data.count == 4 else { return false }
-        return data == Data([0x47, 0x47, 0x55, 0x46]) // "GGUF"
-    }
+    private var hasher = SHA256()
+    private var received: Int64 = 0
+    private var responseLength: Int64 = -1
+    private var pendingError: Error?
+    private var lastProgressAt = Date.distantPast
 }
 
 /// Delegate for background downloads using URLSessionDownloadDelegate.
@@ -435,13 +439,11 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
     private let expectedSHA256: String
     private let onProgress: @Sendable (Double) -> Void
 
-    private let lock = NSLock()
     private var continuation: CheckedContinuation<Int64, Error>?
     private var finished = false
     private var hasher = SHA256()
     private var received: Int64 = 0
     private var lastProgressAt = Date.distantPast
-    private var startTime: Date?
     private var session: URLSession?
 
     init(
@@ -462,22 +464,14 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
     }
 
     func waitForCompletion(session: URLSession) async throws -> Int64 {
-        self.lock.lock()
         self.session = session
-        self.lock.unlock()
 
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int64, Error>) in
-                self.lock.lock()
                 self.continuation = continuation
-                self.startTime = Date()
-                self.lock.unlock()
             }
         } onCancel: {
-            // Background tasks can't be easily cancelled once started
-            self.lock.lock()
             self.session?.invalidateAndCancel()
-            self.lock.unlock()
         }
     }
 
@@ -521,7 +515,7 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
                 return
             }
 
-            guard ModelDownloader.hasGGUFMagic(at: partURL) else {
+            guard hasGGUFMagic(at: partURL) else {
                 finish(with: ModelDownloadError.invalidModelFile)
                 return
             }
@@ -561,15 +555,10 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
     }
 
     private func finish(with error: Error?, bytesReceived: Int64 = 0) {
-        lock.lock()
-        if finished {
-            lock.unlock()
-            return
-        }
+        if finished { return }
         finished = true
         let continuation = self.continuation
         self.continuation = nil
-        lock.unlock()
 
         session?.invalidateAndCancel()
 
