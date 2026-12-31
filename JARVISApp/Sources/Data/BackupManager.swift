@@ -110,8 +110,8 @@ public struct BackupMetadata: Codable, Sendable {
         createdAt: Date = Date(),
         version: Int = 1,
         appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
-        deviceModel: String = UIDevice.current.model,
-        iOSVersion: String = UIDevice.current.systemVersion,
+        deviceModel: String = "iPhone",
+        iOSVersion: String = "17.0",
         scope: BackupScope,
         format: ExportFormat,
         destination: BackupDestination,
@@ -166,7 +166,7 @@ public final class BackupManager: ObservableObject, Sendable {
     private let conversationStore = ConversationStore.shared
     private let benchmarkStore = BenchmarkStore.shared
     private let settingsStore = SettingsStore.shared
-    private let keychainManager = Data.KeychainManager.shared
+    private let keychainManager = KeychainManager.shared
     private let exportManager = ExportManager.shared
     private let logger = Logger(subsystem: "com.jarvis.app", category: "BackupManager")
     

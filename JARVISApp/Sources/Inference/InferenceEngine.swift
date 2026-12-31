@@ -963,6 +963,7 @@ fileprivate struct StreamingToolFilter {
 
 /// Summary of a loaded model (defined in LlamaEngine, re-exported here).
 public typealias LoadedModelSummary = LlamaEngine.LoadedModelSummary
+public typealias LoadedModel = LoadedModelSummary
 
 // MARK: - Imports for LlamaEngine extensions
 

@@ -91,7 +91,7 @@ final class InferenceManager: ObservableObject {
     static let shared = InferenceManager()
     
     public typealias LoadedModel = LoadedModelSummary
-    public typealias ModelFormat = InferenceEvents.ModelInfo.ModelFormat
+    public typealias ModelFormat = ModelInfo.ModelFormat
     public typealias ModelInfo = InferenceEvents.ModelInfo
     
     // Module-level typealias for AppState compatibility
