@@ -64,8 +64,8 @@ struct StreamingToolFilter {
     }
 }
 
-/// Summary of the currently loaded model in `LlamaEngine`.
-public struct LoadedModelSummary: Sendable, Equatable, Codable {
+/// Summary of the currently loaded model in `InferenceManager`.
+public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
     public let path: String
     public let name: String
     public let architecture: String
@@ -90,18 +90,18 @@ public struct LoadedModelSummary: Sendable, Equatable, Codable {
 final class InferenceManager: ObservableObject {
     static let shared = InferenceManager()
     
-    public typealias LoadedModel = LoadedModelSummary
+    public typealias LoadedModel = InferenceLoadedModelSummary
     public typealias ModelFormat = ModelInfo.ModelFormat
     
     // Module-level typealias for AppState compatibility
-    public typealias InferenceLoadedModel = LoadedModelSummary
+    public typealias InferenceLoadedModel = InferenceLoadedModelSummary
 
     @Published var isLoading = false
     @Published var isModelLoaded = false
     @Published var isGenerating = false
     @Published var currentModel: ModelInfo?
     @Published var inferenceLatencyMs: Double = 0
-    @Published var runtimeInfo: LoadedModelSummary?
+    @Published var runtimeInfo: InferenceLoadedModelSummary?
     @Published var lastStats: GenerationStats?
     @Published var statusMessage: String?
     @Published var lastError: String?

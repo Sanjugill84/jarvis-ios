@@ -13,6 +13,9 @@ import Foundation
 import SwiftData
 import os.log
 
+// Disambiguate SyncStatus (BenchmarkStore.SyncStatus vs ConversationStore.SyncStatus vs SecureSyncEngine.SyncStatus)
+typealias BenchmarkSyncStatus = SyncStatus
+
 // MARK: - Benchmark Schema
 
 /// SwiftData model for a benchmark run with full metrics.
@@ -86,7 +89,7 @@ public final class BenchmarkRecord: Identifiable, Sendable {
     public var durationSeconds: Double
     
     // Sync & leaderboard
-    public var syncStatus: SyncStatus
+    public var syncStatus: BenchmarkSyncStatus
     public var lastSyncedAt: Date?
     public var leaderboardSubmitted: Bool
     public var leaderboardScore: Double?
@@ -696,7 +699,7 @@ public struct BenchmarkExport: Codable, Sendable {
     public let startedAt: Date
     public let completedAt: Date
     public let durationSeconds: Double
-    public let syncStatus: SyncStatus
+    public let syncStatus: BenchmarkSyncStatus
     public let leaderboardSubmitted: Bool
     public let leaderboardScore: Double?
     public let leaderboardRank: Int?

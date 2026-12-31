@@ -75,7 +75,7 @@ struct BackupSettingsView: View {
                                 Text("Max Backups to Keep")
                                 Spacer()
                                 Text("\(maxBackups)")
-                                    .font(JARVISFont.monospace)
+                                    .font(JARVISFont.monoBody)
                                     .foregroundColor(Color.jarvisTextSecondary)
                             }
                             Slider(value: Binding(
@@ -143,7 +143,7 @@ struct BackupSettingsView: View {
                         Text("Last Backup")
                         Spacer()
                         Text(lastBackupDate?.formatted(date: .abbreviated, time: .shortened) ?? "Never")
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                     }
                     
@@ -151,7 +151,7 @@ struct BackupSettingsView: View {
                         Text("Next Scheduled")
                         Spacer()
                         Text(nextBackupDate?.formatted(date: .abbreviated, time: .shortened) ?? "—")
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                     }
                     
@@ -159,7 +159,7 @@ struct BackupSettingsView: View {
                         Text("Backup Size")
                         Spacer()
                         Text(formatBytes(backupSize))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                     }
                     
@@ -294,7 +294,7 @@ struct BackupRowView: View {
                     .font(JARVISFont.headline)
                 Spacer()
                 Text(ByteCountFormatter.string(fromByteCount: backup.size, countStyle: .file))
-                    .font(JARVISFont.monospace)
+                    .font(JARVISFont.monoBody)
                     .foregroundColor(Color.jarvisTextSecondary)
             }
             

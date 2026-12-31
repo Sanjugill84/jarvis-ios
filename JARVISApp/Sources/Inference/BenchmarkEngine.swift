@@ -11,6 +11,9 @@ import Foundation
 import Combine
 import os.log
 
+// Disambiguate ModelLoadConfig (Inference.ModelLoadConfig vs KVCacheManager.ModelLoadConfig)
+typealias BenchmarkModelLoadConfig = ModelLoadConfig
+
 // MARK: - Benchmark Types
 
 /// Type of benchmark to run.
@@ -107,7 +110,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
     public let modelId: String
     public let modelName: String
     public let quantization: String?
-    public let config: ModelLoadConfig
+    public let config: BenchmarkModelLoadConfig
     public let enableThinking: Bool
     public let promptTemplate: String
     public let warmupRuns: Int
@@ -121,7 +124,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
         modelId: String,
         modelName: String,
         quantization: String? = nil,
-        config: ModelLoadConfig = .default,
+        config: BenchmarkModelLoadConfig = .default,
         enableThinking: Bool = false,
         promptTemplate: String = "Write a detailed explanation of {topic} in simple terms.",
         warmupRuns: Int = 1,
@@ -992,7 +995,7 @@ extension BenchmarkConfig {
         modelId: String? = nil,
         modelName: String? = nil,
         quantization: String? = nil,
-        config: ModelLoadConfig? = nil,
+        config: BenchmarkModelLoadConfig? = nil,
         enableThinking: Bool? = nil
     ) -> BenchmarkConfig {
         BenchmarkConfig(

@@ -450,17 +450,17 @@ public final class BackupManager: ObservableObject, Sendable {
     
     private func exportModels(format: ExportFormat) throws -> [ModelExport] {
         // This would export model metadata (not the actual model files which are large)
-        return ModelManager.shared.loadedModels.map { model in
+        return ModelManager.shared.localModels.map { model in
             ModelExport(
                 id: model.id,
                 name: model.name,
                 format: model.format.rawValue,
-                sizeMB: model.sizeMB,
-                localURL: model.localURL?.path,
-                downloadURL: model.downloadURL,
-                contextLength: model.contextLength,
-                supportsVision: model.supportsVision,
-                supportsTools: model.supportsTools
+                sizeMB: Double(model.sizeBytes) / (1024 * 1024),
+                localURL: model.path,
+                downloadURL: nil,
+                contextLength: 4096,
+                supportsVision: false,
+                supportsTools: false
             )
         }
     }
