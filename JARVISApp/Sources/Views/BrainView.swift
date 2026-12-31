@@ -355,7 +355,7 @@ struct BrainView: View {
                         RuntimeRow(label: "GPU offload", value: runtime.gpuOffloadSupported ? "Supported" : "CPU only")
                         RuntimeRow(label: "Load time", value: String(format: "%.0f ms", runtime.loadTimeMs))
                         RuntimeRow(label: "Qwen 3.5 template", value: runtime.isQwen35 ? "Detected" : "Fallback")
-                        RuntimeRow(label: "Quantization", value: model.quantization ?? "Unknown")
+                        RuntimeRow(label: "Quantization", value: ModelCatalog.models.first { $0.name == model.name }?.quantization ?? "Unknown")
                     }
                     .padding(.top, 4)
                 }
@@ -1366,7 +1366,7 @@ struct BenchmarkGrid: View {
             MetricCard(label: "Latency", value: modelLoaded ? String(format: "%.0f ms", latency) : "—", icon: "speedometer", color: Color.jarvisCyan)
             MetricCard(label: "Throughput", value: modelLoaded ? String(format: "%.1f tok/s", tokensPerSecond) : "—", icon: "chart.line.uptrend.xyaxis", color: Color.jarvisTeal)
             MetricCard(label: "Prompt Tokens", value: "\(promptTokens)", icon: "text.bubble", color: Color.jarvisAmber)
-            MetricCard(label: "Generated", value: "\(generatedTokens)", icon: "text.bubble.fill", color: Color.jarvisGreen)
+            MetricCard(label: "Generated", value: "\(generatedTokens)", icon: "text.bubble.fill", color: Color.green)
         }
         .padding(.horizontal, 24)
     }
@@ -1492,6 +1492,319 @@ struct ModelComparisonView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
+                }
+            }
+        }
+        .background(Color.jarvisBackground.ignoresSafeArea())
+    }
+}
+
+struct ComparisonRow: View {
+    let label: String
+    let values: [String]
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            
+            HStack {
+                ForEach(values.indices, id: \.self) { i in
+                    Text(values[i])
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundColor(Color.jarvisTextPrimary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 8)
+                        .background(Color.jarvisSurfaceElevated)
+                        .cornerRadius(8)
+                }
+            }
+        }
+        .padding(12)
+        .glassPanel(cornerRadius: 12)
+    }
+}
+
+struct ModelExportView: View {
+    @EnvironmentObject var appState: AppState
+    @Environment(\.dismiss) var dismiss
+    @State private var selectedModels: Set<String> = []
+    @State private var exportFormat: ExportFormat = .json
+    @State private var includeWeights = false
+    @State private var isExporting = false
+    @State private var exportError: String?
+    @State private var exportedURL: URL?
+    @State private var showingShareSheet = false
+    
+    enum ExportFormat: String, CaseIterable {
+        case json = "JSON"
+        case markdown = "Markdown"
+        case cyclonedx = "CycloneDX SBOM"
+        case spdx = "SPDX SBOM"
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Select Models") {
+                    ForEach(appState.modelManager.localModels) { model in
+                        Toggle(model.name, isOn: Binding(
+                            get: { selectedModels.contains(model.id) },
+                            set: { isOn in
+                                if isOn { selectedModels.insert(model.id) } else { selectedModels.remove(model.id) }
+                            }
+                        ))
+                    }
+                }
+                
+                Section("Export Format") {
+                    Picker("Format", selection: $exportFormat) {
+                        ForEach(ExportFormat.allCases, id: \.self) { format in
+                            Text(format.rawValue).tag(format)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                
+                Section("Options") {
+                    Toggle("Include model weights", isOn: $includeWeights)
+                    Text("Warning: Including weights will significantly increase file size.")
+                        .font(JARVISFont.caption2)
+                        .foregroundColor(Color.jarvisTextSecondary)
+                }
+                
+                Section {
+                    Button {
+                        export()
+                    } label: {
+                        HStack {
+                            if isExporting {
+                                ProgressView().scaleEffect(0.8)
+                            } else {
+                                Image(systemName: "square.and.arrow.up")
+                            }
+                            Text(isExporting ? "Exporting..." : "Export & Share")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .disabled(isExporting || selectedModels.isEmpty)
+                }
+                
+                if let url = exportedURL {
+                    Section("Exported File") {
+                        HStack {
+                            Image(systemName: exportFormat == .json ? "doc.text" : "doc.plaintext")
+                                .foregroundColor(Color.jarvisCyan)
+                            VStack(alignment: .leading) {
+                                Text(url.lastPathComponent)
+                                    .font(JARVISFont.caption)
+                                Text("\(ByteCountFormatter.string(fromByteCount: Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), countStyle: .file))")
+                                    .font(JARVISFont.caption2)
+                                    .foregroundColor(Color.jarvisTextSecondary)
+                            }
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { showingShareSheet = true }
+                    }
+                }
+            }
+            .navigationTitle("Export Models")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .alert("Export Error", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+                Button("OK") { exportError = nil }
+            } message: {
+                Text(exportError ?? "")
+            }
+            .sheet(isPresented: $showingShareSheet) {
+                if let url = exportedURL {
+                    ShareSheet(items: [url])
+                }
+            }
+        }
+        .background(Color.jarvisBackground.ignoresSafeArea())
+    }
+    
+    private func export() {
+        guard !selectedModels.isEmpty else { return }
+        isExporting = true
+        exportError = nil
+        
+        Task {
+            do {
+                let tempDir = FileManager.default.temporaryDirectory
+                let dateFormatter = DateFormatter()
+                dateFormatter.dateFormat = "yyyyMMdd-HHmmss"
+                let fileName = "jarvis-models-\(dateFormatter.string(from: Date())).\(exportFormat == .json ? "json" : exportFormat == .markdown ? "md" : "json")"
+                let url = tempDir.appendingPathComponent(fileName)
+                
+                // Filter models
+                let modelsToExport = appState.modelManager.localModels.filter { selectedModels.contains($0.id) }
+                
+                // Export logic would go here
+                // For now, create a simple JSON
+                let data = try JSONEncoder().encode(modelsToExport.map { model in
+                    [
+                        "id": model.id,
+                        "name": model.name,
+                        "format": model.format.rawValue,
+                        "sizeMB": model.sizeMB,
+                        "contextLength": model.contextLength,
+                        "supportsTools": model.supportsTools,
+                        "supportsVision": model.supportsVision
+                    ]
+                })
+                
+                try data.write(to: url, options: .atomic)
+                
+                await MainActor.run {
+                    exportedURL = url
+                    isExporting = false
+                    showingShareSheet = true
+                }
+            } catch {
+                await MainActor.run {
+                    exportError = error.localizedDescription
+                    isExporting = false
+                }
+            }
+        }
+    }
+}
+
+struct StorageCleanupView: View {
+    @EnvironmentObject var appState: AppState
+    @Environment(\.dismiss) var dismiss
+    @State private var showingConfirm = false
+    @State private var cleanupResult: String?
+    
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Storage Overview") {
+                    HStack {
+                        Text("Models")
+                        Spacer()
+                        Text("\(appState.modelManager.localModels.count) models")
+                    }
+                    HStack {
+                        Text("Total Size")
+                        Spacer()
+                        let totalSize = appState.modelManager.localModels.reduce(0) { $0 + $1.sizeMB }
+                        Text(String(format: "%.1f GB", totalSize / 1024))
+                    }
+                    HStack {
+                        Text("Available Space")
+                        Spacer()
+                        let freeSpace = getFreeDiskSpaceGB()
+                        Text(String(format: "%.1f GB", freeSpace))
+                            .foregroundColor(freeSpace < 2 ? Color.jarvisOffline : Color.jarvisOnline)
+                    }
+                }
+                
+                Section("Cleanup Options") {
+                    Button("Remove Unused Models") {
+                        showingConfirm = true
+                    }
+                    .foregroundColor(Color.jarvisAmber)
+                    
+                    Button("Clear Download Cache") {
+                        // Clear partial downloads
+                    }
+                    
+                    Button("Compress Model Weights") {
+                        // Compress weights (future feature)
+                    }
+                    .disabled(true)
+                }
+                
+                Section("Danger Zone") {
+                    Button("Delete All Models", role: .destructive) {
+                        showingConfirm = true
+                    }
+                }
+            }
+            .navigationTitle("Storage Cleanup")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .alert("Confirm Cleanup", isPresented: $showingConfirm) {
+                Button("Cancel", role: .cancel) { }
+                Button("Delete", role: .destructive) {
+                    performCleanup()
+                }
+            } message: {
+                Text("This will remove unused models. This action cannot be undone.")
+            }
+        }
+        .background(Color.jarvisBackground.ignoresSafeArea())
+    }
+    
+    private func getFreeDiskSpaceGB() -> Double {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        if let values = try? docs.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+           let capacity = values.volumeAvailableCapacityForImportantUsage {
+            return Double(capacity) / (1024 * 1024 * 1024)
+        }
+        return 0
+    }
+    
+    private func performCleanup() {
+        // Remove models not used in any conversation
+        let usedModelIds = Set(appState.conversations.compactMap { $0.modelId })
+        let modelsToRemove = appState.modelManager.localModels.filter { !usedModelIds.contains($0.id) }
+        
+        for model in modelsToRemove {
+            try? appState.modelManager.deleteModel(model)
+        }
+        
+        cleanupResult = "Removed \(modelsToRemove.count) unused models"
+    }
+}
+
+struct DownloadQueueView: View {
+    @Binding var downloadQueue: [BrainView.DownloadTask]
+    @Environment(\.dismiss) var dismiss
+    
+    var body: some View {
+        NavigationStack {
+            List {
+                if downloadQueue.isEmpty {
+                    ContentUnavailableView(
+                        "No Downloads",
+                        systemImage: "arrow.down.circle",
+                        description: Text("Downloads will appear here")
+                    )
+                } else {
+                    ForEach(downloadQueue) { task in
+                        DownloadTaskRow(task: task)
+                    }
+                    .onDelete { indexSet in
+                        downloadQueue.remove(atOffsets: indexSet)
+                    }
+                }
+            }
+            .navigationTitle("Download Queue")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if !downloadQueue.isEmpty {
+                        Button("Clear Completed") {
+                            downloadQueue.removeAll { $0.status == .completed || $0.status == .failed }
+                        }
+                    }
                 }
             }
         }

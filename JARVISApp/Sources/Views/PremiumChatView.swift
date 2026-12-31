@@ -557,14 +557,6 @@ struct PremiumChatView: View {
         }
     }
     
-    private func togglePin(_ message: Message) {
-        if pinnedMessages.contains(message.id) {
-            pinnedMessages.remove(message.id)
-        } else {
-            pinnedMessages.insert(message.id)
-        }
-    }
-    
     private func handleDrop(items: [URL]) {
         for url in items {
             if url.pathExtension.lowercased() == "gguf" {
@@ -657,53 +649,6 @@ extension View {
     }
 }
 
-// MARK: - Streaming Tool Filter (Enhanced)
-
-struct StreamingToolFilter {
-    private static let markers = ["<tool_call", "<tool:", "<think>", "</think>"]
-    private var raw = ""
-    private(set) var emitted = ""
-    private var thinkingBuffer = ""
-    private var inThinking = false
-    
-    mutating func consume(_ delta: String) -> String {
-        raw += delta
-        
-        var cut = raw.endIndex
-        for marker in Self.markers {
-            if let range = raw.range(of: marker, options: [.caseInsensitive]), range.lowerBound < cut {
-                cut = range.lowerBound
-            }
-        }
-        
-        let prefix = raw[raw.startIndex..<cut]
-        let maxMarkerLength = Self.markers.map(\.count).max() ?? 16
-        var holdCount = 0
-        let tailLength = min(maxMarkerLength - 1, prefix.count)
-        if tailLength > 0 {
-            for length in stride(from: tailLength, through: 1, by: -1) {
-                let suffix = String(prefix.suffix(length)).lowercased()
-                if Self.markers.contains(where: { $0.lowercased().hasPrefix(suffix) }) {
-                    holdCount = length
-                    break
-                }
-            }
-        }
-        
-        var visibleEnd = cut
-        if holdCount > 0 {
-            visibleEnd = raw.index(visibleEnd, offsetBy: -holdCount)
-        }
-        guard visibleEnd >= raw.startIndex, visibleEnd <= raw.endIndex else { return "" }
-        
-        let visible = String(raw[raw.startIndex..<visibleEnd])
-        guard visible.count > emitted.count, visible.hasPrefix(emitted) else { return "" }
-        let start = visible.index(visible.startIndex, offsetBy: emitted.count)
-        let newText = String(visible[start...])
-        emitted = visible
-        return newText
-    }
-}
 
 // MARK: - Message Extensions
 
