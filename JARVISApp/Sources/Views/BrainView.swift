@@ -52,19 +52,6 @@ struct BrainView: View {
     @State private var sortOrder: SortOrder = .recommended
     @State private var downloadQueue: [DownloadTask] = []
     @State private var showingDownloadQueue = false
-    @State private var selectedCatalogModel: CatalogModel? = nil
-    @State private var modelsToCompare: Set<String> = []
-    @State private var showingComparison = false
-    @State private var selectedQuantization = "Q4_K_M"
-    @State private var showingQuantizationPicker = false
-    @State private var benchmarkHistory: [BenchmarkRecord] = []
-    @State private var showingExportSheet = false
-    @State private var showingStorageCleanup = false
-    @State private var searchText = ""
-    @State private var selectedFamily: String = "All"
-    @State private var sortOrder: SortOrder = .recommended
-    @State private var downloadQueue: [DownloadTask] = []
-    @State private var showingDownloadQueue = false
     
     enum SortOrder: String, CaseIterable {
         case recommended = "Recommended"
@@ -1070,11 +1057,7 @@ struct ModelDetailView: View {
         }
         .background(Color.jarvisBackground.ignoresSafeArea())
     }
-    
-    private var isDownloaded: Bool {
-        appState.modelManager.localModel(forCatalogModel: catalogModel) != nil
-    }
-    
+
     struct SpecRow: View {
         let label: String
         let value: String
@@ -1460,10 +1443,4 @@ struct DownloadQueueView: View {
         }
         .background(Color.jarvisBackground.ignoresSafeArea())
     }
-}
-
-// Re-export supporting types
-extension BrainView {
-    typealias DownloadTask = BrainView.DownloadTask
-    typealias BenchmarkRecord = BrainView.BenchmarkRecord
 }
