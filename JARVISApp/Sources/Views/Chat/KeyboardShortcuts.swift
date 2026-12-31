@@ -335,10 +335,10 @@ extension View {
     }
 }
 
-// MARK: - KeyboardShortcutsSettingsView
+// MARK: - ChatKeyboardShortcutsSettingsView
 
-/// Settings view for customizing keyboard shortcuts.
-public struct KeyboardShortcutsSettingsView: View {
+/// Settings view for customizing keyboard shortcuts (used in chat).
+public struct ChatKeyboardShortcutsSettingsView: View {
     @StateObject private var manager = KeyboardShortcutsManager.shared
     @State private var shortcuts: KeyboardShortcutsManager.ShortcutSet
 

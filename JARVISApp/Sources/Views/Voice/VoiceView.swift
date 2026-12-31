@@ -47,7 +47,7 @@ struct VoiceView: View {
                 }
             }
             .sheet(isPresented: $showingVoiceSettings) {
-                VoiceSettingsView()
+                VoiceViewSettingsView()
                     .environmentObject(voiceManager)
             }
             .onAppear {
@@ -571,7 +571,7 @@ struct WaveformView: View {
 
 // MARK: - Voice Settings View
 
-struct VoiceSettingsView: View {
+struct VoiceViewSettingsView: View {
     @EnvironmentObject var voiceManager: VoiceManager
     @Environment(\.dismiss) var dismiss
 

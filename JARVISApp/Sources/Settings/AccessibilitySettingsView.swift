@@ -153,7 +153,7 @@ struct AccessibilitySettingsView: View {
                     }
                     .padding(.vertical, 4)
                     
-                    VStack(alignment: leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Speech Volume")
                             Spacer()
@@ -394,13 +394,13 @@ struct KeyboardNavigationView: View {
             }
             
             Section("Shortcuts") {
-                ShortcutRow(key: "Tab", action: "Next Element")
-                ShortcutRow(key: "Shift+Tab", action: "Previous Element")
-                ShortcutRow(key: "Space", action: "Activate")
-                ShortcutRow(key: "Enter", action: "Confirm")
-                ShortcutRow(key: "Esc", action: "Dismiss/Cancel")
-                ShortcutRow(key: "⌘+Tab", action: "App Switcher")
-                ShortcutRow(key: "Arrow Keys", action: "Navigate Lists")
+                AccessibilityShortcutRow(key: "Tab", action: "Next Element")
+                AccessibilityShortcutRow(key: "Shift+Tab", action: "Previous Element")
+                AccessibilityShortcutRow(key: "Space", action: "Activate")
+                AccessibilityShortcutRow(key: "Enter", action: "Confirm")
+                AccessibilityShortcutRow(key: "Esc", action: "Dismiss/Cancel")
+                AccessibilityShortcutRow(key: "⌘+Tab", action: "App Switcher")
+                AccessibilityShortcutRow(key: "Arrow Keys", action: "Navigate Lists")
             }
         }
         .navigationTitle("Keyboard Navigation")
@@ -411,7 +411,7 @@ struct KeyboardNavigationView: View {
     }
 }
 
-struct ShortcutRow: View {
+struct AccessibilityShortcutRow: View {
     let key: String
     let action: String
     
@@ -521,6 +521,31 @@ struct AccessibilityInspectorView: View {
         Text("Accessibility Inspector")
             .navigationTitle("Inspector")
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() } } }
+    }
+}
+
+// MARK: - SectionHeader
+
+struct SectionHeader: View {
+    let title: String
+    let subtitle: String?
+    
+    init(title: String, subtitle: String? = nil) {
+        self.title = title
+        self.subtitle = subtitle
+    }
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(JARVISFont.caption2.weight(.medium))
+                .foregroundColor(Color.jarvisTextSecondary)
+            if let subtitle = subtitle {
+                Text(subtitle)
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextTertiary)
+            }
+        }
     }
 }
 

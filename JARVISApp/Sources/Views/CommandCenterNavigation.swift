@@ -56,15 +56,3 @@ struct CommandCenterNavigation: View {
     }
 }
 
-// Re-export ContentView.Tab for use here
-extension ContentView {
-    enum Tab: String, CaseIterable, Identifiable {
-        case brain = "Brain"
-        case chat = "Chat"
-        case voice = "Voice"
-        case commandCenter = "Command Center"
-        case settings = "Settings"
-
-        var id: String { rawValue }
-    }
-}
