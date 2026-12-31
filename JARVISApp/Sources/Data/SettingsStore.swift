@@ -263,13 +263,13 @@ public struct DefaultSettings {
 
 // MARK: - Supporting Enums
 
-public enum FlashAttentionMode: String, Codable, CaseIterable, Sendable {
+public enum SettingsFlashAttentionMode: String, Codable, CaseIterable, Sendable {
     case auto = "auto"
     case on = "on"
     case off = "off"
 }
 
-public enum KVCacheType: String, Codable, CaseIterable, Sendable {
+public enum SettingsKVCacheType: String, Codable, CaseIterable, Sendable {
     case f16 = "f16"
     case q8_0 = "q8_0"
     case q4_0 = "q4_0"

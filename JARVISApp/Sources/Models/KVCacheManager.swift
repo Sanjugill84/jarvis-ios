@@ -3,7 +3,7 @@ import Foundation
 // MARK: - KV Cache Type
 
 /// KV cache quantization type for llama.cpp.
-public enum KVCacheType: String, CaseIterable, Sendable, Codable, Hashable {
+public enum KVCacheManager.KVCacheType: String, CaseIterable, Sendable, Codable, Hashable {
     case f16  = "f16"   // Full precision (default)
     case q8_0 = "q8_0"  // 8-bit quantized (half size)
     case q4_0 = "q4_0"  // 4-bit quantized (quarter size)
@@ -278,7 +278,7 @@ public final class KVCacheManager: ObservableObject, Sendable {
         let kvBudgetGB = max(0, ram * 0.8 - modelRAMGB)
         let kvBudgetMB = kvBudgetGB * 1024
 
-        return KVCacheType.allCases.compactMap { type in
+        return KVCacheManagerCacheType.allCases.compactMap { type in
             let config = KVCacheConfig(
                 type: type,
                 contextLength: contextLength,
@@ -426,7 +426,7 @@ public struct KVCacheComparison: Sendable, Codable, Hashable {
 // MARK: - Model Load Config Integration
 
 /// Extended model load config with KV cache settings.
-public struct ModelLoadConfig: Sendable, Codable, Hashable {
+public struct KVCacheModelLoadConfig: Sendable, Codable, Hashable {
     public let gpuLayers: Int
     public let flashAttention: FlashAttentionMode
     public let kvCacheType: KVCacheType
@@ -440,7 +440,7 @@ public struct ModelLoadConfig: Sendable, Codable, Hashable {
     public let memoryLock: Bool
     public let imageMaxTokens: Int
 
-    public enum FlashAttentionMode: String, CaseIterable, Sendable, Codable {
+    public enum KVCacheFlashAttentionMode: String, CaseIterable, Sendable, Codable {
         case auto = "auto"
         case on = "on"
         case off = "off"

@@ -771,7 +771,7 @@ extension ExportedSystemInfo {
 
 // MARK: - Missing Types (placeholder for compilation)
 
-public struct ModelInfo: Identifiable, Codable, Equatable, Sendable {
+public struct ExporterModelInfo: Identifiable, Codable, Equatable, Sendable {
     public let id: String
     public let name: String
     public let format: ModelFormat
@@ -784,7 +784,7 @@ public struct ModelInfo: Identifiable, Codable, Equatable, Sendable {
     public var supportsVision: Bool
     public var supportsTools: Bool
 
-    public enum ModelFormat: String, Codable, CaseIterable {
+    public enum ExporterModelFormat: String, Codable, CaseIterable {
         case gguf = "gguf"
         case mlx = "mlx"
         case safetensors = "safetensors"

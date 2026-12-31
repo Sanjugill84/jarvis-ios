@@ -166,7 +166,7 @@ public final class FoundationModelsEngine: ObservableObject {
 
         isLoaded = true
 
-        let summary = LoadedModelSummary(
+        let summary = FoundationModelsLoadedModelSummary(
             path: "foundation://\(model.id)",
             name: model.name,
             architecture: "Apple Foundation Model",
@@ -528,7 +528,7 @@ public struct DynamicProfile: Identifiable, Sendable, Codable, Equatable {
 }
 
 /// Loaded model summary for Foundation Models.
-public struct LoadedModelSummary: Sendable, Equatable, Codable {
+public struct FoundationModelsLoadedModelSummary: Sendable, Equatable, Codable {
     public let path: String
     public let name: String
     public let architecture: String

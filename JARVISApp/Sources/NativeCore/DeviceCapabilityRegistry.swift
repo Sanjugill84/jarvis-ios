@@ -77,7 +77,7 @@ final class DeviceCapabilityRegistry: ObservableObject {
 
 // MARK: - Device Info
 
-struct DeviceInfo: Codable {
+struct NativeDeviceInfo: Codable {
     let model: String
     let modelIdentifier: String
     let systemName: String
@@ -115,7 +115,7 @@ struct DeviceInfo: Codable {
         
         let isSimulator = ProcessInfo.processInfo.isSimulator
         
-        return DeviceInfo(
+        return NativeDeviceInfo(
             model: modelName,
             modelIdentifier: modelIdentifier,
             systemName: UIDevice.current.systemName,
