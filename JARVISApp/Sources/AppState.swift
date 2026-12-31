@@ -1,9 +1,6 @@
 import Foundation
 import SwiftUI
 
-// Disambiguate InferenceEvents
-typealias InferenceEventsModule = InferenceEvents
-
 /// Central app state coordinator
 @MainActor
 final class AppState: ObservableObject {
@@ -190,4 +187,4 @@ typealias LoadedModel = InferenceManager.InferenceLoadedModel
 typealias ModelFormat = InferenceManager.ModelFormat
 
 // ModelInfo from InferenceEvents for AppState usage
-typealias ModelInfo = InferenceEventsModule.ModelInfo
+typealias ModelInfo = InferenceEvents.ModelInfo
