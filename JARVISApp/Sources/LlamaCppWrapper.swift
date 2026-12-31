@@ -126,11 +126,14 @@ public final class LLMModel {
     public let metadata: ModelMetadata
 
     /// Create a model by loading a GGUF file from the given path.
-    /// - Parameter path: Filesystem path to a .gguf model file.
+    /// - Parameters:
+    ///   - path: Filesystem path to a .gguf model file.
+    ///   - gpuLayers: Number of layers to offload to GPU (-1 = all, 0 = CPU only, >0 = specific count).
     /// - Throws: LlamaError if the model cannot be loaded.
-    public init(path: String) throws {
+    public init(path: String, gpuLayers: Int = -1) throws {
         var params = llama_model_default_params()
-        params.n_gpu_layers = llama_supports_gpu_offload() ? -1 : 0
+        let gpuSupported = llama_supports_gpu_offload()
+        params.n_gpu_layers = gpuSupported && gpuLayers != 0 ? gpuLayers : 0
 
         guard let model = llama_model_load_from_file(path, params) else {
             throw LlamaError.modelLoadFailed(path: path)
@@ -366,8 +369,10 @@ public final class LLMContext {
     ///   - model: The loaded LLMModel.
     ///   - nCtx: Requested context window size in tokens (default: 4096).
     ///   - threads: Number of CPU threads to use.
+    ///   - batchSize: Batch size for prompt processing (default: 512).
+    ///   - useFlashAttention: Whether to use Flash Attention (default: true).
     /// - Throws: LlamaError if the context cannot be created.
-    public init(model: LLMModel, nCtx: Int = 4096, threads: Int = 4) throws {
+    public init(model: LLMModel, nCtx: Int = 4096, threads: Int = 4, batchSize: Int = 512, useFlashAttention: Bool = true) throws {
         let trainCtx = Int(llama_model_n_ctx_train(model.pointer))
         var effective = max(512, nCtx)
         if trainCtx > 0 {
@@ -376,14 +381,14 @@ public final class LLMContext {
 
         var params = llama_context_default_params()
         params.n_ctx = UInt32(effective)
-        let batch = UInt32(max(32, min(effective, 512)))
+        let batch = UInt32(max(32, min(effective, batchSize)))
         params.n_batch = batch
         params.n_ubatch = batch
         params.n_seq_max = 1
         params.n_threads = Int32(max(1, threads))
         params.n_threads_batch = Int32(max(1, threads))
         params.offload_kqv = true
-        params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO
+        params.flash_attn_type = useFlashAttention ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_DISABLED
         params.no_perf = false
 
         guard let vocabPointer = llama_model_get_vocab(model.pointer) else {

@@ -747,6 +747,12 @@ final class InferenceManager: ObservableObject {
         }
         return 0
     }
+
+    /// Run a quick benchmark (64 tokens) and return tokens/sec.
+    func runBenchmark(tokens: Int = 64) async -> Double? {
+        guard isModelLoaded, !isGenerating, runtimeInfo != nil else { return nil }
+        return await LlamaEngine.shared.benchmark(tokens: tokens)
+    }
 }
 
 enum InferenceError: Error, LocalizedError {

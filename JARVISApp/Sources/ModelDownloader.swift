@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import BackgroundTasks
 
 /// Errors raised while downloading or validating a model file.
 enum ModelDownloadError: Error, LocalizedError {
@@ -11,6 +12,8 @@ enum ModelDownloadError: Error, LocalizedError {
     case checksumMismatch(expected: String, actual: String)
     case invalidModelFile
     case insufficientDiskSpace(requiredMB: Int64, availableMB: Int64)
+    case backgroundDownloadNotSupported
+    case backgroundSessionNotFound
 
     var errorDescription: String? {
         switch self {
@@ -30,13 +33,58 @@ enum ModelDownloadError: Error, LocalizedError {
             return "The downloaded file is not a valid GGUF model."
         case .insufficientDiskSpace(let requiredMB, let availableMB):
             return "Not enough free storage: need \(requiredMB) MB, only \(availableMB) MB available."
+        case .backgroundDownloadNotSupported:
+            return "Background downloads require iOS 13+ and proper entitlements."
+        case .backgroundSessionNotFound:
+            return "Background session not found. App may have been terminated."
         }
     }
 }
 
+/// Configuration for a model download.
+struct DownloadConfig: Sendable {
+    let url: URL
+    let destination: URL
+    let expectedBytes: Int64
+    let expectedSHA256: String
+    let useBackgroundSession: Bool
+    let backgroundIdentifier: String?
+
+    init(
+        url: URL,
+        destination: URL,
+        expectedBytes: Int64 = 0,
+        expectedSHA256: String = "",
+        useBackgroundSession: Bool = false,
+        backgroundIdentifier: String? = nil
+    ) {
+        self.url = url
+        self.destination = destination
+        self.expectedBytes = expectedBytes
+        self.expectedSHA256 = expectedSHA256
+        self.useBackgroundSession = useBackgroundSession
+        self.backgroundIdentifier = backgroundIdentifier
+    }
+}
+
+/// Progress information for a download.
+struct DownloadProgress: Sendable, Equatable {
+    let bytesReceived: Int64
+    let totalBytes: Int64
+    let fraction: Double
+    let speedBytesPerSecond: Double?
+    let estimatedTimeRemaining: TimeInterval?
+
+    var percent: Int { Int(fraction * 100) }
+}
+
 /// Streams a model download to a `.part` file with progress and SHA-256 verification.
 /// Uses URLSessionDataDelegate so data is written in chunks without per-byte overhead.
+/// Supports both foreground and background downloads.
 enum ModelDownloader {
+    private static let backgroundSessionIdentifier = "com.sanju.jarvis.agi.model-download"
+
+    /// Download a model with foreground session (current behavior).
     static func download(
         from url: URL,
         to destination: URL,
@@ -44,13 +92,40 @@ enum ModelDownloader {
         expectedSHA256: String,
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws -> Int64 {
-        let partURL = destination.appendingPathExtension("part")
-        let delegate = DownloadDelegate(
+        let config = DownloadConfig(
             url: url,
-            partURL: partURL,
             destination: destination,
             expectedBytes: expectedBytes,
             expectedSHA256: expectedSHA256,
+            useBackgroundSession: false
+        )
+        return try await download(with: config, onProgress: onProgress)
+    }
+
+    /// Download a model with optional background session support.
+    static func download(
+        with config: DownloadConfig,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> Int64 {
+        if config.useBackgroundSession {
+            return try await downloadBackground(with: config, onProgress: onProgress)
+        } else {
+            return try await downloadForeground(with: config, onProgress: onProgress)
+        }
+    }
+
+    /// Foreground download (original implementation).
+    private static func downloadForeground(
+        with config: DownloadConfig,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> Int64 {
+        let partURL = config.destination.appendingPathExtension("part")
+        let delegate = DownloadDelegate(
+            url: config.url,
+            partURL: partURL,
+            destination: config.destination,
+            expectedBytes: config.expectedBytes,
+            expectedSHA256: config.expectedSHA256,
             onProgress: onProgress
         )
         do {
@@ -59,6 +134,57 @@ enum ModelDownloader {
             try? FileManager.default.removeItem(at: partURL)
             throw error
         }
+    }
+
+    /// Background download using URLSessionDownloadTask.
+    /// Survives app termination and continues when app is relaunched.
+    private static func downloadBackground(
+        with config: DownloadConfig,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> Int64 {
+        guard let bgId = config.backgroundIdentifier ?? backgroundSessionIdentifier as String? else {
+            throw ModelDownloadError.backgroundSessionNotFound
+        }
+
+        let partURL = config.destination.appendingPathExtension("part")
+        let delegate = BackgroundDownloadDelegate(
+            url: config.url,
+            partURL: partURL,
+            destination: config.destination,
+            expectedBytes: config.expectedBytes,
+            expectedSHA256: config.expectedSHA256,
+            onProgress: onProgress
+        )
+
+        let bgConfig = URLSessionConfiguration.background(withIdentifier: bgId)
+        bgConfig.isDiscretionary = true
+        bgConfig.sessionSendsLaunchEvents = true
+
+        let session = URLSession(configuration: bgConfig, delegate: delegate, delegateQueue: nil)
+        let task = session.downloadTask(with: config.url)
+        task.earliestBeginDate = Date()
+        task.countOfBytesClientExpectsToSend = 0
+        task.countOfBytesClientExpectsToReceive = config.expectedBytes
+        task.resume()
+
+        return try await delegate.waitForCompletion()
+    }
+
+    /// Create a background download task that can be resumed later.
+    /// Returns the task identifier for tracking.
+    static func createBackgroundDownloadTask(
+        for url: URL,
+        to destination: URL,
+        expectedBytes: Int64,
+        expectedSHA256: String
+    ) -> URLSessionDownloadTask {
+        let bgConfig = URLSessionConfiguration.background(withIdentifier: backgroundSessionIdentifier)
+        bgConfig.isDiscretionary = true
+        bgConfig.sessionSendsLaunchEvents = true
+        let session = URLSession(configuration: bgConfig, delegate: nil, delegateQueue: nil)
+        let task = session.downloadTask(with: url)
+        task.earliestBeginDate = Date()
+        return task
     }
 }
 
@@ -296,5 +422,154 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
         defer { try? handle.close() }
         guard let data = try? handle.read(upToCount: 4), data.count == 4 else { return false }
         return data == Data([0x47, 0x47, 0x55, 0x46]) // "GGUF"
+    }
+}
+
+/// Delegate for background downloads using URLSessionDownloadDelegate.
+/// Handles completion events and file validation.
+private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let url: URL
+    private let partURL: URL
+    private let destination: URL
+    private let expectedBytes: Int64
+    private let expectedSHA256: String
+    private let onProgress: @Sendable (Double) -> Void
+
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Int64, Error>?
+    private var finished = false
+    private var hasher = SHA256()
+    private var received: Int64 = 0
+    private var lastProgressAt = Date.distantPast
+    private var startTime: Date?
+
+    init(
+        url: URL,
+        partURL: URL,
+        destination: URL,
+        expectedBytes: Int64,
+        expectedSHA256: String,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) {
+        self.url = url
+        self.partURL = partURL
+        self.destination = destination
+        self.expectedBytes = expectedBytes
+        self.expectedSHA256 = expectedSHA256
+        self.onProgress = onProgress
+        super.init()
+    }
+
+    func waitForCompletion() async throws -> Int64 {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int64, Error>) in
+                self.lock.lock()
+                self.continuation = continuation
+                self.startTime = Date()
+                self.lock.unlock()
+            }
+        } onCancel: {
+            // Background tasks can't be easily cancelled once started
+        }
+    }
+
+    // MARK: URLSessionDownloadDelegate
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        guard !finished else { return }
+
+        do {
+            let manager = FileManager.default
+            try manager.createDirectory(at: partURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+            // Move the downloaded file to our .part location
+            if manager.fileExists(atPath: partURL.path) {
+                try manager.removeItem(at: partURL)
+            }
+            try manager.moveItem(at: location, to: partURL)
+
+            // Validate the downloaded file
+            let fileHandle = try FileHandle(forReadingFrom: partURL)
+            defer { try? fileHandle.close() }
+
+            var buffer = Data()
+            while let chunk = try fileHandle.read(upToCount: 8192), !chunk.isEmpty {
+                buffer.append(chunk)
+                hasher.update(data: chunk)
+                received += Int64(chunk.count)
+
+                // Throttle progress updates
+                let now = Date()
+                if now.timeIntervalSince(lastProgressAt) >= 0.5 {
+                    lastProgressAt = now
+                    let fraction = expectedBytes > 0 ? min(1.0, Double(received) / Double(expectedBytes)) : 0
+                    onProgress(fraction)
+                }
+            }
+
+            let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+            if !expectedSHA256.isEmpty && digest.lowercased() != expectedSHA256.lowercased() {
+                finish(with: ModelDownloadError.checksumMismatch(expected: expectedSHA256, actual: digest))
+                return
+            }
+
+            guard Self.hasGGUFMagic(at: partURL) else {
+                finish(with: ModelDownloadError.invalidModelFile)
+                return
+            }
+
+            // Move to final destination
+            if manager.fileExists(atPath: destination.path) {
+                try manager.removeItem(at: destination)
+            }
+            try manager.moveItem(at: partURL, to: destination)
+
+            finish(with: nil, bytesReceived: received)
+        } catch {
+            finish(with: ModelDownloadError.fileWrite(error.localizedDescription))
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        received = totalBytesWritten
+        let now = Date()
+        if now.timeIntervalSince(lastProgressAt) >= 0.5 {
+            lastProgressAt = now
+            let fraction = totalBytesExpectedToWrite > 0 ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : 0
+            onProgress(fraction)
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if finished { return }
+        if let error = error {
+            if (error as? URLError)?.code == .cancelled {
+                finish(with: CancellationError())
+            } else {
+                finish(with: ModelDownloadError.transport(error.localizedDescription))
+            }
+        }
+        // Successful completion handled in didFinishDownloadingTo
+    }
+
+    private func finish(with error: Error?, bytesReceived: Int64 = 0) {
+        lock.lock()
+        if finished {
+            lock.unlock()
+            return
+        }
+        finished = true
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+
+        session?.invalidateAndCancel()
+
+        if let error {
+            continuation?.resume(throwing: error)
+        } else {
+            onProgress(1.0)
+            continuation?.resume(returning: bytesReceived > 0 ? bytesReceived : received)
+        }
     }
 }

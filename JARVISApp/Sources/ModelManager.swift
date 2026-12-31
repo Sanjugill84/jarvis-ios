@@ -150,7 +150,7 @@ final class ModelManager: ObservableObject {
     // MARK: - Catalog downloads
 
     @discardableResult
-    func downloadCatalogModel(_ catalogModel: CatalogModel) async throws -> ModelInfo {
+    func downloadCatalogModel(_ catalogModel: CatalogModel, useBackgroundSession: Bool = false) async throws -> ModelInfo {
         if downloadsInProgress[catalogModel.id] != nil {
             throw ModelError.downloadInProgress
         }
@@ -173,12 +173,19 @@ final class ModelManager: ObservableObject {
         downloadsInProgress[catalogModel.id] = 0.0
         downloadErrors[catalogModel.id] = nil
 
+        let bgIdentifier = useBackgroundSession ? "com.sanju.jarvis.agi.model-download.\(catalogModel.id)" : nil
+        let config = DownloadConfig(
+            url: url,
+            destination: destination,
+            expectedBytes: catalogModel.sizeBytes,
+            expectedSHA256: catalogModel.sha256,
+            useBackgroundSession: useBackgroundSession,
+            backgroundIdentifier: bgIdentifier
+        )
+
         do {
             _ = try await ModelDownloader.download(
-                from: url,
-                to: destination,
-                expectedBytes: catalogModel.sizeBytes,
-                expectedSHA256: catalogModel.sha256,
+                with: config,
                 onProgress: { [weak self] progress in
                     Task { @MainActor [weak self] in
                         guard let self, self.downloadsInProgress[catalogModel.id] != nil else { return }

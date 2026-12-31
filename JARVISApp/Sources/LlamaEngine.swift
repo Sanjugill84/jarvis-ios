@@ -14,12 +14,19 @@ public struct LoadedModelSummary: Sendable, Equatable {
     public let gpuOffloadSupported: Bool
     public let loadTimeMs: Double
     public let isQwen35: Bool
+    public let isThinkingEnabled: Bool
+    public let gpuLayers: Int
+    public let threads: Int
+    public let batchSize: Int
+    public var tokensPerSecond: Double? = nil
 }
 
 /// Streaming output from one inference round.
 public enum GenerationEvent: Sendable {
     case delta(String)
     case stats(GenerationStats)
+    case thinkingStart
+    case thinkingEnd
 }
 
 /// Errors reported by `LlamaEngine`.
@@ -28,6 +35,8 @@ public enum LlamaEngineError: Error, LocalizedError {
     case noMessages
     case promptTooLong(tokens: Int, limit: Int)
     case samplerInitFailed
+    case gpuNotAvailable
+    case contextCreationFailed(reason: String)
 
     public var errorDescription: String? {
         switch self {
@@ -39,8 +48,42 @@ public enum LlamaEngineError: Error, LocalizedError {
             return "Conversation is too long for the context window (\(tokens) tokens; limit \(limit)). Shorten your message or raise Context Length in Settings."
         case .samplerInitFailed:
             return "Could not initialize the sampler."
+        case .gpuNotAvailable:
+            return "Metal GPU offload requested but not available on this device."
+        case .contextCreationFailed(let reason):
+            return "Failed to create inference context: \(reason)"
         }
     }
+}
+
+/// Configuration for model loading.
+public struct ModelLoadConfig: Sendable, Equatable {
+    public let contextLength: Int
+    public let gpuLayers: Int          // -1 = all, 0 = CPU only, >0 = specific layers
+    public let threads: Int
+    public let batchSize: Int
+    public let useFlashAttention: Bool
+    public let enableThinking: Bool
+
+    public init(
+        contextLength: Int = 4096,
+        gpuLayers: Int = -1,
+        threads: Int = 0,      // 0 = auto
+        batchSize: Int = 512,
+        useFlashAttention: Bool = true,
+        enableThinking: Bool = false
+    ) {
+        self.contextLength = contextLength
+        self.gpuLayers = gpuLayers
+        self.threads = threads
+        self.batchSize = batchSize
+        self.useFlashAttention = useFlashAttention
+        self.enableThinking = enableThinking
+    }
+
+    public static let `default` = ModelLoadConfig()
+    public static let cpuOnly = ModelLoadConfig(gpuLayers: 0)
+    public static let maxPerformance = ModelLoadConfig(gpuLayers: -1, useFlashAttention: true)
 }
 
 /// Actor that owns the llama.cpp model + context and performs all local generation.
@@ -52,8 +95,7 @@ public actor LlamaEngine {
     private var context: LLMContext?
     private var summary: LoadedModelSummary?
     private var loadedPath: String?
-    private var loadedContextRequest: Int?
-    private var loadedThreads: Int?
+    private var loadedConfig: ModelLoadConfig?
     private var didInitBackend = false
 
     private init() {}
@@ -68,15 +110,27 @@ public actor LlamaEngine {
         summary
     }
 
-    /// Load a GGUF model and create a fresh context. Reuses the current model if the
-    /// path, requested context length, and thread count are unchanged.
-    public func load(path: String, contextLength: Int) throws -> LoadedModelSummary {
-        let threads = Self.recommendedThreadCount()
+    /// Current GPU offload status.
+    public var isUsingGPU: Bool {
+        guard let summary else { return false }
+        return summary.gpuLayers > 0
+    }
+
+    /// Load a GGUF model and create a fresh context with the given config.
+    public func load(path: String, config: ModelLoadConfig = .default) throws -> LoadedModelSummary {
+        let threads = config.threads > 0 ? config.threads : Self.recommendedThreadCount()
+        let gpuLayers = config.gpuLayers
+        let useGPU = gpuLayers != 0
+
+        // Check if we can reuse the current model
         if let summary,
            context != nil,
            loadedPath == path,
-           loadedContextRequest == contextLength,
-           loadedThreads == threads {
+           loadedConfig?.contextLength == config.contextLength,
+           loadedConfig?.gpuLayers == gpuLayers,
+           loadedConfig?.threads == threads,
+           loadedConfig?.batchSize == config.batchSize,
+           loadedConfig?.useFlashAttention == config.useFlashAttention {
             return summary
         }
 
@@ -88,18 +142,45 @@ public actor LlamaEngine {
         unloadLocked()
         let start = Date()
 
-        let loadedModel = try LLMModel(path: path)
+        // Load model with GPU offload
+        let loadedModel = try LLMModel(path: path, gpuLayers: gpuLayers)
         let loadedContext: LLMContext
+
         do {
-            loadedContext = try LLMContext(model: loadedModel, nCtx: contextLength, threads: threads)
+            loadedContext = try LLMContext(
+                model: loadedModel,
+                nCtx: config.contextLength,
+                threads: threads,
+                batchSize: config.batchSize,
+                useFlashAttention: config.useFlashAttention
+            )
         } catch {
-            // Memory pressure: retry once with a smaller context before failing.
-            let fallbackContext = min(contextLength, 2048)
-            if fallbackContext < contextLength,
-               let retry = try? LLMContext(model: loadedModel, nCtx: fallbackContext, threads: threads) {
-                loadedContext = retry
+            // Memory pressure: retry with CPU only if GPU was requested
+            if useGPU {
+                let fallbackModel = try LLMModel(path: path, gpuLayers: 0)
+                let fallbackContext = try LLMContext(
+                    model: fallbackModel,
+                    nCtx: min(config.contextLength, 2048),
+                    threads: threads,
+                    batchSize: min(config.batchSize, 256),
+                    useFlashAttention: false
+                )
+                loadedContext = fallbackContext
             } else {
-                throw error
+                // Retry with smaller context
+                let fallbackContext = min(config.contextLength, 2048)
+                if fallbackContext < config.contextLength,
+                   let retry = try? LLMContext(
+                    model: loadedModel,
+                    nCtx: fallbackContext,
+                    threads: threads,
+                    batchSize: config.batchSize,
+                    useFlashAttention: config.useFlashAttention
+                ) {
+                    loadedContext = retry
+                } else {
+                    throw error
+                }
             }
         }
 
@@ -116,16 +197,32 @@ public actor LlamaEngine {
             modelSizeBytes: metadata.modelSizeBytes,
             gpuOffloadSupported: metadata.gpuOffloadSupported,
             loadTimeMs: elapsedMs,
-            isQwen35: metadata.isQwen35
+            isQwen35: metadata.isQwen35,
+            isThinkingEnabled: config.enableThinking,
+            gpuLayers: useGPU ? max(1, gpuLayers) : 0,
+            threads: threads,
+            batchSize: config.batchSize
         )
 
         self.model = loadedModel
         self.context = loadedContext
         self.summary = newSummary
         self.loadedPath = path
-        self.loadedContextRequest = contextLength
-        self.loadedThreads = threads
+        self.loadedConfig = config
         return newSummary
+    }
+
+    /// Load with simple parameters (backward compatibility).
+    public func load(path: String, contextLength: Int) throws -> LoadedModelSummary {
+        let config = ModelLoadConfig(
+            contextLength: contextLength,
+            gpuLayers: -1,
+            threads: 0,
+            batchSize: 512,
+            useFlashAttention: true,
+            enableThinking: false
+        )
+        return try load(path: path, config: config)
     }
 
     /// Unload the current model and context, freeing memory.
@@ -138,13 +235,10 @@ public actor LlamaEngine {
         model = nil
         summary = nil
         loadedPath = nil
-        loadedContextRequest = nil
-        loadedThreads = nil
+        loadedConfig = nil
     }
 
     /// Stream generation events for a formatted conversation.
-    /// The returned stream owns a cancellable task; cancelling the consumer
-    /// (or dropping the stream) cancels decoding at the next token boundary.
     public nonisolated func stream(messages: [ChatMessage], options: SamplingOptions) -> AsyncThrowingStream<GenerationEvent, Error> {
         let (stream, continuation) = AsyncThrowingStream<GenerationEvent, Error>.makeStream()
         let engine = self
@@ -186,12 +280,15 @@ public actor LlamaEngine {
         let reserve = min(max(64, options.maxTokens), max(64, nCtx / 2))
         let maxPromptTokens = max(256, nCtx - reserve)
 
+        // For Qwen3.5 with tool calling, disable thinking to avoid tool calls inside thinking blocks
+        let enableThinking = options.enableThinking && !(summary?.isQwen35 == true && hasToolsInPrompt(messages))
+
         let promptTokens = try preparePrompt(
             model: model,
             context: context,
             messages: messages,
             maxPromptTokens: maxPromptTokens,
-            enableThinking: options.enableThinking
+            enableThinking: enableThinking
         )
         let maxNewTokens = min(max(1, options.maxTokens), max(1, nCtx - promptTokens.count))
 
@@ -208,6 +305,7 @@ public actor LlamaEngine {
         let decodeStart = Date()
         var generated = 0
         var pendingBytes = Data()
+        var thinkingEmitted = false
 
         do {
             while generated < maxNewTokens {
@@ -221,7 +319,25 @@ public actor LlamaEngine {
                 if !piece.isEmpty {
                     pendingBytes.append(piece)
                     if let text = Self.decodeUTF8Progressively(&pendingBytes), !text.isEmpty {
-                        continuation.yield(.delta(text))
+                        // Detect thinking block boundaries for Qwen3.5
+                        if summary?.isQwen35 == true {
+                            if text.contains("<think>") && !thinkingEmitted {
+                                thinkingEmitted = true
+                                continuation.yield(.thinkingStart)
+                                // Strip the thinking tag from output
+                                let cleanText = text.replacingOccurrences(of: "<think>", with: "")
+                                if !cleanText.isEmpty { continuation.yield(.delta(cleanText)) }
+                            } else if text.contains("</think>") && thinkingEmitted {
+                                thinkingEmitted = false
+                                continuation.yield(.thinkingEnd)
+                                let cleanText = text.replacingOccurrences(of: "</think>", with: "")
+                                if !cleanText.isEmpty { continuation.yield(.delta(cleanText)) }
+                            } else {
+                                continuation.yield(.delta(text))
+                            }
+                        } else {
+                            continuation.yield(.delta(text))
+                        }
                     }
                 }
 
@@ -254,6 +370,11 @@ public actor LlamaEngine {
             prefillSeconds: prefillSeconds,
             decodeSeconds: decodeSeconds
         )))
+    }
+
+    private func hasToolsInPrompt(_ messages: [ChatMessage]) -> Bool {
+        // Check if system prompt contains tool definitions
+        return messages.contains { $0.role == "system" && ($0.content.contains("tool") || $0.content.contains("function")) }
     }
 
     private func preparePrompt(
@@ -340,5 +461,42 @@ public actor LlamaEngine {
             return text
         }
         return nil
+    }
+
+    /// Quick benchmark: run a short generation and return tokens/sec.
+    public func benchmark(tokens: Int = 64) async -> Double? {
+        guard isLoaded, let model, let context else { return nil }
+        let testMessages = [ChatMessage(role: "user", content: "Count from 1 to 20.")]
+        let options = SamplingOptions(temperature: 0.0, maxTokens: tokens, enableThinking: false)
+
+        let start = Date()
+        var generated = 0
+        do {
+            let promptTokens = try preparePrompt(
+                model: model,
+                context: context,
+                messages: testMessages,
+                maxPromptTokens: context.contextLength - tokens,
+                enableThinking: false
+            )
+            try context.decode(tokens: promptTokens)
+
+            let nVocab = Int(llama_vocab_n_tokens(context.vocab))
+            guard let sampler = LLMSamplerChain(nVocab: nVocab, options: options) else { return nil }
+
+            while generated < tokens {
+                if Task.isCancelled { return nil }
+                let token = sampler.sample(context: context)
+                if context.isEndOfGeneration(token) { break }
+                generated += 1
+                if generated < tokens {
+                    try context.decode(tokens: [token])
+                }
+            }
+        } catch {
+            return nil
+        }
+        let elapsed = Date().timeIntervalSince(start)
+        return elapsed > 0 ? Double(generated) / elapsed : nil
     }
 }

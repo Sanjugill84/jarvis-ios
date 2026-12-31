@@ -155,6 +155,15 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Data Management") {
+                NavigationLink("Export Conversations") {
+                    ExportConversationsView()
+                }
+                NavigationLink("Import Conversations") {
+                    ImportConversationsView()
+                }
+            }
+
             Section("Danger Zone") {
                 Button("Reset All Settings", role: .destructive) {
                     InferenceSettings.shared.resetToDefaults()
@@ -387,4 +396,279 @@ struct SystemPromptView: View {
             }
         }
     }
+}
+
+// MARK: - Export Conversations View
+
+struct ExportConversationsView: View {
+    @EnvironmentObject var appState: AppState
+    @State private var selectedFormat: MemoryManager.ExportType = .json
+    @State private var isExporting = false
+    @State private var exportError: String?
+    @State private var exportedURL: URL?
+    @State private var showingShareSheet = false
+
+    var body: some View {
+        Form {
+            Section("Format") {
+                Picker("Export Format", selection: $selectedFormat) {
+                    ForEach(MemoryManager.ExportType.allCases) { format in
+                        Text(format.rawValue).tag(format)
+                    }
+                }
+                .pickerStyle(.segmented)
+
+                Text(formatDescription)
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+            }
+
+            Section("Preview") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(appState.conversations.count) conversations")
+                    Text("\(totalMessages) messages")
+                    if let oldest = appState.conversations.last?.createdAt {
+                        Text("Oldest: \(DateFormatter.short.string(from: oldest))")
+                    }
+                }
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            }
+
+            Section {
+                Button {
+                    export()
+                } label: {
+                    HStack {
+                        if isExporting {
+                            ProgressView().scaleEffect(0.8)
+                        } else {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        Text(isExporting ? "Exporting..." : "Export & Share")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(isExporting || appState.conversations.isEmpty)
+            }
+
+            if let url = exportedURL {
+                Section("Exported File") {
+                    HStack {
+                        Image(systemName: selectedFormat == .json ? "doc.text" : "doc.plaintext")
+                            .foregroundColor(Color.jarvisCyan)
+                        VStack(alignment: .leading) {
+                            Text(url.lastPathComponent)
+                                .font(JARVISFont.caption)
+                            Text("\(ByteCountFormatter.string(fromByteCount: (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0, countStyle: .file))")
+                                .font(JARVISFont.caption2)
+                                .foregroundColor(Color.jarvisTextSecondary)
+                        }
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { showingShareSheet = true }
+                }
+            }
+        }
+        .navigationTitle("Export Conversations")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .alert("Export Error", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+            Button("OK") { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
+        }
+        .sheet(isPresented: $showingShareSheet) {
+            if let url = exportedURL {
+                ShareSheet(items: [url])
+            }
+        }
+    }
+
+    private var formatDescription: String {
+        switch selectedFormat {
+        case .json:
+            return "Full fidelity export with all metadata. Best for backups and importing to another device."
+        case .markdown:
+            return "Human-readable format. Good for reading, archiving, or sharing with non-technical users."
+        }
+    }
+
+    private var totalMessages: Int {
+        appState.conversations.reduce(0) { $0 + $1.messages.count }
+    }
+
+    private func export() {
+        guard !appState.conversations.isEmpty else { return }
+        isExporting = true
+        exportError = nil
+
+        Task {
+            do {
+                let tempDir = FileManager.default.temporaryDirectory
+                let fileName = "jarvis-conversations-\(DateFormatter.iso8601FileName.string(from: Date())).\(selectedFormat.fileExtension)"
+                let url = tempDir.appendingPathComponent(fileName)
+
+                if selectedFormat == .json {
+                    try appState.memoryManager.exportConversations(to: url)
+                } else {
+                    try appState.memoryManager.exportConversationsMarkdown(to: url)
+                }
+
+                await MainActor.run {
+                    exportedURL = url
+                    isExporting = false
+                    showingShareSheet = true
+                }
+            } catch {
+                await MainActor.run {
+                    exportError = error.localizedDescription
+                    isExporting = false
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Import Conversations View
+
+struct ImportConversationsView: View {
+    @EnvironmentObject var appState: AppState
+    @State private var mergeMode = true
+    @State private var isImporting = false
+    @State private var importError: String?
+    @State private var importedCount = 0
+    @State private var showingFileImporter = false
+
+    var body: some View {
+        Form {
+            Section("Import Options") {
+                Toggle("Merge with existing", isOn: $mergeMode)
+                Text(mergeMode ? "Add new conversations, keep existing ones." : "Replace all conversations with imported data.")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+
+                Text("Supported formats: JSON (full fidelity) and Markdown (limited metadata).")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+            }
+
+            Section("Current Data") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(appState.conversations.count) conversations")
+                    Text("\(appState.conversations.reduce(0) { $0 + $1.messages.count }) messages")
+                }
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            }
+
+            Section {
+                Button {
+                    showingFileImporter = true
+                } label: {
+                    HStack {
+                        if isImporting {
+                            ProgressView().scaleEffect(0.8)
+                        } else {
+                            Image(systemName: "square.and.arrow.down")
+                        }
+                        Text(isImporting ? "Importing..." : "Select File to Import")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(isImporting)
+            }
+
+            if importedCount > 0 {
+                Section("Result") {
+                    HStack {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(Color.jarvisOnline)
+                        Text("Imported \(importedCount) conversation\(importedCount == 1 ? "" : "s")")
+                    }
+                }
+            }
+        }
+        .navigationTitle("Import Conversations")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .alert("Import Error", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+            Button("OK") { importError = nil }
+        } message: {
+            Text(importError ?? "")
+        }
+        .fileImporter(
+            isPresented: $showingFileImporter,
+            allowedContentTypes: [.json, .plainText],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                importFile(url)
+            }
+        }
+    }
+
+    private func importFile(_ url: URL) {
+        isImporting = true
+        importError = nil
+        importedCount = 0
+
+        Task {
+            do {
+                let count = try appState.memoryManager.importConversations(from: url, merge: mergeMode)
+                await MainActor.run {
+                    importedCount = count
+                    isImporting = false
+                    appState.conversations = appState.memoryManager.allConversations
+                }
+            } catch {
+                await MainActor.run {
+                    importError = error.localizedDescription
+                    isImporting = false
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Share Sheet
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+// MARK: - DateFormatter Extensions
+
+private extension DateFormatter {
+    static let iso8601: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSSZZZZZ"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter
+    }()
+
+    static let iso8601FileName: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter
+    }()
+
+    static let short: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
 }
