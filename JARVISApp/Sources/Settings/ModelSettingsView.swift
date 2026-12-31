@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Inference
 
 /// Per-model configuration settings.
 @MainActor
