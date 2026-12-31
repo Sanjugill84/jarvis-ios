@@ -20,8 +20,6 @@ import UIKit
 #endif
 
 // ExportFormat is defined in ExportManager
-// Disambiguate KeychainManager (Data.KeychainManager vs HuggingFaceClient.KeychainManager)
-typealias BackupKeychainManager = KeychainManager
 
 // MARK: - Backup Types
 
@@ -168,7 +166,7 @@ public final class BackupManager: ObservableObject, Sendable {
     private let conversationStore = ConversationStore.shared
     private let benchmarkStore = BenchmarkStore.shared
     private let settingsStore = SettingsStore.shared
-    private let keychainManager = BackupKeychainManager.shared
+    private let keychainManager = KeychainManager.shared
     private let exportManager = ExportManager.shared
     private let logger = Logger(subsystem: "com.jarvis.app", category: "BackupManager")
     

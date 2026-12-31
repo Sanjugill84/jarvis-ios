@@ -158,8 +158,8 @@ public final class MessageRecord: Identifiable, Sendable {
     public var isBookmarked: Bool
     public var reactions: [String]        // e.g., "👍", "👎", "❤️"
     
-    // Parent conversation (inverse relationship)
-    @Relationship(deleteRule: .nullify, inverse: \ConversationRecord.messages)
+    // Parent conversation (no inverse to avoid circular reference)
+    @Relationship(deleteRule: .nullify)
     public var conversation: ConversationRecord?
     
     public init(

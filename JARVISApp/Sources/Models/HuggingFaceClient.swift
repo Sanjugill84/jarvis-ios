@@ -223,7 +223,7 @@ public final class HuggingFaceClient: ObservableObject, Sendable {
     private let hfHubURL = "https://huggingface.co"
     private let session: URLSession
     private let rateLimiter = RateLimiter()
-    private let keychain = KeychainManager.shared
+    private let keychain = HuggingFaceKeychainManager.shared
 
     // MARK: Published State
 
@@ -646,8 +646,8 @@ extension QuantizationFormat {
 // MARK: - Keychain Manager (simplified for HF token)
 
 @MainActor
-public final class KeychainManager: ObservableObject, Sendable {
-    public static let shared = KeychainManager()
+public final class HuggingFaceKeychainManager: ObservableObject, Sendable {
+    public static let shared = HuggingFaceKeychainManager()
 
     private let service = "com.sanju.jarvis.hf"
     private let tokenAccount = "hf_token"

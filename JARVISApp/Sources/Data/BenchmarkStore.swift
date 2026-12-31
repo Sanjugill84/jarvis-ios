@@ -13,9 +13,6 @@ import Foundation
 import SwiftData
 import os.log
 
-// Disambiguate BenchmarkMode (BenchmarkStore.BenchmarkMode vs BenchmarkEngine.BenchmarkMode)
-typealias StoreBenchmarkMode = BenchmarkMode
-
 // MARK: - Benchmark Schema
 
 /// SwiftData model for a benchmark run with full metrics.
@@ -670,7 +667,7 @@ public struct BenchmarkExport: Codable, Sendable {
     public let cpuThreads: Int
     public let speculativeDecoding: Bool
     public let draftModelId: String?
-    public let benchmarkMode: StoreBenchmarkMode
+    public let benchmarkMode: BenchmarkMode
     public let promptTokens: Int
     public let generationTokens: Int
     public let numRuns: Int

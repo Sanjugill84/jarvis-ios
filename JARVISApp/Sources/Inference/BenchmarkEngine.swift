@@ -46,7 +46,7 @@ public enum BenchmarkType: String, CaseIterable, Sendable, Codable {
 }
 
 /// Benchmark mode determining intensity and duration.
-public enum BenchmarkMode: String, CaseIterable, Sendable, Codable {
+public enum EngineBenchmarkMode: String, CaseIterable, Sendable, Codable {
     case quick = "quick"
     case standard = "standard"
     case sustained = "sustained"
@@ -103,7 +103,7 @@ public enum BenchmarkMode: String, CaseIterable, Sendable, Codable {
 /// Configuration for a benchmark run.
 public struct BenchmarkConfig: Sendable, Codable, Equatable {
     public let type: BenchmarkType
-    public let mode: BenchmarkMode
+    public let mode: EngineBenchmarkMode
     public let modelId: String
     public let modelName: String
     public let quantization: String?
@@ -117,7 +117,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
 
     public init(
         type: BenchmarkType = .comprehensive,
-        mode: BenchmarkMode = .standard,
+        mode: EngineBenchmarkMode = .standard,
         modelId: String,
         modelName: String,
         quantization: String? = nil,
@@ -619,7 +619,7 @@ public final class BenchmarkEngine: ObservableObject {
     public func compareModels(
         modelA: ModelInfo,
         modelB: ModelInfo,
-        mode: BenchmarkMode = .standard
+        mode: EngineBenchmarkMode = .standard
     ) async -> (BenchmarkResult, BenchmarkResult) {
         async let resultA = runBenchmark(BenchmarkConfig.default(for: modelA).with(mode: mode))
         async let resultB = runBenchmark(BenchmarkConfig.default(for: modelB).with(mode: mode))
@@ -988,7 +988,7 @@ public enum LeaderboardError: Error, LocalizedError, Sendable {
 extension BenchmarkConfig {
     public func with(
         type: BenchmarkType? = nil,
-        mode: BenchmarkMode? = nil,
+        mode: EngineBenchmarkMode? = nil,
         modelId: String? = nil,
         modelName: String? = nil,
         quantization: String? = nil,

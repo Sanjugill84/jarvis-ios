@@ -959,12 +959,6 @@ fileprivate struct StreamingToolFilter {
     }
 }
 
-// MARK: - Loaded Model Summary (forward declaration)
-
-/// Summary of a loaded model (defined in LlamaEngine, re-exported here).
-public typealias LoadedModelSummary = LoadedModelSummary
-public typealias LoadedModel = LoadedModelSummary
-
 // MARK: - Imports for LlamaEngine extensions
 
 import LlamaSwift
