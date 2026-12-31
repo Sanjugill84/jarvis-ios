@@ -1132,32 +1132,32 @@ struct ModelComparisonView: View {
         }
         .background(Color.jarvisBackground.ignoresSafeArea())
     }
+}
+
+struct ComparisonRow: View {
+    let label: String
+    let values: [String]
     
-    struct ComparisonRow: View {
-        let label: String
-        let values: [String]
-        
-        var body: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(label)
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextSecondary)
-                
-                HStack {
-                    ForEach(values.indices, id: \.self) { i in
-                        Text(values[i])
-                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundColor(Color.jarvisTextPrimary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.vertical, 8)
-                            .background(Color.jarvisSurfaceElevated)
-                            .cornerRadius(8)
-                    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            
+            HStack {
+                ForEach(values.indices, id: \.self) { i in
+                    Text(values[i])
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundColor(Color.jarvisTextPrimary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 8)
+                        .background(Color.jarvisSurfaceElevated)
+                        .cornerRadius(8)
                 }
             }
-            .padding(12)
-            .glassPanel(cornerRadius: 12)
         }
+        .padding(12)
+        .glassPanel(cornerRadius: 12)
     }
 }
 
