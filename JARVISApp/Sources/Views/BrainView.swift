@@ -165,17 +165,17 @@ struct BrainView: View {
             }
             .sheet(isPresented: $showingModelDetail) {
                 if let model = selectedCatalogModel {
-                    ModelDetailView(catalogModel: model, appState: appState)
+                    ModelDetailView(catalogModel: model)
                 }
             }
             .sheet(isPresented: $showingComparison) {
-                ModelComparisonView(selectedModels: modelsToCompare, appState: appState)
+                ModelComparisonView(selectedModels: modelsToCompare)
             }
             .sheet(isPresented: $showingExportSheet) {
-                ModelExportView(appState: appState)
+                ModelExportView()
             }
             .sheet(isPresented: $showingStorageCleanup) {
-                StorageCleanupView(appState: appState)
+                StorageCleanupView()
             }
             .sheet(isPresented: $showingDownloadQueue) {
                 DownloadQueueView(downloadQueue: $downloadQueue)
@@ -778,13 +778,17 @@ struct BrainView: View {
             await MainActor.run {
                 isRunningDiagnostics = false
                 if let tps = result {
+                    // Try to find quantization from catalog model
+                    let quantization = appState.currentModel.flatMap { model in
+                        ModelCatalog.models.first { $0.name == model.name }?.quantization
+                    } ?? "Unknown"
                     let record = BenchmarkRecord(
                         timestamp: Date(),
                         modelName: appState.currentModel?.name ?? "Unknown",
                         tokensPerSecond: tps,
                         latencyMs: appState.inferenceManager.inferenceLatencyMs,
                         contextLength: effectiveContextLength,
-                        quantization: appState.currentModel?.quantization ?? "Unknown"
+                        quantization: quantization
                     )
                     benchmarkHistory.insert(record, at: 0)
                     if benchmarkHistory.count > 50 {
@@ -1059,6 +1063,366 @@ struct ModelDetailView: View {
     }
 }
 
+// MARK: - Missing Supporting Views for BrainView
+
+struct ModelStatusButton: View {
+    let isLoaded: Bool
+    let modelName: String
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isLoaded ? Color.jarvisOnline : Color.jarvisOffline)
+                    .frame(width: 8, height: 8)
+                Text(modelName)
+                    .font(JARVISFont.caption.weight(.medium))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.jarvisSurfaceElevated)
+            .cornerRadius(8)
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+}
+
+struct ModelStatusTile: View {
+    let name: String
+    let format: String
+    let size: String
+    let isLoaded: Bool
+    let context: Int
+    let supportsTools: Bool
+    let color: Color
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(JARVISFont.headline)
+                        .foregroundColor(Color.jarvisTextPrimary)
+                    HStack(spacing: 12) {
+                        Label(format, systemImage: "doc.text")
+                        Label(size, systemImage: "memorychip")
+                        Label("\(context) ctx", systemImage: "text.alignleft")
+                    }
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+                }
+                Spacer()
+                Circle()
+                    .fill(isLoaded ? color : Color.jarvisOffline)
+                    .frame(width: 10, height: 10)
+            }
+            
+            if supportsTools {
+                Label("Supports tool calling", systemImage: "wrench.and.screwdriver")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTeal)
+            }
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct RuntimeRow: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Spacer()
+            Text(value)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundColor(Color.jarvisTextPrimary)
+        }
+    }
+}
+
+struct EmptyModelTile: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "brain.head.profile")
+                .font(.system(size: 32))
+                .foregroundColor(Color.jarvisTextTertiary)
+            Text("No Model Loaded")
+                .font(JARVISFont.headline)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Text("Select a model from the catalog or installed models below")
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextTertiary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct CatalogModelRow: View {
+    let catalogModel: CatalogModel
+    let isDownloaded: Bool
+    let isDownloading: Bool
+    let progress: Double
+    let error: String?
+    let onDownload: () -> Void
+    let onClearError: () -> Void
+    let onDetail: () -> Void
+    let onCompare: () -> Void
+    let isSelectedForCompare: Bool
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                // Compare checkbox
+                Button(action: onCompare) {
+                    Image(systemName: isSelectedForCompare ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 20))
+                        .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
+                }
+                .buttonStyle(PlainButtonStyle())
+                
+                // Model info
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(catalogModel.name)
+                            .font(JARVISFont.body.weight(.medium))
+                            .foregroundColor(Color.jarvisTextPrimary)
+                        if let badge = catalogModel.badge {
+                            Text(badge)
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(Color.jarvisBackground)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(catalogModel.isRecommended ? Color.jarvisCyan : Color.jarvisTeal)
+                                .cornerRadius(4)
+                        }
+                        if catalogModel.isRecommended {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color.jarvisAmber)
+                        }
+                    }
+                    Text("\(catalogModel.family) · \(catalogModel.quantization) · \(catalogModel.formattedSize)")
+                        .font(JARVISFont.caption2)
+                        .foregroundColor(Color.jarvisTextSecondary)
+                }
+                
+                Spacer()
+                
+                // Status / Actions
+                if isDownloaded {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundColor(Color.jarvisOnline)
+                } else if isDownloading {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        ProgressView(value: progress)
+                            .frame(width: 80)
+                            .tint(Color.jarvisCyan)
+                        Text("\(Int(progress * 100))%")
+                            .font(JARVISFont.caption2.monospaced())
+                            .foregroundColor(Color.jarvisTextSecondary)
+                    }
+                } else if let error = error {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisAmber)
+                        Button("Clear", action: onClearError)
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisCyan)
+                    }
+                } else {
+                    Button(action: onDownload) {
+                        Label("Download", systemImage: "arrow.down.circle")
+                            .font(JARVISFont.caption.weight(.medium))
+                            .foregroundColor(Color.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.jarvisCyan)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+                
+                // Detail button
+                Button(action: onDetail) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 18))
+                        .foregroundColor(Color.jarvisTextTertiary)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+            
+            // Progress bar for downloading
+            if isDownloading {
+                ProgressView(value: progress)
+                    .tint(Color.jarvisCyan)
+            }
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct LocalModelRow: View {
+    let model: ModelInfo
+    let isSelected: Bool
+    let isLoaded: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+    let onExport: () -> Void
+    let onCompare: () -> Void
+    let isSelectedForCompare: Bool
+    
+    var body: some View {
+        HStack {
+            // Compare checkbox
+            Button(action: onCompare) {
+                Image(systemName: isSelectedForCompare ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 20))
+                    .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
+            }
+            .buttonStyle(PlainButtonStyle())
+            
+            // Selection indicator
+            if isSelected {
+                Circle()
+                    .fill(Color.jarvisCyan)
+                    .frame(width: 10, height: 10)
+            } else {
+                Circle()
+                    .stroke(Color.jarvisTextTertiary, lineWidth: 1.5)
+                    .frame(width: 10, height: 10)
+            }
+            
+            // Model info
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(model.name)
+                        .font(JARVISFont.body.weight(.medium))
+                        .foregroundColor(Color.jarvisTextPrimary)
+                    if isLoaded {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(Color.jarvisOnline)
+                    }
+                }
+                HStack(spacing: 12) {
+                    Label("\(model.format.rawValue.uppercased())", systemImage: "doc.text")
+                    Label("\(String(format: "%.0f", model.sizeMB)) MB", systemImage: "memorychip")
+                    Label("\(model.contextLength) ctx", systemImage: "text.alignleft")
+                }
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            }
+            
+            Spacer()
+            
+            // Actions
+            Menu {
+                Button("Select", action: onSelect)
+                Button("Export", action: onExport)
+                Button("Compare", action: onCompare)
+                Divider()
+                Button(role: .destructive, action: onDelete) {
+                    Label("Delete", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 20))
+                    .foregroundColor(Color.jarvisTextTertiary)
+            }
+            .menuStyle(.borderlessButton)
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(isSelected ? Color.jarvisCyan : Color.clear, lineWidth: 2)
+        )
+    }
+}
+
+struct BenchmarkGrid: View {
+    let latency: Double
+    let modelLoaded: Bool
+    let tokensPerSecond: Double
+    let promptTokens: Int
+    let generatedTokens: Int
+    
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            MetricCard(label: "Latency", value: modelLoaded ? String(format: "%.0f ms", latency) : "—", icon: "speedometer", color: Color.jarvisCyan)
+            MetricCard(label: "Throughput", value: modelLoaded ? String(format: "%.1f tok/s", tokensPerSecond) : "—", icon: "chart.line.uptrend.xyaxis", color: Color.jarvisTeal)
+            MetricCard(label: "Prompt Tokens", value: "\(promptTokens)", icon: "text.bubble", color: Color.jarvisAmber)
+            MetricCard(label: "Generated", value: "\(generatedTokens)", icon: "text.bubble.fill", color: Color.jarvisGreen)
+        }
+        .padding(.horizontal, 24)
+    }
+    
+    struct MetricCard: View {
+        let label: String
+        let value: String
+        let icon: String
+        let color: Color
+        
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: icon)
+                        .font(.system(size: 16))
+                        .foregroundColor(color)
+                    Spacer()
+                }
+                Text(value)
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                Text(label)
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+            }
+            .padding(14)
+            .glassPanel(cornerRadius: 12)
+        }
+    }
+}
+
+struct ThermalBadge: View {
+    let label: String
+    let value: String
+    let color: Color
+    
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Text(value)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundColor(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(color.opacity(0.1))
+        .cornerRadius(8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(color.opacity(0.3), lineWidth: 1)
+        )
+    }
+}
+
 struct SpecRow: View {
     let label: String
     let value: String
@@ -1132,6 +1496,366 @@ struct ModelComparisonView: View {
             }
         }
         .background(Color.jarvisBackground.ignoresSafeArea())
+    }
+}
+
+// MARK: - Missing Supporting Views for BrainView
+
+struct ModelStatusButton: View {
+    let isLoaded: Bool
+    let modelName: String
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isLoaded ? Color.jarvisOnline : Color.jarvisOffline)
+                    .frame(width: 8, height: 8)
+                Text(modelName)
+                    .font(JARVISFont.caption.weight(.medium))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.jarvisSurfaceElevated)
+            .cornerRadius(8)
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+}
+
+struct ModelStatusTile: View {
+    let name: String
+    let format: String
+    let size: String
+    let isLoaded: Bool
+    let context: Int
+    let supportsTools: Bool
+    let color: Color
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(JARVISFont.headline)
+                        .foregroundColor(Color.jarvisTextPrimary)
+                    HStack(spacing: 12) {
+                        Label(format, systemImage: "doc.text")
+                        Label(size, systemImage: "memorychip")
+                        Label("\(context) ctx", systemImage: "text.alignleft")
+                    }
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+                }
+                Spacer()
+                Circle()
+                    .fill(isLoaded ? color : Color.jarvisOffline)
+                    .frame(width: 10, height: 10)
+            }
+            
+            if supportsTools {
+                Label("Supports tool calling", systemImage: "wrench.and.screwdriver")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTeal)
+            }
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct RuntimeRow: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Spacer()
+            Text(value)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundColor(Color.jarvisTextPrimary)
+        }
+    }
+}
+
+struct EmptyModelTile: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "brain.head.profile")
+                .font(.system(size: 32))
+                .foregroundColor(Color.jarvisTextTertiary)
+            Text("No Model Loaded")
+                .font(JARVISFont.headline)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Text("Select a model from the catalog or installed models below")
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextTertiary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct CatalogModelRow: View {
+    let catalogModel: CatalogModel
+    let isDownloaded: Bool
+    let isDownloading: Bool
+    let progress: Double
+    let error: String?
+    let onDownload: () -> Void
+    let onClearError: () -> Void
+    let onDetail: () -> Void
+    let onCompare: () -> Void
+    let isSelectedForCompare: Bool
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                // Compare checkbox
+                Button(action: onCompare) {
+                    Image(systemName: isSelectedForCompare ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 20))
+                        .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
+                }
+                .buttonStyle(PlainButtonStyle())
+                
+                // Model info
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(catalogModel.name)
+                            .font(JARVISFont.body.weight(.medium))
+                            .foregroundColor(Color.jarvisTextPrimary)
+                        if let badge = catalogModel.badge {
+                            Text(badge)
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(Color.jarvisBackground)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(catalogModel.isRecommended ? Color.jarvisCyan : Color.jarvisTeal)
+                                .cornerRadius(4)
+                        }
+                        if catalogModel.isRecommended {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color.jarvisAmber)
+                        }
+                    }
+                    Text("\(catalogModel.family) · \(catalogModel.quantization) · \(catalogModel.formattedSize)")
+                        .font(JARVISFont.caption2)
+                        .foregroundColor(Color.jarvisTextSecondary)
+                }
+                
+                Spacer()
+                
+                // Status / Actions
+                if isDownloaded {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundColor(Color.jarvisOnline)
+                } else if isDownloading {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        ProgressView(value: progress)
+                            .frame(width: 80)
+                            .tint(Color.jarvisCyan)
+                        Text("\(Int(progress * 100))%")
+                            .font(JARVISFont.caption2.monospaced())
+                            .foregroundColor(Color.jarvisTextSecondary)
+                    }
+                } else if let error = error {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisAmber)
+                        Button("Clear", action: onClearError)
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisCyan)
+                    }
+                } else {
+                    Button(action: onDownload) {
+                        Label("Download", systemImage: "arrow.down.circle")
+                            .font(JARVISFont.caption.weight(.medium))
+                            .foregroundColor(Color.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.jarvisCyan)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+                
+                // Detail button
+                Button(action: onDetail) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 18))
+                        .foregroundColor(Color.jarvisTextTertiary)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+            
+            // Progress bar for downloading
+            if isDownloading {
+                ProgressView(value: progress)
+                    .tint(Color.jarvisCyan)
+            }
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct LocalModelRow: View {
+    let model: ModelInfo
+    let isSelected: Bool
+    let isLoaded: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+    let onExport: () -> Void
+    let onCompare: () -> Void
+    let isSelectedForCompare: Bool
+    
+    var body: some View {
+        HStack {
+            // Compare checkbox
+            Button(action: onCompare) {
+                Image(systemName: isSelectedForCompare ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 20))
+                    .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
+            }
+            .buttonStyle(PlainButtonStyle())
+            
+            // Selection indicator
+            if isSelected {
+                Circle()
+                    .fill(Color.jarvisCyan)
+                    .frame(width: 10, height: 10)
+            } else {
+                Circle()
+                    .stroke(Color.jarvisTextTertiary, lineWidth: 1.5)
+                    .frame(width: 10, height: 10)
+            }
+            
+            // Model info
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(model.name)
+                        .font(JARVISFont.body.weight(.medium))
+                        .foregroundColor(Color.jarvisTextPrimary)
+                    if isLoaded {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(Color.jarvisOnline)
+                    }
+                }
+                HStack(spacing: 12) {
+                    Label("\(model.format.rawValue.uppercased())", systemImage: "doc.text")
+                    Label("\(String(format: "%.0f", model.sizeMB)) MB", systemImage: "memorychip")
+                    Label("\(model.contextLength) ctx", systemImage: "text.alignleft")
+                }
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            }
+            
+            Spacer()
+            
+            // Actions
+            Menu {
+                Button("Select", action: onSelect)
+                Button("Export", action: onExport)
+                Button("Compare", action: onCompare)
+                Divider()
+                Button(role: .destructive, action: onDelete) {
+                    Label("Delete", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 20))
+                    .foregroundColor(Color.jarvisTextTertiary)
+            }
+            .menuStyle(.borderlessButton)
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(isSelected ? Color.jarvisCyan : Color.clear, lineWidth: 2)
+        )
+    }
+}
+
+struct BenchmarkGrid: View {
+    let latency: Double
+    let modelLoaded: Bool
+    let tokensPerSecond: Double
+    let promptTokens: Int
+    let generatedTokens: Int
+    
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            MetricCard(label: "Latency", value: modelLoaded ? String(format: "%.0f ms", latency) : "—", icon: "speedometer", color: Color.jarvisCyan)
+            MetricCard(label: "Throughput", value: modelLoaded ? String(format: "%.1f tok/s", tokensPerSecond) : "—", icon: "chart.line.uptrend.xyaxis", color: Color.jarvisTeal)
+            MetricCard(label: "Prompt Tokens", value: "\(promptTokens)", icon: "text.bubble", color: Color.jarvisAmber)
+            MetricCard(label: "Generated", value: "\(generatedTokens)", icon: "text.bubble.fill", color: Color.jarvisGreen)
+        }
+        .padding(.horizontal, 24)
+    }
+    
+    struct MetricCard: View {
+        let label: String
+        let value: String
+        let icon: String
+        let color: Color
+        
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: icon)
+                        .font(.system(size: 16))
+                        .foregroundColor(color)
+                    Spacer()
+                }
+                Text(value)
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                Text(label)
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+            }
+            .padding(14)
+            .glassPanel(cornerRadius: 12)
+        }
+    }
+}
+
+struct ThermalBadge: View {
+    let label: String
+    let value: String
+    let color: Color
+    
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Text(value)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundColor(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(color.opacity(0.1))
+        .cornerRadius(8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(color.opacity(0.3), lineWidth: 1)
+        )
     }
 }
 
@@ -1275,7 +1999,9 @@ struct ModelExportView: View {
         Task {
             do {
                 let tempDir = FileManager.default.temporaryDirectory
-                let fileName = "jarvis-models-\(DateFormatter.iso8601FileName.string(from: Date())).\(exportFormat == .json ? "json" : exportFormat == .markdown ? "md" : "json")"
+                let dateFormatter = DateFormatter()
+                dateFormatter.dateFormat = "yyyyMMdd-HHmmss"
+                let fileName = "jarvis-models-\(dateFormatter.string(from: Date())).\(exportFormat == .json ? "json" : exportFormat == .markdown ? "md" : "json")"
                 let url = tempDir.appendingPathComponent(fileName)
                 
                 // Filter models
@@ -1443,5 +2169,365 @@ struct DownloadQueueView: View {
             }
         }
         .background(Color.jarvisBackground.ignoresSafeArea())
+    }
+}
+
+// MARK: - Missing Supporting Views for BrainView
+
+struct ModelStatusButton: View {
+    let isLoaded: Bool
+    let modelName: String
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isLoaded ? Color.jarvisOnline : Color.jarvisOffline)
+                    .frame(width: 8, height: 8)
+                Text(modelName)
+                    .font(JARVISFont.caption.weight(.medium))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.jarvisSurfaceElevated)
+            .cornerRadius(8)
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+}
+
+struct ModelStatusTile: View {
+    let name: String
+    let format: String
+    let size: String
+    let isLoaded: Bool
+    let context: Int
+    let supportsTools: Bool
+    let color: Color
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(JARVISFont.headline)
+                        .foregroundColor(Color.jarvisTextPrimary)
+                    HStack(spacing: 12) {
+                        Label(format, systemImage: "doc.text")
+                        Label(size, systemImage: "memorychip")
+                        Label("\(context) ctx", systemImage: "text.alignleft")
+                    }
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+                }
+                Spacer()
+                Circle()
+                    .fill(isLoaded ? color : Color.jarvisOffline)
+                    .frame(width: 10, height: 10)
+            }
+            
+            if supportsTools {
+                Label("Supports tool calling", systemImage: "wrench.and.screwdriver")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTeal)
+            }
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct RuntimeRow: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Spacer()
+            Text(value)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundColor(Color.jarvisTextPrimary)
+        }
+    }
+}
+
+struct EmptyModelTile: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "brain.head.profile")
+                .font(.system(size: 32))
+                .foregroundColor(Color.jarvisTextTertiary)
+            Text("No Model Loaded")
+                .font(JARVISFont.headline)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Text("Select a model from the catalog or installed models below")
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextTertiary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct CatalogModelRow: View {
+    let catalogModel: CatalogModel
+    let isDownloaded: Bool
+    let isDownloading: Bool
+    let progress: Double
+    let error: String?
+    let onDownload: () -> Void
+    let onClearError: () -> Void
+    let onDetail: () -> Void
+    let onCompare: () -> Void
+    let isSelectedForCompare: Bool
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                // Compare checkbox
+                Button(action: onCompare) {
+                    Image(systemName: isSelectedForCompare ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 20))
+                        .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
+                }
+                .buttonStyle(PlainButtonStyle())
+                
+                // Model info
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(catalogModel.name)
+                            .font(JARVISFont.body.weight(.medium))
+                            .foregroundColor(Color.jarvisTextPrimary)
+                        if let badge = catalogModel.badge {
+                            Text(badge)
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(Color.jarvisBackground)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(catalogModel.isRecommended ? Color.jarvisCyan : Color.jarvisTeal)
+                                .cornerRadius(4)
+                        }
+                        if catalogModel.isRecommended {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color.jarvisAmber)
+                        }
+                    }
+                    Text("\(catalogModel.family) · \(catalogModel.quantization) · \(catalogModel.formattedSize)")
+                        .font(JARVISFont.caption2)
+                        .foregroundColor(Color.jarvisTextSecondary)
+                }
+                
+                Spacer()
+                
+                // Status / Actions
+                if isDownloaded {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundColor(Color.jarvisOnline)
+                } else if isDownloading {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        ProgressView(value: progress)
+                            .frame(width: 80)
+                            .tint(Color.jarvisCyan)
+                        Text("\(Int(progress * 100))%")
+                            .font(JARVISFont.caption2.monospaced())
+                            .foregroundColor(Color.jarvisTextSecondary)
+                    }
+                } else if let error = error {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisAmber)
+                        Button("Clear", action: onClearError)
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisCyan)
+                    }
+                } else {
+                    Button(action: onDownload) {
+                        Label("Download", systemImage: "arrow.down.circle")
+                            .font(JARVISFont.caption.weight(.medium))
+                            .foregroundColor(Color.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.jarvisCyan)
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+                
+                // Detail button
+                Button(action: onDetail) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 18))
+                        .foregroundColor(Color.jarvisTextTertiary)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+            
+            // Progress bar for downloading
+            if isDownloading {
+                ProgressView(value: progress)
+                    .tint(Color.jarvisCyan)
+            }
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct LocalModelRow: View {
+    let model: ModelInfo
+    let isSelected: Bool
+    let isLoaded: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+    let onExport: () -> Void
+    let onCompare: () -> Void
+    let isSelectedForCompare: Bool
+    
+    var body: some View {
+        HStack {
+            // Compare checkbox
+            Button(action: onCompare) {
+                Image(systemName: isSelectedForCompare ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 20))
+                    .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
+            }
+            .buttonStyle(PlainButtonStyle())
+            
+            // Selection indicator
+            if isSelected {
+                Circle()
+                    .fill(Color.jarvisCyan)
+                    .frame(width: 10, height: 10)
+            } else {
+                Circle()
+                    .stroke(Color.jarvisTextTertiary, lineWidth: 1.5)
+                    .frame(width: 10, height: 10)
+            }
+            
+            // Model info
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(model.name)
+                        .font(JARVISFont.body.weight(.medium))
+                        .foregroundColor(Color.jarvisTextPrimary)
+                    if isLoaded {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(Color.jarvisOnline)
+                    }
+                }
+                HStack(spacing: 12) {
+                    Label("\(model.format.rawValue.uppercased())", systemImage: "doc.text")
+                    Label("\(String(format: "%.0f", model.sizeMB)) MB", systemImage: "memorychip")
+                    Label("\(model.contextLength) ctx", systemImage: "text.alignleft")
+                }
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            }
+            
+            Spacer()
+            
+            // Actions
+            Menu {
+                Button("Select", action: onSelect)
+                Button("Export", action: onExport)
+                Button("Compare", action: onCompare)
+                Divider()
+                Button(role: .destructive, action: onDelete) {
+                    Label("Delete", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 20))
+                    .foregroundColor(Color.jarvisTextTertiary)
+            }
+            .menuStyle(.borderlessButton)
+        }
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(isSelected ? Color.jarvisCyan : Color.clear, lineWidth: 2)
+        )
+    }
+}
+
+struct BenchmarkGrid: View {
+    let latency: Double
+    let modelLoaded: Bool
+    let tokensPerSecond: Double
+    let promptTokens: Int
+    let generatedTokens: Int
+    
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            MetricCard(label: "Latency", value: modelLoaded ? String(format: "%.0f ms", latency) : "—", icon: "speedometer", color: Color.jarvisCyan)
+            MetricCard(label: "Throughput", value: modelLoaded ? String(format: "%.1f tok/s", tokensPerSecond) : "—", icon: "chart.line.uptrend.xyaxis", color: Color.jarvisTeal)
+            MetricCard(label: "Prompt Tokens", value: "\(promptTokens)", icon: "text.bubble", color: Color.jarvisAmber)
+            MetricCard(label: "Generated", value: "\(generatedTokens)", icon: "text.bubble.fill", color: Color.jarvisGreen)
+        }
+        .padding(.horizontal, 24)
+    }
+    
+    struct MetricCard: View {
+        let label: String
+        let value: String
+        let icon: String
+        let color: Color
+        
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: icon)
+                        .font(.system(size: 16))
+                        .foregroundColor(color)
+                    Spacer()
+                }
+                Text(value)
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                Text(label)
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+            }
+            .padding(14)
+            .glassPanel(cornerRadius: 12)
+        }
+    }
+}
+
+struct ThermalBadge: View {
+    let label: String
+    let value: String
+    let color: Color
+    
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Text(value)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundColor(color)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(color.opacity(0.1))
+        .cornerRadius(8)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(color.opacity(0.3), lineWidth: 1)
+        )
     }
 }

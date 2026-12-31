@@ -851,3 +851,93 @@ enum MessagePart {
     case text(String)
     case code(String, String)
 }
+
+// MARK: - Tool Call Card
+
+struct ToolCallCard: Identifiable {
+    let id = UUID()
+    let toolName: String
+    let arguments: [String: String]
+    var status: Status
+    
+    enum Status {
+        case executing
+        case completed
+        case failed
+    }
+}
+
+struct ToolCallCardView: View {
+    let card: ToolCallCard
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: statusIcon)
+                    .font(.system(size: 16))
+                    .foregroundColor(statusColor)
+                Text(card.toolName)
+                    .font(JARVISFont.body.weight(.medium))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                Spacer()
+                Text(card.status.description.capitalized)
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(statusColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(statusColor.opacity(0.1))
+                    .cornerRadius(6)
+            }
+            
+            if !card.arguments.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(card.arguments.keys.sorted()), id: \.self) { key in
+                        HStack {
+                            Text(key)
+                                .font(JARVISFont.caption2)
+                                .foregroundColor(Color.jarvisTextSecondary)
+                            Spacer()
+                            Text(card.arguments[key] ?? "")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundColor(Color.jarvisTextPrimary)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+                .padding(.leading, 24)
+            }
+        }
+        .padding(12)
+        .glassPanel(cornerRadius: 10)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(statusColor.opacity(0.3), lineWidth: 1)
+        )
+    }
+    
+    private var statusIcon: String {
+        switch card.status {
+        case .executing: return "gearshape.2.fill"
+        case .completed: return "checkmark.circle.fill"
+        case .failed: return "exclamationmark.triangle.fill"
+        }
+    }
+    
+    private var statusColor: Color {
+        switch card.status {
+        case .executing: return Color.jarvisCyan
+        case .completed: return Color.jarvisOnline
+        case .failed: return Color.jarvisOffline
+        }
+    }
+}
+
+extension ToolCallCard.Status: CustomStringConvertible {
+    var description: String {
+        switch self {
+        case .executing: return "executing"
+        case .completed: return "completed"
+        case .failed: return "failed"
+        }
+    }
+}
