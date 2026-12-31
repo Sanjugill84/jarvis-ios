@@ -336,8 +336,7 @@ struct PremiumChatView: View {
                 VoiceButton(
                     isActive: showingVoice,
                     isListening: appState.voiceManager.isListening,
-                    action: { toggleVoice() },
-                    size: 44
+                    action: { toggleVoice() }
                 )
                 .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
                 
@@ -1302,7 +1301,6 @@ struct MarkdownView: View {
     
     private func parseMarkdown(_ text: String) -> [MessagePart] {
         var parts: [MessagePart] = []
-        var remaining = text
         var codeBuffer = ""
         var inCodeBlock = false
         var codeLanguage = ""
