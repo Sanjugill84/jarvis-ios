@@ -950,6 +950,8 @@ struct BenchmarkHistoryRow: View {
     }
 }
 
+// MARK: - ModelDetailView
+
 struct ModelDetailView: View {
     let catalogModel: CatalogModel
     @EnvironmentObject var appState: AppState
