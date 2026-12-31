@@ -957,6 +957,10 @@ struct ModelDetailView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
     
+    var isDownloaded: Bool {
+        appState.modelManager.localModel(forCatalogModel: catalogModel) != nil
+    }
+    
     var body: some View {
         NavigationStack {
             ScrollView {
