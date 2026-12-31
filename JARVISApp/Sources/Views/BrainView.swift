@@ -40,7 +40,46 @@ struct BrainView: View {
     @State private var showingModelDetail = false
     @State private var showingComparison = false
     @State private var modelsToCompare: Set<String> = []
-    @State private var selectedQuantization: String = "Q4_K_M"
+    @State private var selectedQuantization = "Q4_K_M"
+    @State private var showingQuantizationPicker = false
+    @State private var benchmarkHistory: [BenchmarkRecord] = []
+    @State private var showingExportSheet = false
+    @State private var showingStorageCleanup = false
+    @State private var searchText = ""
+    @State private var selectedFamily: String = "All"
+    @State private var sortOrder: SortOrder = .recommended
+    @State private var downloadQueue: [DownloadTask] = []
+    @State private var showingDownloadQueue = false
+    @State private var selectedCatalogModel: CatalogModel? = nil
+    @State private var modelsToCompare: Set<String> = []
+    @State private var showingComparison = false
+    @State private var selectedQuantization = "Q4_K_M"
+    @State private var showingQuantizationPicker = false
+    @State private var benchmarkHistory: [BenchmarkRecord] = []
+    @State private var showingExportSheet = false
+    @State private var showingStorageCleanup = false
+    @State private var searchText = ""
+    @State private var selectedFamily: String = "All"
+    @State private var sortOrder: SortOrder = .recommended
+    @State private var downloadQueue: [DownloadTask] = []
+    @State private var showingDownloadQueue = false
+    @State private var selectedCatalogModel: CatalogModel? = nil
+    @State private var modelsToCompare: Set<String> = []
+    @State private var showingComparison = false
+    @State private var selectedQuantization = "Q4_K_M"
+    @State private var showingQuantizationPicker = false
+    @State private var benchmarkHistory: [BenchmarkRecord] = []
+    @State private var showingExportSheet = false
+    @State private var showingStorageCleanup = false
+    @State private var searchText = ""
+    @State private var selectedFamily: String = "All"
+    @State private var sortOrder: SortOrder = .recommended
+    @State private var downloadQueue: [DownloadTask] = []
+    @State private var showingDownloadQueue = false
+    @State private var selectedCatalogModel: CatalogModel? = nil
+    @State private var modelsToCompare: Set<String> = []
+    @State private var showingComparison = false
+    @State private var selectedQuantization = "Q4_K_M"
     @State private var showingQuantizationPicker = false
     @State private var benchmarkHistory: [BenchmarkRecord] = []
     @State private var showingExportSheet = false
@@ -68,7 +107,11 @@ struct BrainView: View {
         var canCancel: Bool = true
         
         enum DownloadStatus {
-            case pending, downloading, paused, completed, failed
+            case pending
+            case downloading
+            case paused
+            case completed
+            case failed
         }
     }
     
@@ -443,11 +486,11 @@ struct BrainView: View {
                 .font(JARVISFont.caption2)
                 .foregroundColor(Color.jarvisTextSecondary)
             
-            let filteredModels = ModelCatalog.models.filter { model in
+            let filteredModels: [CatalogModel] = ModelCatalog.models.filter { model in
                 let matchesFamily = selectedFamily == "All" ||
-                    (selectedFamily == "Downloaded" && appState.modelManager.localModel(forCatalogModel: $0) != nil) ||
-                    (selectedFamily == "Not Downloaded" && appState.modelManager.localModel(forCatalogModel: $0) == nil) ||
-                    $0.family == selectedFamily
+                    (selectedFamily == "Downloaded" && appState.modelManager.localModel(forCatalogModel: model) != nil) ||
+                    (selectedFamily == "Not Downloaded" && appState.modelManager.localModel(forCatalogModel: model) == nil) ||
+                    model.family == selectedFamily
                 
                 let matchesSearch = searchText.isEmpty ||
                     model.name.localizedCaseInsensitiveContains(searchText) ||
@@ -895,6 +938,7 @@ struct DownloadTaskRow: View {
         case .failed: return Color.jarvisOffline
         }
     }
+}
 
 struct BenchmarkHistoryRow: View {
     let record: BrainView.BenchmarkRecord
