@@ -6,9 +6,12 @@ installation, which require an Apple ID/Developer account and never run in the
 unsigned CI workflow.
 
 Repo: `/home/ec2-user/jarvis-ios` (origin `Sanjugill84/jarvis-ios`)
-Prebuilt unsigned IPA: `dist-release/JARVIS-unsigned.ipa`
-SHA-256: `da23cbe5127be28677b6141e879150776392731aa9e19a7339ff95307a15dc59`
-(verified on this Linux host with `scripts/verify-ipa.sh`: 16 PASS / 0 FAIL / 0 WARN)
+Prebuilt unsigned IPA: release `v1.0.0-unsigned.2`, from `master` @ `9adef4d`,
+CI run `52679687146` (artifact `JARVISApp-unsigned-ipa-52679687146`)
+SHA-256: `1f1fee0494113db7ebd6c6857018177cd1317bf100f4ee2a8ebcefc1e31c4849`
+(5,699,867 bytes — verified 2026-12-31 on this Linux host with
+`scripts/verify-ipa.sh`: 16 PASS / 0 FAIL / 0 WARN; supersedes
+`v1.0.0-unsigned.1` @ `aed308c`, sha256 `da23cbe5…5dc59`)
 
 ---
 

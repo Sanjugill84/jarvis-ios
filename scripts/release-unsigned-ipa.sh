@@ -71,6 +71,10 @@ SCRIPT_DIR="$REPO_ROOT/scripts"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-release.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
+RUN_COMMIT=""
+RUN_BRANCH=""
+RUN_URL=""
+
 if [[ -n "$FROM_RUN" ]]; then
   command -v gh >/dev/null 2>&1 || die "gh CLI required for --from-run"
   info "fetching unsigned IPA artifact from run $FROM_RUN of $REPO"
@@ -80,6 +84,11 @@ if [[ -n "$FROM_RUN" ]]; then
   IPA="$(find "$WORK/run" -name '*.ipa' -type f | head -1)"
   [[ -n "$IPA" ]] || die "no .ipa found in the run's artifacts"
   info "got: $IPA ($(stat -c '%s' "$IPA" 2>/dev/null || stat -f '%z' "$IPA") bytes)"
+  # Provenance comes from the CI run, not from whatever branch this checkout
+  # happens to be on: the artifact was built from the run's head commit.
+  RUN_COMMIT="$(gh run view "$FROM_RUN" --repo "$REPO" --json headSha --jq '.headSha' 2>/dev/null || true)"
+  RUN_BRANCH="$(gh run view "$FROM_RUN" --repo "$REPO" --json headBranch --jq '.headBranch' 2>/dev/null || true)"
+  RUN_URL="$(gh run view "$FROM_RUN" --repo "$REPO" --json url --jq '.url' 2>/dev/null || true)"
 fi
 
 [[ -f "$IPA" ]] || die "IPA not found: $IPA"
@@ -93,8 +102,13 @@ SHA="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"]
 SIZE="$(stat -c '%s' "$IPA" 2>/dev/null || stat -f '%z' "$IPA")"
 
 # --------------------------------------------------------- 2. provenance ---
-COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
-BRANCH="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+if [[ -n "$RUN_COMMIT" && "$RUN_COMMIT" != "null" ]]; then
+  COMMIT="$RUN_COMMIT"
+  BRANCH="${RUN_BRANCH:-unknown}"
+else
+  COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+  BRANCH="$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+fi
 BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 info "staging release in $DIST"
@@ -108,9 +122,9 @@ fi
 ( cd "$DIST" && sha256sum JARVIS-unsigned.ipa > SHA256SUMS )
 
 MANIFEST="$DIST/release-manifest.json"
-python3 - "$MANIFEST" "$DEST_IPA" "$SHA" "$SIZE" "$COMMIT" "$BRANCH" "$BUILT_AT" "$REPO" "$FROM_RUN" <<'PY'
+python3 - "$MANIFEST" "$DEST_IPA" "$SHA" "$SIZE" "$COMMIT" "$BRANCH" "$BUILT_AT" "$REPO" "$FROM_RUN" "$RUN_URL" <<'PY'
 import json, sys
-(manifest, ipa, sha, size, commit, branch, built_at, repo, run) = sys.argv[1:10]
+(manifest, ipa, sha, size, commit, branch, built_at, repo, run, run_url) = sys.argv[1:11]
 json.dump({
     "artifact": "JARVIS-unsigned.ipa",
     "sha256": sha,
@@ -120,6 +134,7 @@ json.dump({
     "staged_at_utc": built_at,
     "repo": repo,
     "ci_run": (run or None),
+    "ci_run_url": (run_url or None),
     "signed": False,
     "note": "Unsigned. Sign on-device with siboot or SideStore using a free Apple Account.",
 }, open(manifest, "w"), indent=2)

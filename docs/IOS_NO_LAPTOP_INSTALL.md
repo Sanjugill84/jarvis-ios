@@ -143,12 +143,19 @@ Account. Only `FrizzleM/siboot` and the install line above.
 
 ### 3.1 The IPA is already served to the phone
 
-The VM publishes it tailnet-only on port 8445 (verified 2026-12-31):
+The VM publishes it tailnet-only on port 8445 (verified 2026-12-31). Current
+build is release **`v1.0.0-unsigned.2`**, from `master` @ `9adef4d`, green CI
+run `52679687146`:
 
 ```
 https://jarvis-ec2.taildddc83.ts.net:8445/JARVIS-unsigned.ipa
-  sha256 da23cbe5127be28677b6141e879150776392731aa9e19a7339ff95307a15dc59
+  sha256  1f1fee0494113db7ebd6c6857018177cd1317bf100f4ee2a8ebcefc1e31c4849
+  size    5,699,867 bytes
+  bundle  com.sanju.jarvis.agi   min iOS 17.0
 ```
+
+The previous build (`v1.0.0-unsigned.1`, from `aed308c`, sha256 `da23cbe5…5dc59`)
+is still downloadable from the GitHub release if you need to compare.
 
 `siboot install` takes a file **or a link**, so no separate download is needed:
 
@@ -162,11 +169,12 @@ To check the download yourself first:
 curl -fsSL -o ~/Documents/JARVIS.ipa \
   https://jarvis-ec2.taildddc83.ts.net:8445/JARVIS-unsigned.ipa
 shasum -a 256 ~/Documents/JARVIS.ipa
-# da23cbe5127be28677b6141e879150776392731aa9e19a7339ff95307a15dc59
+# 1f1fee0494113db7ebd6c6857018177cd1317bf100f4ee2a8ebcefc1e31c4849
 siboot install ~/Documents/JARVIS.ipa
 ```
 
-`INSTALL.txt` and `SHA256SUMS` sit next to it at the same URL.
+`INSTALL.txt`, `SHA256SUMS` and `release-manifest.json` sit next to it at the
+same URL.
 
 ### 3.2 Start siboot (if needed)
 
@@ -221,6 +229,35 @@ https://jarvis-ec2.taildddc83.ts.net:8444
 the app stores whatever you enter in the iOS Keychain (`MCPKeychain`). Tailscale
 must be on for the app to reach the backend.
 
+### 3.6 Keep it alive on a free account: the refresh Shortcut
+
+A free Apple Account's apps expire after 7 days. `siboot refresh` renews every
+app siboot installed and keeps its data. The recipe below is from siboot's
+`ashell/README.md` (**Refreshing from Shortcuts**), adapted for **iOS 26.6**:
+
+1. Shortcuts app › **+** › Add Action › search **a-Shell** ›
+   **Execute Command**.
+   Command: `siboot refresh`
+   Tap **Show More** and set **"Open the app to execute the commands?"** to
+   **Yes**.
+   - Below iOS 27 there is **no Execute Long Command** action, so this switch
+     is the supported path. It opens a-Shell, which means the **iPhone must be
+     unlocked** and **a-Shell stays in front** while the refresh runs.
+   - A plain Execute Command without that switch is killed by Shortcuts after
+     10 seconds, which is usually too short for a refresh.
+2. Add **Show Notification** with the action's result (optional).
+3. Name the Shortcut, e.g. `JARVIS refresh`.
+4. Shortcuts › **Automation** › **+** › **Time of Day**, Daily at a time you
+   use the phone (or **When Charger Is Connected**) › **Run Immediately** ›
+   **Run Shortcut**: `JARVIS refresh`.
+
+A refresh needs Wi-Fi (Mobile Data Mode does not work), the imported pairing
+file, and the phone unlocked with a-Shell in front while it runs. **Skip the
+"Set VPN" action**: your pairing file has a Lockdown record, so no VPN is
+needed. If a refresh stops for something only you can answer (Apple asking
+to sign in again, or which team signs), siboot says so: open siboot and refresh
+from **My apps**.
+
 ---
 
 ## 4. What a free Apple Account can and cannot do
@@ -234,8 +271,8 @@ must be on for the app to reach the backend.
 | TestFlight / App Store | no | yes |
 
 Refresh a free account's apps with `siboot refresh`, or a daily Shortcut running
-`siboot refresh` (with a Lockdown pairing file you do **not** need the
-"Set VPN" step).
+`siboot refresh` — exact steps for iOS 26.6 in §3.6 (with a Lockdown pairing
+file you do **not** need the "Set VPN" step).
 
 **Nothing here requires or uses a paid account.** Upgrading is a purchase and
 needs your explicit say-so.
@@ -244,26 +281,35 @@ needs your explicit say-so.
 
 ## 5. Reproducing the build / release
 
-CI is currently blocked by a GitHub Actions billing limit, so the release half
-of the pipeline is driven from an already-verified IPA:
+The GitHub Actions billing limit that blocked CI on 2026-12-28 has **cleared**:
+a push to `master` runs *Build JARVIS iOS App* on `macos-26-intel` and produces
+a fresh unsigned IPA artifact (~8 minutes). Green run `52679687146` on `9adef4d`
+produced the current release.
+
+The release half stays reproducible from any verified IPA:
 
 ```sh
-# from the green run's artifact (reproduces the exact SHA-256)
-scripts/release-unsigned-ipa.sh --from-run 52235677457 --tag v1.0.0-unsigned.1
+# from a green run's artifact (reproduces the exact SHA-256)
+scripts/release-unsigned-ipa.sh --from-run 52679687146 --tag v1.0.0-unsigned.2
 
 # from a local IPA
-scripts/release-unsigned-ipa.sh --ipa path/to/JARVIS-unsigned.ipa --tag v1.0.0-unsigned.1
+scripts/release-unsigned-ipa.sh --ipa path/to/JARVIS-unsigned.ipa --tag v1.0.0-unsigned.2
 
 # actually publish (adds a GitHub Release; private repo, no credentials involved)
-scripts/release-unsigned-ipa.sh --from-run 52235677457 --tag v1.0.0-unsigned.1 --publish
+scripts/release-unsigned-ipa.sh --from-run 52679687146 --tag v1.0.0-unsigned.2 --publish
 ```
 
 Default is a **dry run**. `scripts/verify-ipa.sh` is the gate and refuses to
 pass an IPA that is signed, has a leaked certificate, has the wrong bundle ID,
-or lacks the ATS exception.
+or lacks the ATS exception (16 checks, exit 1 on FAIL).
 
-Once billing is fixed, a plain push to `master` runs *Build JARVIS iOS App* on
-`macos-26-intel` and produces a fresh unsigned IPA.
+With `--from-run`, `release-manifest.json` records the **run's** head commit,
+branch and URL — not the local checkout's HEAD. That provenance fix was made
+2026-12-31; earlier manifests for `--from-run` could name the wrong commit.
+
+Note: the release script and docs live on branch `feature/no-laptop-deploy`,
+not yet merged into `master` (master carries its own
+`docs/PHONE_ONLY_SIGNING_AND_INSTALL.md`).
 
 ---
 
@@ -316,4 +362,11 @@ at the time (`kali-bridge.sh status` → unreachable, last seen 42m earlier).
   still occur on 2.6.1. They are not fixed by 2.6.1.
 - The Kali/iloader USB path is researched and its preconditions are verified,
   but it has not been executed.
+- The §3.6 Shortcuts recipe comes from siboot's own README, not from a run on
+  this iPhone. In particular, whether Shortcuts' "Execute Command" with
+  "Open the app to execute the commands?" behaves as documented on iOS 26.6
+  is unconfirmed on device. If it fails, refresh from siboot's **My apps** tab.
+- v1.0.0-unsigned.2 is verified structurally (16/16 checks, unsigned, correct
+  bundle, ATS exception) and byte-identical to the GitHub release asset, but it
+  has not been installed or launched on the physical iPhone.
 
