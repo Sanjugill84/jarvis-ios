@@ -334,10 +334,9 @@ struct PremiumChatView: View {
                 VoiceButton(
                     isActive: showingVoice,
                     isListening: appState.voiceManager.isListening,
+                    action: { toggleVoice() },
                     size: 44
-                ) {
-                    toggleVoice()
-                }
+                )
                 .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
                 
                 // Input field with drag-and-drop support
@@ -1278,7 +1277,7 @@ struct MarkdownView: View {
     var body: some View {
         // Simple markdown rendering - in production use a proper library like MarkdownUI
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(parseMarkdown(text) as [MessagePart], id: \.id) { part in
+            ForEach(parseMarkdown(text) as [MessagePart]) { part in
                 switch part {
                 case .text(let string):
                     Text(string)

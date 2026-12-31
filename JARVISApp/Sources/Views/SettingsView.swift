@@ -1359,21 +1359,9 @@ struct FeatureFlagsConfigView: View {
     var body: some View { Text("Feature Flags Config") }
 }
 
-struct WidgetConfiguratorView: View {
-    var body: some View { Text("Widget Configurator") }
-}
 
-struct ShortcutsConfiguratorView: View {
-    var body: some View { Text("Shortcuts Configurator") }
-}
 
-struct LiveActivityConfiguratorView: View {
-    var body: some View { Text("Live Activity Configurator") }
-}
 
-struct FocusModeIntegrationView: View {
-    var body: some View { Text("Focus Mode Integration") }
-}
 
 struct UniversalLinksConfigView: View {
     var body: some View { Text("Universal Links Config") }
@@ -1395,226 +1383,58 @@ struct TestFlightConfigView: View {
     var body: some View { Text("TestFlight Config") }
 }
 
-struct CrashReportingConfigView: View {
-    var body: some View { Text("Crash Reporting Config") }
-}
 
-struct AnalyticsConfigView: View {
-    var body: some View { Text("Analytics Config") }
-}
 
-struct ABTestingConfigView: View {
-    var body: some View { Text("A/B Testing Config") }
-}
 
-struct FeatureFlagsConfigView: View {
-    var body: some View { Text("Feature Flags Config") }
-}
 
-struct WidgetConfiguratorView: View {
-    var body: some View { Text("Widget Configurator") }
-}
 
-struct ShortcutsConfiguratorView: View {
-    var body: some View { Text("Shortcuts Configurator") }
-}
 
-struct LiveActivityConfiguratorView: View {
-    var body: some View { Text("Live Activity Configurator") }
-}
 
-struct FocusModeIntegrationView: View {
-    var body: some View { Text("Focus Mode Integration") }
-}
 
-struct UniversalLinksConfigView: View {
-    var body: some View { Text("Universal Links Config") }
-}
 
-struct HandoffConfigView: View {
-    var body: some View { Text("Handoff Config") }
-}
 
-struct SpotlightIntegrationConfigView: View {
-    var body: some View { Text("Spotlight Integration Config") }
-}
 
-struct AppClipsConfigView: View {
-    var body: some View { Text("App Clips Config") }
-}
 
-struct TestFlightConfigView: View {
-    var body: some View { Text("TestFlight Config") }
-}
 
-struct CrashReportingConfigView: View {
-    var body: some View { Text("Crash Reporting Config") }
-}
 
-struct AnalyticsConfigView: View {
-    var body: some View { Text("Analytics Config") }
-}
 
-struct ABTestingConfigView: View {
-    var body: some View { Text("A/B Testing Config") }
-}
 
-struct FeatureFlagsConfigView: View {
-    var body: some View { Text("Feature Flags Config") }
-}
 
-struct WidgetConfiguratorView: View {
-    var body: some View { Text("Widget Configurator") }
-}
 
-struct ShortcutsConfiguratorView: View {
-    var body: some View { Text("Shortcuts Configurator") }
-}
 
-struct LiveActivityConfiguratorView: View {
-    var body: some View { Text("Live Activity Configurator") }
-}
 
-struct FocusModeIntegrationView: View {
-    var body: some View { Text("Focus Mode Integration") }
-}
 
-struct UniversalLinksConfigView: View {
-    var body: some View { Text("Universal Links Config") }
-}
 
-struct HandoffConfigView: View {
-    var body: some View { Text("Handoff Config") }
-}
 
-struct SpotlightIntegrationConfigView: View {
-    var body: some View { Text("Spotlight Integration Config") }
-}
 
-struct AppClipsConfigView: View {
-    var body: some View { Text("App Clips Config") }
-}
 
-struct TestFlightConfigView: View {
-    var body: some View { Text("TestFlight Config") }
-}
 
-struct CrashReportingConfigView: View {
-    var body: some View { Text("Crash Reporting Config") }
-}
 
-struct AnalyticsConfigView: View {
-    var body: some View { Text("Analytics Config") }
-}
 
-struct ABTestingConfigView: View {
-    var body: some View { Text("A/B Testing Config") }
-}
 
-struct FeatureFlagsConfigView: View {
-    var body: some View { Text("Feature Flags Config") }
-}
 
-struct WidgetConfiguratorView: View {
-    var body: some View { Text("Widget Configurator") }
-}
 
-struct ShortcutsConfiguratorView: View {
-    var body: some View { Text("Shortcuts Configurator") }
-}
 
-struct LiveActivityConfiguratorView: View {
-    var body: some View { Text("Live Activity Configurator") }
-}
 
-struct FocusModeIntegrationView: View {
-    var body: some View { Text("Focus Mode Integration") }
-}
 
-struct UniversalLinksConfigView: View {
-    var body: some View { Text("Universal Links Config") }
-}
 
-struct HandoffConfigView: View {
-    var body: some View { Text("Handoff Config") }
-}
 
-struct SpotlightIntegrationConfigView: View {
-    var body: some View { Text("Spotlight Integration Config") }
-}
 
-struct AppClipsConfigView: View {
-    var body: some View { Text("App Clips Config") }
-}
 
-struct TestFlightConfigView: View {
-    var body: some View { Text("TestFlight Config") }
-}
 
-struct CrashReportingConfigView: View {
-    var body: some View { Text("Crash Reporting Config") }
-}
 
-struct AnalyticsConfigView: View {
-    var body: some View { Text("Analytics Config") }
-}
 
-struct ABTestingConfigView: View {
-    var body: some View { Text("A/B Testing Config") }
-}
 
-struct FeatureFlagsConfigView: View {
-    var body: some View { Text("Feature Flags Config") }
-}
 
-struct WidgetConfiguratorView: View {
-    var body: some View { Text("Widget Configurator") }
-}
 
-struct ShortcutsConfiguratorView: View {
-    var body: some View { Text("Shortcuts Configurator") }
-}
 
-struct LiveActivityConfiguratorView: View {
-    var body: some View { Text("Live Activity Configurator") }
-}
 
-struct FocusModeIntegrationView: View {
-    var body: some View { Text("Focus Mode Integration") }
-}
 
-struct UniversalLinksConfigView: View {
-    var body: some View { Text("Universal Links Config") }
-}
 
-struct HandoffConfigView: View {
-    var body: some View { Text("Handoff Config") }
-}
 
-struct SpotlightIntegrationConfigView: View {
-    var body: some View { Text("Spotlight Integration Config") }
-}
 
-struct AppClipsConfigView: View {
-    var body: some View { Text("App Clips Config") }
-}
 
-struct TestFlightConfigView: View {
-    var body: some View { Text("TestFlight Config") }
-}
 
-struct CrashReportingConfigView: View {
-    var body: some View { Text("Crash Reporting Config") }
-}
 
-struct AnalyticsConfigView: View {
-    var body: some View { Text("Analytics Config") }
-}
 
-struct ABTestingConfigView: View {
-    var body: some View { Text("A/B Testing Config") }
-}
 
-struct FeatureFlagsConfigView: View {
-    var body: some View { Text("Feature Flags Config") }
-}
