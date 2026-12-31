@@ -11,9 +11,6 @@ import Foundation
 import Combine
 import os.log
 
-// Disambiguate local DeviceInfo from NativeCore.DeviceCapabilityRegistry.DeviceInfo
-typealias LocalDeviceInfo = BenchmarkEngine.DeviceInfo
-
 // MARK: - Benchmark Types
 
 /// Type of benchmark to run.
@@ -110,7 +107,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
     public let modelId: String
     public let modelName: String
     public let quantization: String?
-    public let config: Inference.ModelLoadConfig
+    public let config: ModelLoadConfig
     public let enableThinking: Bool
     public let promptTemplate: String
     public let warmupRuns: Int
@@ -124,7 +121,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
         modelId: String,
         modelName: String,
         quantization: String? = nil,
-        config: Inference.ModelLoadConfig = .default,
+        config: ModelLoadConfig = .default,
         enableThinking: Bool = false,
         promptTemplate: String = "Write a detailed explanation of {topic} in simple terms.",
         warmupRuns: Int = 1,
@@ -151,7 +148,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
             modelId: model.id,
             modelName: model.name,
             quantization: model.quantization,
-            config: model.isLocal ? .default : .cpuOnly
+            config: model.isLocal ? ModelLoadConfig.default : ModelLoadConfig.cpuOnly
         )
     }
 }
@@ -211,7 +208,7 @@ public struct BenchmarkResult: Identifiable, Sendable, Codable, Equatable {
     public let id: UUID
     public let config: BenchmarkConfig
     public let runs: [BenchmarkRun]
-    public let deviceInfo: LocalDeviceInfo
+    public let deviceInfo: DeviceInfo
     public let startTime: Date
     public let endTime: Date
     public let status: BenchmarkStatus
@@ -229,7 +226,7 @@ public struct BenchmarkResult: Identifiable, Sendable, Codable, Equatable {
     public init(
         config: BenchmarkConfig,
         runs: [BenchmarkRun],
-        deviceInfo: LocalDeviceInfo,
+        deviceInfo: DeviceInfo,
         startTime: Date,
         endTime: Date,
         status: BenchmarkStatus = .completed
@@ -340,7 +337,7 @@ public struct DeviceInfo: Sendable, Codable, Equatable {
         self.thermalState = thermalState
     }
 
-    public static var current: LocalDeviceInfo {
+    public static var current: DeviceInfo {
         #if os(iOS) || os(visionOS)
         let modelId = hardwareIdentifier()
         let modelName = DeviceNames.name(for: modelId) ?? modelId
@@ -352,7 +349,7 @@ public struct DeviceInfo: Sendable, Codable, Equatable {
         let battery = UIDevice.current.batteryLevel >= 0 ? Double(UIDevice.current.batteryLevel) : nil
         let thermal = ThermalState.current
 
-        return LocalDeviceInfo(
+        return DeviceInfo(
             modelIdentifier: modelId,
             modelName: modelName,
             systemVersion: version,
@@ -364,7 +361,7 @@ public struct DeviceInfo: Sendable, Codable, Equatable {
             thermalState: thermal
         )
         #else
-        return LocalDeviceInfo(
+        return DeviceInfo(
             modelIdentifier: "Mac",
             modelName: "Mac",
             systemVersion: ProcessInfo.processInfo.operatingSystemVersionString,
@@ -539,7 +536,7 @@ public final class BenchmarkEngine: ObservableObject {
             let result = BenchmarkResult(
                 config: config,
                 runs: runs,
-                deviceInfo: LocalDeviceInfo.current,
+                deviceInfo: DeviceInfo.current,
                 startTime: startTime,
                 endTime: endTime,
                 status: cancellationToken ? .cancelled : .completed
@@ -562,7 +559,7 @@ public final class BenchmarkEngine: ObservableObject {
             let result = BenchmarkResult(
                 config: config,
                 runs: runs,
-                deviceInfo: LocalDeviceInfo.current,
+                deviceInfo: DeviceInfo.current,
                 startTime: startTime,
                 endTime: endTime,
                 status: .cancelled
@@ -747,7 +744,7 @@ public final class BenchmarkEngine: ObservableObject {
         BenchmarkResult(
             config: config,
             runs: [],
-            deviceInfo: LocalDeviceInfo.current,
+            deviceInfo: DeviceInfo.current,
             startTime: Date(),
             endTime: Date(),
             status: .failed
@@ -995,7 +992,7 @@ extension BenchmarkConfig {
         modelId: String? = nil,
         modelName: String? = nil,
         quantization: String? = nil,
-        config: Inference.ModelLoadConfig? = nil,
+        config: ModelLoadConfig? = nil,
         enableThinking: Bool? = nil
     ) -> BenchmarkConfig {
         BenchmarkConfig(
