@@ -5,6 +5,7 @@
 //  App Intents for device control via Siri, Shortcuts, and local LLM tool calling.
 //  Enables JARVIS to control iPhone settings and run shortcuts.
 //
+//  Swift 6 concurrency: All App Intent types must be @MainActor for static properties.
 
 import Foundation
 import AppIntents
@@ -18,9 +19,10 @@ import AVFoundation
 
 // MARK: - Device Control Entities
 
+@MainActor
 struct DeviceStatusEntity: AppEntity {
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Device Status"
-    static var defaultQuery = DeviceStatusQuery()
+    nonisolated static var typeDisplayRepresentation: TypeDisplayRepresentation = "Device Status"
+    nonisolated static var defaultQuery = DeviceStatusQuery()
 
     let id: String
     let batteryLevel: Double
@@ -43,37 +45,37 @@ struct DeviceStatusEntity: AppEntity {
     }
 }
 
+@MainActor
 struct DeviceStatusQuery: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [DeviceStatusEntity] {
+    nonisolated func entities(for identifiers: [String]) async throws -> [DeviceStatusEntity] {
         [try await getCurrentDeviceStatus()]
     }
 
-    func suggestedEntities() async throws -> [DeviceStatusEntity] {
+    nonisolated func suggestedEntities() async throws -> [DeviceStatusEntity] {
         [try await getCurrentDeviceStatus()]
     }
 
-    private func getCurrentDeviceStatus() async throws -> DeviceStatusEntity {
-        await MainActor.run {
-            let device = UIDevice.current
-            device.isBatteryMonitoringEnabled = true
-            return DeviceStatusEntity(
-                id: "current",
-                batteryLevel: device.batteryLevel,
-                batteryState: batteryStateString(device.batteryState),
-                wifiEnabled: true,
-                bluetoothEnabled: true,
-                cellularEnabled: true,
-                airplaneMode: false,
-                lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                screenBrightness: UIScreen.main.brightness,
-                volume: AVAudioSession.sharedInstance().outputVolume,
-                orientation: orientationString(UIDevice.current.orientation),
-                thermalState: thermalStateString(ProcessInfo.processInfo.thermalState)
-            )
-        }
+    @MainActor
+    private func getCurrentDeviceStatus() throws -> DeviceStatusEntity {
+        let device = UIDevice.current
+        device.isBatteryMonitoringEnabled = true
+        return DeviceStatusEntity(
+            id: "current",
+            batteryLevel: device.batteryLevel,
+            batteryState: batteryStateString(device.batteryState),
+            wifiEnabled: true,
+            bluetoothEnabled: true,
+            cellularEnabled: true,
+            airplaneMode: false,
+            lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
+            screenBrightness: UIScreen.main.brightness,
+            volume: AVAudioSession.sharedInstance().outputVolume,
+            orientation: orientationString(UIDevice.current.orientation),
+            thermalState: thermalStateString(ProcessInfo.processInfo.thermalState)
+        )
     }
 
-    private func batteryStateString(_ state: UIDevice.BatteryState) -> String {
+    nonisolated private func batteryStateString(_ state: UIDevice.BatteryState) -> String {
         switch state {
         case .unknown: return "Unknown"
         case .unplugged: return "Unplugged"
@@ -83,7 +85,7 @@ struct DeviceStatusQuery: EntityQuery {
         }
     }
 
-    private func orientationString(_ orientation: UIDeviceOrientation) -> String {
+    nonisolated private func orientationString(_ orientation: UIDeviceOrientation) -> String {
         switch orientation {
         case .portrait: return "Portrait"
         case .portraitUpsideDown: return "Portrait Upside Down"
@@ -95,7 +97,7 @@ struct DeviceStatusQuery: EntityQuery {
         }
     }
 
-    private func thermalStateString(_ state: ProcessInfo.ThermalState) -> String {
+    nonisolated private func thermalStateString(_ state: ProcessInfo.ThermalState) -> String {
         switch state {
         case .nominal: return "Nominal"
         case .fair: return "Fair"
@@ -108,15 +110,16 @@ struct DeviceStatusQuery: EntityQuery {
 
 // MARK: - Intents
 
+@MainActor
 struct GetDeviceStatusIntent: AppIntent {
-    static var title: LocalizedStringResource = "Get Device Status"
-    static var description: IntentDescription = "Get current iPhone status including battery, connectivity, and thermal state."
-    static var openAppWhenRun: Bool = true
+    nonisolated static let title: LocalizedStringResource = "Get Device Status"
+    nonisolated static let description: IntentDescription = "Get current iPhone status including battery, connectivity, and thermal state."
+    nonisolated static let openAppWhenRun: Bool = true
 
     @Parameter(title: "Include Details")
     var includeDetails: Bool = true
 
-    static var parameterSummary: some ParameterSummary {
+    nonisolated static var parameterSummary: some ParameterSummary {
         Summary("Get device status \(includeDetails ? "with details" : "")")
     }
 
@@ -126,15 +129,16 @@ struct GetDeviceStatusIntent: AppIntent {
     }
 }
 
+@MainActor
 struct SetScreenBrightnessIntent: AppIntent {
-    static var title: LocalizedStringResource = "Set Screen Brightness"
-    static var description: IntentDescription = "Adjust iPhone screen brightness (0.0 to 1.0)."
-    static var openAppWhenRun: Bool = false
+    nonisolated static let title: LocalizedStringResource = "Set Screen Brightness"
+    nonisolated static let description: IntentDescription = "Adjust iPhone screen brightness (0.0 to 1.0)."
+    nonisolated static let openAppWhenRun: Bool = false
 
     @Parameter(title: "Brightness", description: "Brightness level from 0.0 (dim) to 1.0 (max)")
     var brightness: Double
 
-    static var parameterSummary: some ParameterSummary {
+    nonisolated static var parameterSummary: some ParameterSummary {
         Summary("Set screen brightness to \($brightness)")
     }
 
@@ -147,15 +151,16 @@ struct SetScreenBrightnessIntent: AppIntent {
     }
 }
 
+@MainActor
 struct SetVolumeIntent: AppIntent {
-    static var title: LocalizedStringResource = "Set Volume"
-    static var description: IntentDescription = "Adjust system volume (0.0 to 1.0)."
-    static var openAppWhenRun: Bool = false
+    nonisolated static let title: LocalizedStringResource = "Set Volume"
+    nonisolated static let description: IntentDescription = "Adjust system volume (0.0 to 1.0)."
+    nonisolated static let openAppWhenRun: Bool = false
 
     @Parameter(title: "Volume", description: "Volume level from 0.0 (mute) to 1.0 (max)")
     var volume: Double
 
-    static var parameterSummary: some ParameterSummary {
+    nonisolated static var parameterSummary: some ParameterSummary {
         Summary("Set volume to \($volume)")
     }
 
@@ -165,15 +170,16 @@ struct SetVolumeIntent: AppIntent {
     }
 }
 
+@MainActor
 struct ToggleFlashlightIntent: AppIntent {
-    static var title: LocalizedStringResource = "Toggle Flashlight"
-    static var description: IntentDescription = "Turn iPhone flashlight on or off."
-    static var openAppWhenRun: Bool = false
+    nonisolated static let title: LocalizedStringResource = "Toggle Flashlight"
+    nonisolated static let description: IntentDescription = "Turn iPhone flashlight on or off."
+    nonisolated static let openAppWhenRun: Bool = false
 
     @Parameter(title: "On", description: "True to turn on, false to turn off")
     var on: Bool
 
-    static var parameterSummary: some ParameterSummary {
+    nonisolated static var parameterSummary: some ParameterSummary {
         Summary("\(on ? "Turn on" : "Turn off") flashlight")
     }
 
@@ -188,10 +194,11 @@ struct ToggleFlashlightIntent: AppIntent {
     }
 }
 
+@MainActor
 struct RunShortcutIntent: AppIntent {
-    static var title: LocalizedStringResource = "Run Shortcut"
-    static var description: IntentDescription = "Execute a Shortcut by name."
-    static var openAppWhenRun: Bool = true
+    nonisolated static let title: LocalizedStringResource = "Run Shortcut"
+    nonisolated static let description: IntentDescription = "Execute a Shortcut by name."
+    nonisolated static let openAppWhenRun: Bool = true
 
     @Parameter(title: "Shortcut Name")
     var shortcutName: String
@@ -199,7 +206,7 @@ struct RunShortcutIntent: AppIntent {
     @Parameter(title: "Input", description: "Optional input for the shortcut")
     var input: String?
 
-    static var parameterSummary: some ParameterSummary {
+    nonisolated static var parameterSummary: some ParameterSummary {
         Summary("Run shortcut \($shortcutName)\(input != nil ? " with input" : "")")
     }
 
@@ -223,15 +230,16 @@ struct RunShortcutIntent: AppIntent {
     }
 }
 
+@MainActor
 struct OpenAppIntent: AppIntent {
-    static var title: LocalizedStringResource = "Open App"
-    static var description: IntentDescription = "Open an app by bundle identifier or URL scheme."
-    static var openAppWhenRun: Bool = false
+    nonisolated static let title: LocalizedStringResource = "Open App"
+    nonisolated static let description: IntentDescription = "Open an app by bundle identifier or URL scheme."
+    nonisolated static let openAppWhenRun: Bool = false
 
     @Parameter(title: "Bundle ID or URL Scheme")
     var identifier: String
 
-    static var parameterSummary: some ParameterSummary {
+    nonisolated static var parameterSummary: some ParameterSummary {
         Summary("Open app \($identifier)")
     }
 
@@ -249,10 +257,11 @@ struct OpenAppIntent: AppIntent {
     }
 }
 
+@MainActor
 struct GetNetworkInfoIntent: AppIntent {
-    static var title: LocalizedStringResource = "Get Network Info"
-    static var description: IntentDescription = "Get current WiFi and cellular network information."
-    static var openAppWhenRun: Bool = true
+    nonisolated static let title: LocalizedStringResource = "Get Network Info"
+    nonisolated static let description: IntentDescription = "Get current WiFi and cellular network information."
+    nonisolated static let openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         let thermalState = thermalStateString(ProcessInfo.processInfo.thermalState)
@@ -265,7 +274,7 @@ struct GetNetworkInfoIntent: AppIntent {
         return .result(value: info)
     }
 
-    private func thermalStateString(_ state: ProcessInfo.ThermalState) -> String {
+    nonisolated private func thermalStateString(_ state: ProcessInfo.ThermalState) -> String {
         switch state {
         case .nominal: return "Nominal"
         case .fair: return "Fair"
@@ -276,10 +285,11 @@ struct GetNetworkInfoIntent: AppIntent {
     }
 }
 
+@MainActor
 struct ExecuteVMCommandIntent: AppIntent {
-    static var title: LocalizedStringResource = "Execute VM Command"
-    static var description: IntentDescription = "Execute a shell command on the JARVIS VM (requires MCP connection)."
-    static var openAppWhenRun: Bool = true
+    nonisolated static let title: LocalizedStringResource = "Execute VM Command"
+    nonisolated static let description: IntentDescription = "Execute a shell command on the JARVIS VM (requires MCP connection)."
+    nonisolated static let openAppWhenRun: Bool = true
 
     @Parameter(title: "Command")
     var command: String
@@ -287,7 +297,7 @@ struct ExecuteVMCommandIntent: AppIntent {
     @Parameter(title: "Working Directory")
     var workingDirectory: String?
 
-    static var parameterSummary: some ParameterSummary {
+    nonisolated static var parameterSummary: some ParameterSummary {
         Summary("Execute command \($command)")
     }
 
@@ -315,6 +325,7 @@ struct JARVISAppIntents: AppIntentProvider {
 
 // MARK: - Shortcuts Integration
 
+@MainActor
 struct JARVISShortcutsProvider: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         [
