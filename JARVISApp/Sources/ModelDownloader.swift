@@ -460,7 +460,7 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
     func waitForCompletion(session: URLSession) async throws -> Int64 {
         self.session = session
 
-        try await withTaskCancellationHandler {
+        return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int64, Error>) in
                 self.continuation = continuation
             }
