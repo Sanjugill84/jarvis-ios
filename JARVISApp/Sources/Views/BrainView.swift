@@ -979,6 +979,7 @@ struct ModelDetailView: View {
                                     .cornerRadius(8)
                             }
                         }
+                    }
                     
                     Text(catalogModel.notes)
                         .font(JARVISFont.caption2)
@@ -1056,21 +1057,21 @@ struct ModelDetailView: View {
         }
         .background(Color.jarvisBackground.ignoresSafeArea())
     }
+}
 
-    struct SpecRow: View {
-        let label: String
-        let value: String
-        
-        var body: some View {
-            HStack {
-                Text(label)
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextSecondary)
-                Spacer()
-                Text(value)
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundColor(Color.jarvisTextPrimary)
-            }
+struct SpecRow: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        HStack {
+            Text(label)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+            Spacer()
+            Text(value)
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
+                .foregroundColor(Color.jarvisTextPrimary)
         }
     }
 }
