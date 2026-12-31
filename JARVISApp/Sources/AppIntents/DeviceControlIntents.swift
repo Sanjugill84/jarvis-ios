@@ -117,7 +117,7 @@ struct GetDeviceStatusIntent: AppIntent {
     var includeDetails: Bool = true
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Get device status \(includeDetails ? \"with details\" : \"\")")
+        Summary("Get device status \(includeDetails ? "with details" : "")")
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<DeviceStatusEntity> {
@@ -174,7 +174,7 @@ struct ToggleFlashlightIntent: AppIntent {
     var on: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("\(on ? \"Turn on\" : \"Turn off\") flashlight")
+        Summary("\(on ? "Turn on" : "Turn off") flashlight")
     }
 
     func perform() async throws -> some IntentResult {
@@ -200,7 +200,7 @@ struct RunShortcutIntent: AppIntent {
     var input: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Run shortcut \($shortcutName)\(input != nil ? \" with input\" : \"\")")
+        Summary("Run shortcut \($shortcutName)\(input != nil ? " with input" : "")")
     }
 
     func perform() async throws -> some IntentResult {
