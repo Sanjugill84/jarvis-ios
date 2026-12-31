@@ -21,8 +21,8 @@ import AVFoundation
 
 @MainActor
 struct DeviceStatusEntity: AppEntity {
-    nonisolated static var typeDisplayRepresentation: TypeDisplayRepresentation = "Device Status"
-    nonisolated static var defaultQuery = DeviceStatusQuery()
+    nonisolated static let typeDisplayRepresentation: TypeDisplayRepresentation = "Device Status"
+    nonisolated static let defaultQuery = DeviceStatusQuery()
 
     let id: String
     let batteryLevel: Double
@@ -119,9 +119,7 @@ struct GetDeviceStatusIntent: AppIntent {
     @Parameter(title: "Include Details")
     var includeDetails: Bool = true
 
-    nonisolated static var parameterSummary: some ParameterSummary {
-        Summary("Get device status \(includeDetails ? "with details" : "")")
-    }
+    nonisolated static let parameterSummary: some ParameterSummary = Summary("Get device status \(includeDetails ? "with details" : "")")
 
     func perform() async throws -> some IntentResult & ReturnsValue<DeviceStatusEntity> {
         let status = try await DeviceStatusQuery().getCurrentDeviceStatus()
@@ -138,9 +136,7 @@ struct SetScreenBrightnessIntent: AppIntent {
     @Parameter(title: "Brightness", description: "Brightness level from 0.0 (dim) to 1.0 (max)")
     var brightness: Double
 
-    nonisolated static var parameterSummary: some ParameterSummary {
-        Summary("Set screen brightness to \($brightness)")
-    }
+    nonisolated static let parameterSummary: some ParameterSummary = Summary("Set screen brightness to \($brightness)")
 
     func perform() async throws -> some IntentResult {
         let clamped = max(0.0, min(1.0, brightness))
@@ -160,9 +156,7 @@ struct SetVolumeIntent: AppIntent {
     @Parameter(title: "Volume", description: "Volume level from 0.0 (mute) to 1.0 (max)")
     var volume: Double
 
-    nonisolated static var parameterSummary: some ParameterSummary {
-        Summary("Set volume to \($volume)")
-    }
+    nonisolated static let parameterSummary: some ParameterSummary = Summary("Set volume to \($volume)")
 
     func perform() async throws -> some IntentResult {
         let clamped = max(0.0, min(1.0, volume))
@@ -179,9 +173,7 @@ struct ToggleFlashlightIntent: AppIntent {
     @Parameter(title: "On", description: "True to turn on, false to turn off")
     var on: Bool
 
-    nonisolated static var parameterSummary: some ParameterSummary {
-        Summary("\(on ? "Turn on" : "Turn off") flashlight")
-    }
+    nonisolated static let parameterSummary: some ParameterSummary = Summary("\(on ? "Turn on" : "Turn off") flashlight")
 
     func perform() async throws -> some IntentResult {
         await MainActor.run {
@@ -206,9 +198,7 @@ struct RunShortcutIntent: AppIntent {
     @Parameter(title: "Input", description: "Optional input for the shortcut")
     var input: String?
 
-    nonisolated static var parameterSummary: some ParameterSummary {
-        Summary("Run shortcut \($shortcutName)\(input != nil ? " with input" : "")")
-    }
+    nonisolated static let parameterSummary: some ParameterSummary = Summary("Run shortcut \($shortcutName)\(input != nil ? " with input" : "")")
 
     func perform() async throws -> some IntentResult {
         let encodedName = shortcutName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
@@ -239,9 +229,7 @@ struct OpenAppIntent: AppIntent {
     @Parameter(title: "Bundle ID or URL Scheme")
     var identifier: String
 
-    nonisolated static var parameterSummary: some ParameterSummary {
-        Summary("Open app \($identifier)")
-    }
+    nonisolated static let parameterSummary: some ParameterSummary = Summary("Open app \($identifier)")
 
     func perform() async throws -> some IntentResult {
         guard let url = URL(string: identifier), UIApplication.shared.canOpenURL(url) else {
@@ -297,9 +285,7 @@ struct ExecuteVMCommandIntent: AppIntent {
     @Parameter(title: "Working Directory")
     var workingDirectory: String?
 
-    nonisolated static var parameterSummary: some ParameterSummary {
-        Summary("Execute command \($command)")
-    }
+    nonisolated static let parameterSummary: some ParameterSummary = Summary("Execute command \($command)")
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
         return .result(value: "Command queued for VM execution: \(command)")
