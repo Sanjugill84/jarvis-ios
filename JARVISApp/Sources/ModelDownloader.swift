@@ -441,9 +441,9 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
 
     private var continuation: CheckedContinuation<Int64, Error>?
     private var finished = false
-    private var hasher = SHA256()
-    private var received: Int64 = 0
-    private var lastProgressAt = Date.distantPast
+    private var bgHasher = SHA256()
+    private var bgReceived: Int64 = 0
+    private var bgLastProgressAt = Date.distantPast
     private var session: URLSession?
 
     init(
@@ -497,19 +497,19 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
             var buffer = Data()
             while let chunk = try fileHandle.read(upToCount: 8192), !chunk.isEmpty {
                 buffer.append(chunk)
-                hasher.update(data: chunk)
-                received += Int64(chunk.count)
+                bgHasher.update(data: chunk)
+                bgReceived += Int64(chunk.count)
 
                 // Throttle progress updates
                 let now = Date()
-                if now.timeIntervalSince(lastProgressAt) >= 0.5 {
-                    lastProgressAt = now
-                    let fraction = expectedBytes > 0 ? min(1.0, Double(received) / Double(expectedBytes)) : 0
+                if now.timeIntervalSince(bgLastProgressAt) >= 0.5 {
+                    bgLastProgressAt = now
+                    let fraction = expectedBytes > 0 ? min(1.0, Double(bgReceived) / Double(expectedBytes)) : 0
                     onProgress(fraction)
                 }
             }
 
-            let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+            let digest = bgHasher.finalize().map { String(format: "%02x", $0) }.joined()
             if !expectedSHA256.isEmpty && digest.lowercased() != expectedSHA256.lowercased() {
                 finish(with: ModelDownloadError.checksumMismatch(expected: expectedSHA256, actual: digest))
                 return
@@ -533,10 +533,10 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
     }
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
-        received = totalBytesWritten
+        bgReceived = totalBytesWritten
         let now = Date()
-        if now.timeIntervalSince(lastProgressAt) >= 0.5 {
-            lastProgressAt = now
+        if now.timeIntervalSince(bgLastProgressAt) >= 0.5 {
+            bgLastProgressAt = now
             let fraction = totalBytesExpectedToWrite > 0 ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : 0
             onProgress(fraction)
         }
@@ -566,7 +566,7 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
             continuation?.resume(throwing: error)
         } else {
             onProgress(1.0)
-            continuation?.resume(returning: bytesReceived > 0 ? bytesReceived : received)
+            continuation?.resume(returning: bytesReceived > 0 ? bytesReceived : bgReceived)
         }
     }
 }
