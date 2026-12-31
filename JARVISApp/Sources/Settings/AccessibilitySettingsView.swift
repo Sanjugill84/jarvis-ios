@@ -548,6 +548,7 @@ struct SectionHeader: View {
             }
         }
     }
+}
 
 #Preview {
     AccessibilitySettingsView()
