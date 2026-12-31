@@ -10,7 +10,7 @@ import Foundation
 import Combine
 
 /// A tool call requested by the model during inference.
-public struct ToolCall: Identifiable, Codable {
+public struct ToolCall: Identifiable, Codable, Sendable {
     public let id: String
     public let toolName: String
     public let arguments: [String: AnyCodable]
@@ -34,7 +34,7 @@ public struct ToolCall: Identifiable, Codable {
 }
 
 /// Result of a tool call execution.
-public struct ToolResult: Identifiable, Codable {
+public struct ToolResult: Identifiable, Codable, Sendable {
     public let id: String
     public let toolCallId: String
     public let toolName: String
@@ -64,7 +64,7 @@ public struct ToolResult: Identifiable, Codable {
 }
 
 /// A web source retrieved during a tool call.
-public struct WebSource: Identifiable, Codable {
+public struct WebSource: Identifiable, Codable, Sendable {
     public let id: String
     public let title: String
     public let url: String
@@ -96,8 +96,10 @@ public final class ToolCallManager: ObservableObject {
     public static let shared = ToolCallManager()
 
     /// Build instructions from tools actually advertised by the connected MCP server.
+    /// - Parameter nativeQwenFormat: When true, request Qwen's native
+    ///   `<tool_call><function=...><parameter=...>` format instead of the legacy XML block.
     @MainActor
-    static func toolCallingSystemPrompt(availableTools: [MCPTool]) -> String {
+    static func toolCallingSystemPrompt(availableTools: [MCPTool], nativeQwenFormat: Bool = false) -> String {
         guard !availableTools.isEmpty else { return "" }
 
         let toolDescriptions = availableTools.map { tool -> String in
@@ -106,6 +108,34 @@ public final class ToolCallManager: ObservableObject {
             let schemaText = schemaData.flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
             return "- \(tool.name): \(tool.description) Input schema: \(schemaText)"
         }.joined(separator: "\n")
+
+        if nativeQwenFormat {
+            return """
+            You can call tools exposed by the connected JARVIS MCP server.
+
+            To call a tool, emit exactly one block and then stop:
+            <tool_call>
+            <function=exact_tool_name>
+            <parameter=argument_name>
+            argument_value
+            </parameter>
+            </function>
+            </tool_call>
+
+            Available tools:
+            \(toolDescriptions)
+
+            Rules:
+            - Use only exact tool names listed above. Never invent tools or parameters.
+            - Provide one <parameter=name> block per argument. Use plain text for strings and valid JSON for objects/lists/numbers.
+            - Arguments must match the listed input schema.
+            - Do not write any normal text inside or after the tool-call block. Wait for the tool result.
+            - Never claim an action completed until a successful tool result confirms it.
+            - Read-only lookups may run automatically. Writes, external actions, and unknown tools are queued for user approval.
+            - If a tool returns an error or is awaiting approval, explain that honestly.
+            - Include source URLs returned by tools when they provide them.
+            """
+        }
 
         return """
         You can call the following tools exposed by the connected JARVIS MCP server.
@@ -159,70 +189,207 @@ public final class ToolCallManager: ObservableObject {
         return !safeReadMarkers.contains(where: { normalized.contains($0) })
     }
 
+    // MARK: - Tool-call parsing
+
     /// Parse tool calls from model-generated text.
-    /// Looks for <TOOL_CALL>...</TOOL_CALL> XML blocks.
+    /// Supports:
+    /// - legacy `<TOOL_CALL><tool>name</tool><arguments>{...}</arguments></TOOL_CALL>`
+    /// - JSON `<tool_call>{"name":"...","arguments":{...}}</tool_call>`
+    /// - Qwen native `<tool_call><function=name><parameter=key>value</parameter></function></tool_call>`
+    /// - legacy `[TOOL:name]...[/TOOL]`
     /// - Parameter text: The model-generated text to parse.
     /// - Returns: Tuple of (parsed tool calls, clean text with tool call blocks removed).
     public func parseToolCalls(from text: String) -> (calls: [ToolCall], cleanText: String) {
         var calls: [ToolCall] = []
-        var cleanText = text
+        var working = text
 
-        let pattern = #"<TOOL_CALL>\s*<tool>([^<]+)</tool>\s*<arguments>(.*?)</arguments>\s*</TOOL_CALL>"#
-        let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators, .caseInsensitive])
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-
-        var lastEnd = text.startIndex
-        var cleanParts: [String] = []
-
-        if let matches = regex?.matches(in: text, options: [], range: range) {
-            for match in matches {
-                let toolRange = match.range(at: 1)
-                let argsRange = match.range(at: 2)
-
-                if let toolRange = Range(toolRange, in: text),
-                   let argsRange = Range(argsRange, in: text) {
-                    let toolName = String(text[toolRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                    let argsStr = String(text[argsRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-
-                    // Parse arguments JSON
-                    var arguments: [String: AnyCodable] = [:]
-                    if let argsData = argsStr.data(using: .utf8),
-                       let argsJson = try? JSONSerialization.jsonObject(with: argsData) as? [String: Any] {
-                        for (key, value) in argsJson {
-                            arguments[key] = AnyCodable(value)
-                        }
-                    }
-
-                    let call = ToolCall(
-                        toolName: toolName,
-                        arguments: arguments
-                    )
-                    calls.append(call)
-
-                    // Add text before this tool call to clean parts
-                    let endIdx = Range(match.range, in: text)?.lowerBound ?? text.endIndex
-                    if lastEnd < endIdx {
-                        let beforeMatch = text[lastEnd..<endIdx]
-                        if !beforeMatch.isEmpty {
-                            cleanParts.append(String(beforeMatch))
-                        }
-                    }
-                    lastEnd = Range(match.range, in: text)?.upperBound ?? text.endIndex
-                }
-            }
-
-            // Add remaining text after last match
-            if lastEnd < text.endIndex {
-                let afterMatch = text[lastEnd..<text.endIndex]
-                cleanParts.append(String(afterMatch))
-            }
-        } else {
-            cleanParts.append(text)
+        // 1. Legacy XML block
+        let xmlResult = extractToolBlocks(
+            in: working,
+            pattern: #"<TOOL_CALL>\s*<tool>\s*([^<]+?)\s*</tool>\s*<arguments>(.*?)</arguments>\s*</TOOL_CALL>"#
+        ) { match, ns in
+            let name = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+            let argsRaw = ns.substring(with: match.range(at: 2))
+            return self.makeToolCall(name: name, arguments: self.decodeArguments(argsRaw))
         }
+        calls.append(contentsOf: xmlResult.calls)
+        working = xmlResult.clean
 
-        cleanText = cleanParts.joined()
-        return (calls, cleanText)
+        // 2. JSON inside <tool_call> / <TOOL_CALL>
+        let jsonResult = extractToolBlocks(
+            in: working,
+            pattern: #"<(?:TOOL_CALL|tool_call)>\s*(\{.*?\})\s*</(?:TOOL_CALL|tool_call)>"#
+        ) { match, ns in
+            self.parseJSONToolCall(ns.substring(with: match.range(at: 1)))
+        }
+        calls.append(contentsOf: jsonResult.calls)
+        working = jsonResult.clean
+
+        // 3. Qwen native function/parameter block
+        let qwenResult = extractToolBlocks(
+            in: working,
+            pattern: #"<tool_call>\s*<function=([^>\s]+)>\s*(.*?)\s*</function>\s*</tool_call>"#
+        ) { match, ns in
+            let name = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+            let body = ns.substring(with: match.range(at: 2))
+            return self.makeToolCall(name: name, arguments: self.parseQwenParameters(body))
+        }
+        calls.append(contentsOf: qwenResult.calls)
+        working = qwenResult.clean
+
+        // 4. Legacy [TOOL:name]...[/TOOL] marker
+        let legacyResult = extractToolBlocks(
+            in: working,
+            pattern: #"\[TOOL:([^\]\r\n]+)\](.*?)\[/TOOL\]"#
+        ) { match, ns in
+            let name = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+            let argsRaw = ns.substring(with: match.range(at: 2))
+            return self.makeToolCall(name: name, arguments: self.decodeArguments(argsRaw))
+        }
+        calls.append(contentsOf: legacyResult.calls)
+        working = legacyResult.clean
+
+        // Drop any unclosed tool-call opener so partial markup never leaks to chat.
+        working = working.replacingOccurrences(
+            of: #"(?is)<(?:tool_call|TOOL_CALL)[^>]*>.*$"#,
+            with: "",
+            options: .regularExpression
+        )
+        working = working.replacingOccurrences(
+            of: #"(?is)\[TOOL:[^\]]*\].*$"#,
+            with: "",
+            options: .regularExpression
+        )
+
+        return (calls, working)
     }
+
+    /// Finds all matches of one format, removes matched spans from the clean text,
+    /// and parses calls in order. Malformed blocks are removed without executing.
+    private func extractToolBlocks(
+        in text: String,
+        pattern: String,
+        parse: (NSTextCheckingResult, NSString) -> ToolCall?
+    ) -> (calls: [ToolCall], clean: String) {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
+            return ([], text)
+        }
+        let ns = text as NSString
+        guard ns.length > 0 else { return ([], text) }
+        let matches = regex.matches(in: text, options: [], range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return ([], text) }
+
+        var calls: [ToolCall] = []
+        var clean = ""
+        var cursor = 0
+        for match in matches {
+            if match.range.location < cursor { continue }
+            if match.range.location > cursor {
+                clean += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            }
+            if let call = parse(match, ns) {
+                calls.append(call)
+            }
+            cursor = match.range.location + match.range.length
+        }
+        if cursor < ns.length {
+            clean += ns.substring(with: NSRange(location: cursor, length: ns.length - cursor))
+        }
+        return (calls, clean)
+    }
+
+    private func makeToolCall(name: String, arguments: [String: AnyCodable]?) -> ToolCall? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let arguments else { return nil }
+        return ToolCall(toolName: trimmed, arguments: arguments)
+    }
+
+    private func decodeArguments(_ raw: String) -> [String: AnyCodable]? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return [:] }
+        guard let data = trimmed.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) else {
+            return nil
+        }
+        if let dict = object as? [String: Any] {
+            return dict.mapValues { AnyCodable($0) }
+        }
+        // Some models double-encode arguments as a JSON string.
+        if let string = object as? String,
+           let innerData = string.data(using: .utf8),
+           let innerObject = try? JSONSerialization.jsonObject(with: innerData),
+           let innerDict = innerObject as? [String: Any] {
+            return innerDict.mapValues { AnyCodable($0) }
+        }
+        return nil
+    }
+
+    private func parseJSONToolCall(_ jsonString: String) -> ToolCall? {
+        guard let data = jsonString.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data),
+              let dict = object as? [String: Any] else {
+            return nil
+        }
+        let rawName = (dict["name"] as? String)
+            ?? (dict["tool"] as? String)
+            ?? (dict["tool_name"] as? String)
+            ?? ""
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        let rawArguments = dict["arguments"] ?? dict["args"] ?? dict["parameters"] ?? dict["input"]
+        return makeToolCall(name: name, arguments: normalizeArguments(rawArguments))
+    }
+
+    private func normalizeArguments(_ value: Any?) -> [String: AnyCodable] {
+        guard let value else { return [:] }
+        if let dict = value as? [String: Any] {
+            return dict.mapValues { AnyCodable($0) }
+        }
+        if let string = value as? String {
+            return decodeArguments(string) ?? [:]
+        }
+        return [:]
+    }
+
+    private func parseQwenParameters(_ body: String) -> [String: AnyCodable] {
+        var arguments: [String: AnyCodable] = [:]
+        let pattern = #"<parameter=([^>\s]+)>\s*(.*?)\s*</parameter>"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]) else {
+            return arguments
+        }
+        let ns = body as NSString
+        let matches = regex.matches(in: body, options: [], range: NSRange(location: 0, length: ns.length))
+        for match in matches {
+            let key = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespacesAndNewlines)
+            let rawValue = ns.substring(with: match.range(at: 2))
+            guard !key.isEmpty else { continue }
+            arguments[key] = parseParameterValue(rawValue)
+        }
+        return arguments
+    }
+
+    private func parseParameterValue(_ raw: String) -> AnyCodable {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return AnyCodable("") }
+
+        if trimmed.hasPrefix("{") || trimmed.hasPrefix("[") || trimmed.hasPrefix("\"") {
+            if let data = trimmed.data(using: .utf8),
+               let object = try? JSONSerialization.jsonObject(with: data) {
+                return AnyCodable(object)
+            }
+        }
+        if trimmed == "true" { return AnyCodable(true) }
+        if trimmed == "false" { return AnyCodable(false) }
+        if let intValue = Int(trimmed), String(intValue) == trimmed {
+            return AnyCodable(intValue)
+        }
+        if let doubleValue = Double(trimmed), trimmed.contains("."), String(doubleValue) == trimmed {
+            return AnyCodable(doubleValue)
+        }
+        return AnyCodable(trimmed)
+    }
+
+    // MARK: - Execution
 
     /// Execute tool calls via the MCP client.
     /// - Parameter calls: The tool calls to execute.

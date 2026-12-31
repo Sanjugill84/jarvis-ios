@@ -1,7 +1,16 @@
+//
+//  ModelLoaderView.swift
+//  JARVISApp
+//
+//  Legacy model management view — retained for compatibility.
+//  New Brain view (BrainView) provides a richer experience with catalog,
+//  downloads, and runtime stats. This view is kept for existing navigation
+//  paths and tests.
+//
+
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Model management: view, download, import, and select AI models.
 struct ModelLoaderView: View {
     @EnvironmentObject var appState: AppState
     @State private var showingImport = false
@@ -13,7 +22,7 @@ struct ModelLoaderView: View {
             Section("Local Models") {
                 if appState.modelManager.localModels.isEmpty {
                     Text("No local models installed.")
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.jarvisTextSecondary)
                         .italic()
                 } else {
                     ForEach(appState.modelManager.localModels) { model in
@@ -46,13 +55,13 @@ struct ModelLoaderView: View {
                     Text("Selected")
                     Spacer()
                     Text(appState.currentModel?.name ?? "None")
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Color.jarvisTextSecondary)
                 }
                 HStack {
                     Text("Loaded")
                     Spacer()
                     Image(systemName: appState.inferenceManager.isModelLoaded ? "checkmark.circle.fill" : "xmark.circle")
-                        .foregroundColor(appState.inferenceManager.isModelLoaded ? .green : .orange)
+                        .foregroundColor(appState.inferenceManager.isModelLoaded ? Color.jarvisOnline : Color.jarvisOffline)
                 }
                 if let progress = appState.modelManager.downloadsInProgress.first {
                     HStack {
@@ -60,16 +69,16 @@ struct ModelLoaderView: View {
                         Spacer()
                         ProgressView(value: progress.value)
                         Text("\(Int(progress.value * 100))%")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisTextSecondary)
                     }
                 }
             }
         }
         .navigationTitle("Models")
-#if os(iOS)
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-#endif
+        #endif
         .fileImporter(
             isPresented: $showingImport,
             allowedContentTypes: [.item],
@@ -108,20 +117,21 @@ struct ModelRow: View {
                     Text(model.name)
                         .font(.subheadline)
                         .fontWeight(.medium)
+                        .foregroundColor(Color.jarvisTextPrimary)
                     if model.isLoaded {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundColor(.green)
+                            .foregroundColor(Color.jarvisOnline)
                             .font(.caption)
                     }
                 }
                 Text("\(model.format.rawValue.uppercased()) • \(String(format: "%.1f", model.sizeMB)) MB")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Color.jarvisTextSecondary)
             }
             Spacer()
             if isSelected {
                 Image(systemName: "checkmark")
-                    .foregroundColor(.blue)
+                    .foregroundColor(Color.jarvisCyan)
             }
         }
         .padding(.vertical, 2)

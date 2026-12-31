@@ -30,11 +30,13 @@ final class AppState: ObservableObject {
     private init() {}
 
     func initialize() {
+        guard !isInitialized else { return }
+
         // Restore conversations from persistent memory
         memoryManager.loadIntoCache()
         conversations = memoryManager.allConversations
 
-        // Load available models
+        // Load available models and the selected model
         availableModels = modelManager.availableModels
         currentModel = modelManager.selectedModel
 
@@ -56,15 +58,123 @@ final class AppState: ObservableObject {
             .assign(to: \.mcpError, on: self)
             .store(in: &cancellables)
 
+        // Forward nested manager updates so views observing AppState stay fresh.
+        inferenceManager.objectWillChange
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.objectWillChange.send() }
+            }
+            .store(in: &cancellables)
+        modelManager.objectWillChange
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.objectWillChange.send() }
+            }
+            .store(in: &cancellables)
+        mcpClient.objectWillChange
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.objectWillChange.send() }
+            }
+            .store(in: &cancellables)
+        voiceManager.objectWillChange
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.objectWillChange.send() }
+            }
+            .store(in: &cancellables)
+
+        // React to model downloads, imports, deletions, and manual selection.
+        modelManager.$availableModels
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] models in
+                Task { @MainActor [weak self] in
+                    self?.availableModels = models
+                }
+            }
+            .store(in: &cancellables)
+
+        modelManager.$selectedModel
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] model in
+                Task { @MainActor [weak self] in
+                    self?.handleSelectedModel(model)
+                }
+            }
+            .store(in: &cancellables)
+
         isInitialized = true
+
+        // Auto-load the selected model on launch if enabled.
+        if let selected = modelManager.selectedModel, InferenceSettings.shared.autoLoadOnLaunch {
+            Task {
+                await inferenceManager.loadModel(selected)
+            }
+        }
     }
 
-    func selectModel(_ model: ModelInfo) {
+    private func handleSelectedModel(_ model: ModelInfo?) {
+        availableModels = modelManager.availableModels
+        guard let model else {
+            currentModel = nil
+            return
+        }
+
+        let previousID = inferenceManager.currentModel?.id
         currentModel = model
-        modelManager.selectModel(model)
+
+        if previousID == model.id {
+            // Same model selected again: only retry if it is not loaded and not loading.
+            if inferenceManager.isLoading || inferenceManager.isModelLoaded {
+                return
+            }
+        } else {
+            inferenceManager.cancelCurrentGeneration()
+        }
+
         Task {
             await inferenceManager.loadModel(model)
         }
+    }
+
+    /// Select a model (persisted by ModelManager); triggers loading via the selectedModel subscription.
+    func selectModel(_ model: ModelInfo) {
+        currentModel = model
+        modelManager.selectModel(model)
+    }
+
+    /// Reload the currently selected model, cancelling any active generation.
+    func reloadCurrentModel() {
+        guard let model = currentModel ?? modelManager.selectedModel else { return }
+        inferenceManager.cancelCurrentGeneration()
+        Task {
+            await inferenceManager.loadModel(model)
+        }
+    }
+
+    /// Delete a local model and keep the selection consistent.
+    func deleteModel(_ model: ModelInfo) throws {
+        try modelManager.deleteModel(model)
+        availableModels = modelManager.availableModels
+        if currentModel?.id == model.id {
+            currentModel = modelManager.selectedModel
+        }
+    }
+
+    /// Import a GGUF file handed to the app (document picker, Files, share sheet, AirDrop).
+    func importModel(from url: URL) async {
+        do {
+            _ = try await modelManager.importModel(from: url)
+            availableModels = modelManager.availableModels
+        } catch {
+            inferenceManager.lastError = "Import failed: \(error.localizedDescription)"
+        }
+    }
+
+    /// Run real device diagnostics and store the report on AppState.
+    @discardableResult
+    func runDiagnostics() async -> DiagnosticsReport {
+        let report = await inferenceManager.runDiagnostics()
+        diagnostics = report
+        return report
     }
 
     func startNewConversation() {
@@ -90,13 +200,13 @@ final class AppState: ObservableObject {
     }
 }
 
-enum ConnectionMode: String, CaseIterable, Codable {
+enum ConnectionMode: String, CaseIterable, Codable, Sendable {
     case local = "local"
     case remote = "remote"
     case hybrid = "hybrid"
 }
 
-struct DiagnosticsReport: Codable {
+struct DiagnosticsReport: Codable, Sendable {
     var deviceModel: String
     var iosVersion: String
     var memoryUsageMB: Double

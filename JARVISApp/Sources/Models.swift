@@ -52,7 +52,7 @@ final class Conversation: Codable, Identifiable, @unchecked Sendable {
 }
 
 /// Information about an available AI model.
-struct ModelInfo: Identifiable, Codable, Equatable {
+struct ModelInfo: Identifiable, Codable, Equatable, Sendable {
     let id: String
     let name: String
     let format: ModelFormat

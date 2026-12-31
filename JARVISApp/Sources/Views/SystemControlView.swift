@@ -13,236 +13,18 @@ import SwiftUI
 struct SystemControlView: View {
     @EnvironmentObject var appState: AppState
     @State private var refreshTrigger = false
-    @State private var showingDiagnostics = false
+    @State private var showingRecovery = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                // MARK: - Header
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("System Control")
-                        .font(JARVISFont.display)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                    Text("Device, network, and service health")
-                        .font(JARVISFont.caption2)
-                        .foregroundColor(Color.jarvisTextSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.top, 10)
+                header
 
-                // MARK: - Service Status Grid
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Service Status")
-                        .font(JARVISFont.headline)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                    Text("Real-time health of JARVIS daemons and connections")
-                        .font(JARVISFont.caption2)
-                        .foregroundColor(Color.jarvisTextSecondary)
-                }
-                .padding(.horizontal, 24)
-
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
-                    ServiceTile(
-                        title: "Hermes Gateway",
-                        status: appState.isOnline,
-                        detail: "Local daemon",
-                        icon: "server.fill",
-                        color: Color.jarvisCyan
-                    )
-                    ServiceTile(
-                        title: "MCP Bridge",
-                        status: appState.mcpConnected,
-                        detail: appState.mcpError ?? "Connected",
-                        icon: "network",
-                        color: Color.jarvisTeal
-                    )
-                    ServiceTile(
-                        title: "Inference Engine",
-                        status: appState.inferenceManager.isModelLoaded,
-                        detail: "Local model runtime",
-                        icon: "cpu",
-                        color: Color.jarvisCyan
-                    )
-                    ServiceTile(
-                        title: "Voice I/O",
-                        status: appState.voiceEnabled,
-                        detail: "Speech recognition",
-                        icon: "mic.fill",
-                        color: Color.jarvisTeal
-                    )
-                    ServiceTile(
-                        title: "Memory Manager",
-                        status: true,
-                        detail: "Persistent storage",
-                        icon: "memorychip",
-                        color: Color.jarvisCyan
-                    )
-                    ServiceTile(
-                        title: "Background Scheduler",
-                        status: true,
-                        detail: "Autonomous tasks",
-                        icon: "clock.fill",
-                        color: Color.jarvisTeal
-                    )
-                }
-                .padding(.horizontal, 24)
-
-                // MARK: - Device Telemetry
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Device Telemetry")
-                        .font(JARVISFont.headline)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                        .padding(.horizontal, 24)
-
-                    let report = appState.diagnostics ?? DiagnosticsReport(
-                        deviceModel: "iPhone",
-                        iosVersion: "iOS",
-                        memoryUsageMB: 0,
-                        diskFreeMB: 0,
-                        localModelLoaded: false,
-                        mcpConnected: false,
-                        tailscaleConnected: false,
-                        inferenceLatencyMs: 0,
-                        timestamp: Date()
-                    )
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
-                        TelemetryTile(
-                            title: "Device",
-                            value: report.deviceModel,
-                            subtitle: report.iosVersion,
-                            icon: "iphone",
-                            color: Color.jarvisCyan
-                        )
-                        TelemetryTile(
-                            title: "Memory",
-                            value: "\(Int(report.memoryUsageMB)) MB",
-                            subtitle: "System RAM",
-                            icon: "memorychip",
-                            color: Color.jarvisTeal
-                        )
-                        TelemetryTile(
-                            title: "Storage",
-                            value: "\(Int(report.diskFreeMB)) MB",
-                            subtitle: "Free space",
-                            icon: "internaldrive",
-                            color: Color.jarvisCyan
-                        )
-                        TelemetryTile(
-                            title: "Inference Latency",
-                            value: "\(Int(report.inferenceLatencyMs)) ms",
-                            subtitle: "Last response",
-                            icon: "speedometer",
-                            color: Color.jarvisTeal
-                        )
-                    }
-                    .padding(.horizontal, 24)
-                }
-
-                // MARK: - Network
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Network")
-                        .font(JARVISFont.headline)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                        .padding(.horizontal, 24)
-
-                    LazyVStack(spacing: 10) {
-                        NetworkRow(
-                            title: "Internet",
-                            status: appState.isOnline,
-                            detail: appState.connectionModeLabel,
-                            icon: "globe"
-                        )
-                        NetworkRow(
-                            title: "Tailscale",
-                            status: NetworkMonitor.shared.isConnected,
-                            detail: "Private mesh VPN",
-                            icon: "lock.shield.fill"
-                        )
-                        NetworkRow(
-                            title: "Local Network",
-                            status: true,
-                            detail: "LAN access enabled",
-                            icon: "wifi"
-                        )
-                    }
-                    .padding(.horizontal, 24)
-                }
-
-                // MARK: - Device Capabilities
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Device Capabilities")
-                        .font(JARVISFont.headline)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                        .padding(.horizontal, 24)
-
-                    let registry = DeviceCapabilityRegistry.shared
-                    let available = registry.capabilities.filter { $0.status == .available }
-                    let restricted = registry.capabilities.filter { $0.status == .restricted }
-                    let unavailable = registry.capabilities.filter { $0.status == .unavailable }
-
-                    HStack(spacing: 12) {
-                        CapabilityChip(
-                            label: "Available",
-                            count: available.count,
-                            color: Color.jarvisOnline
-                        )
-                        CapabilityChip(
-                            label: "Restricted",
-                            count: restricted.count,
-                            color: Color.jarvisPending
-                        )
-                        CapabilityChip(
-                            label: "Unavailable",
-                            count: unavailable.count,
-                            color: Color.jarvisOffline
-                        )
-                    }
-                    .padding(.horizontal, 24)
-                }
-
-                // MARK: - Actions
-                VStack(spacing: 12) {
-                    Button(action: {
-                        refreshTrigger.toggle()
-                        Task {
-                            await appState.inferenceManager.runDiagnostics()
-                        }
-                    }) {
-                        HStack {
-                            Image(systemName: "arrow.clockwise")
-                            Text("Refresh Diagnostics")
-                        }
-                        .font(JARVISFont.body)
-                        .foregroundColor(Color.jarvisCyan)
-                        .padding(.vertical, 14)
-                        .frame(maxWidth: .infinity)
-                        .glassPanel(cornerRadius: 14)
-                    }
-                    .buttonStyle(PlainButtonStyle())
-
-                    Button(action: {
-                        showingDiagnostics = true
-                    }) {
-                        HStack {
-                            Image(systemName: "gearshape")
-                            Text("Recovery Diagnostics")
-                        }
-                        .font(JARVISFont.body)
-                        .foregroundColor(Color.jarvisTextSecondary)
-                        .padding(.vertical, 12)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.jarvisSurfaceElevated)
-                        .cornerRadius(14)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14)
-                                .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-                        )
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                }
-                .padding(.horizontal, 24)
+                serviceStatusGrid
+                deviceTelemetry
+                networkSection
+                deviceCapabilities
+                actionButtons
 
                 Spacer(minLength: 40)
             }
@@ -253,9 +35,281 @@ struct SystemControlView: View {
                 await appState.inferenceManager.runDiagnostics()
             }
         }
-        .sheet(isPresented: $showingDiagnostics) {
+        .sheet(isPresented: $showingRecovery) {
             RecoveryDiagnosticsView()
         }
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("System Control")
+                .font(JARVISFont.display)
+                .foregroundColor(Color.jarvisTextPrimary)
+            Text("Device, network, and service health")
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+        .padding(.top, 10)
+    }
+
+    // MARK: - Service Status Grid
+
+    private var serviceStatusGrid: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Service Status")
+                    .font(JARVISFont.headline)
+                    .foregroundColor(Color.jarvisTextPrimary)
+                Spacer()
+                Text("Real-time health of JARVIS daemons and connections")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+            }
+            .padding(.horizontal, 24)
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                ServiceTile(
+                    title: "Hermes Gateway",
+                    status: appState.isOnline,
+                    detail: "Local daemon",
+                    icon: "server.fill",
+                    color: Color.jarvisCyan
+                )
+                ServiceTile(
+                    title: "MCP Bridge",
+                    status: appState.mcpConnected,
+                    detail: appState.mcpError ?? "Connected",
+                    icon: "network",
+                    color: Color.jarvisTeal
+                )
+                ServiceTile(
+                    title: "Inference Engine",
+                    status: appState.inferenceManager.isModelLoaded,
+                    detail: appState.inferenceManager.isModelLoaded ? "Local model runtime" : "No model loaded",
+                    icon: "cpu",
+                    color: Color.jarvisCyan
+                )
+                ServiceTile(
+                    title: "Voice I/O",
+                    status: appState.voiceEnabled,
+                    detail: "Speech recognition",
+                    icon: "mic.fill",
+                    color: Color.jarvisTeal
+                )
+                ServiceTile(
+                    title: "Memory Manager",
+                    status: true,
+                    detail: "Persistent storage",
+                    icon: "memorychip",
+                    color: Color.jarvisCyan
+                )
+                ServiceTile(
+                    title: "Background Scheduler",
+                    status: true,
+                    detail: "Autonomous tasks",
+                    icon: "clock.fill",
+                    color: Color.jarvisTeal
+                )
+            }
+            .padding(.horizontal, 24)
+        }
+    }
+
+    // MARK: - Device Telemetry
+
+    private var deviceTelemetry: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Device Telemetry")
+                .font(JARVISFont.headline)
+                .foregroundColor(Color.jarvisTextPrimary)
+                .padding(.horizontal, 24)
+
+            let report = appState.diagnostics ?? DiagnosticsReport(
+                deviceModel: hardwareIdentifier(),
+                iosVersion: iOSVersion(),
+                memoryUsageMB: 0,
+                diskFreeMB: 0,
+                localModelLoaded: false,
+                mcpConnected: false,
+                tailscaleConnected: false,
+                inferenceLatencyMs: 0,
+                timestamp: Date()
+            )
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                TelemetryTile(
+                    title: "Device",
+                    value: report.deviceModel,
+                    subtitle: report.iosVersion,
+                    icon: "iphone",
+                    color: Color.jarvisCyan
+                )
+                TelemetryTile(
+                    title: "Memory",
+                    value: "\(Int(report.memoryUsageMB)) MB",
+                    subtitle: "System RAM (phys_footprint)",
+                    icon: "memorychip",
+                    color: Color.jarvisTeal
+                )
+                TelemetryTile(
+                    title: "Storage",
+                    value: "\(Int(report.diskFreeMB)) MB",
+                    subtitle: "Free space (important usage)",
+                    icon: "internaldrive",
+                    color: Color.jarvisCyan
+                )
+                TelemetryTile(
+                    title: "Inference Latency",
+                    value: "\(Int(report.inferenceLatencyMs)) ms",
+                    subtitle: "Last response (prefill + decode)",
+                    icon: "speedometer",
+                    color: Color.jarvisTeal
+                )
+            }
+            .padding(.horizontal, 24)
+        }
+    }
+
+    // MARK: - Network
+
+    private var networkSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Network")
+                .font(JARVISFont.headline)
+                .foregroundColor(Color.jarvisTextPrimary)
+                .padding(.horizontal, 24)
+
+            LazyVStack(spacing: 10) {
+                NetworkRow(
+                    title: "Internet",
+                    status: appState.isOnline,
+                    detail: appState.connectionModeLabel,
+                    icon: "globe"
+                )
+                NetworkRow(
+                    title: "Tailscale",
+                    status: NetworkMonitor.shared.isConnected,
+                    detail: "Private mesh VPN (jarvis-ec2 tailnet)",
+                    icon: "lock.shield.fill"
+                )
+                NetworkRow(
+                    title: "Local Network",
+                    status: true,
+                    detail: "LAN access enabled",
+                    icon: "wifi"
+                )
+            }
+            .padding(.horizontal, 24)
+        }
+    }
+
+    // MARK: - Device Capabilities
+
+    private var deviceCapabilities: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Device Capabilities")
+                .font(JARVISFont.headline)
+                .foregroundColor(Color.jarvisTextPrimary)
+                .padding(.horizontal, 24)
+
+            let registry = DeviceCapabilityRegistry.shared
+            let available = registry.capabilities.filter { $0.status == .available }
+            let restricted = registry.capabilities.filter { $0.status == .restricted }
+            let unavailable = registry.capabilities.filter { $0.status == .unavailable }
+
+            HStack(spacing: 12) {
+                CapabilityChip(
+                    label: "Available",
+                    count: available.count,
+                    color: Color.jarvisOnline
+                )
+                CapabilityChip(
+                    label: "Restricted",
+                    count: restricted.count,
+                    color: Color.jarvisPending
+                )
+                CapabilityChip(
+                    label: "Unavailable",
+                    count: unavailable.count,
+                    color: Color.jarvisOffline
+                )
+            }
+            .padding(.horizontal, 24)
+        }
+    }
+
+    // MARK: - Actions
+
+    private var actionButtons: some View {
+        VStack(spacing: 12) {
+            Button {
+                refreshTrigger.toggle()
+                Task {
+                    await appState.inferenceManager.runDiagnostics()
+                }
+            } label: {
+                HStack {
+                    Image(systemName: "arrow.clockwise")
+                    Text("Refresh Diagnostics")
+                }
+                .font(JARVISFont.body)
+                .foregroundColor(Color.jarvisCyan)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity)
+                .glassPanel(cornerRadius: 14)
+            }
+            .buttonStyle(PlainButtonStyle())
+
+            Button {
+                showingRecovery = true
+            } label: {
+                HStack {
+                    Image(systemName: "gearshape")
+                    Text("Recovery Diagnostics")
+                }
+                .font(JARVISFont.body)
+                .foregroundColor(Color.jarvisTextSecondary)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(Color.jarvisSurfaceElevated)
+                .cornerRadius(14)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(Color.jarvisGlassBorder, lineWidth: 1)
+                )
+            }
+            .buttonStyle(PlainButtonStyle())
+        }
+        .padding(.horizontal, 24)
+    }
+
+    // MARK: - Helpers
+
+    private func hardwareIdentifier() -> String {
+        #if os(iOS)
+        var systemInfo = utsname()
+        uname(&systemInfo)
+        let mirror = Mirror(reflecting: systemInfo.machine)
+        let identifier = mirror.children.reduce(into: "") { partialResult, element in
+            guard let value = element.value as? Int8, value != 0 else { return }
+            partialResult.append(Character(UnicodeScalar(UInt8(value))))
+        }
+        return identifier.isEmpty ? "iPhone" : identifier
+        #else
+        return "Mac"
+        #endif
+    }
+
+    private func iOSVersion() -> String {
+        #if os(iOS)
+        return UIDevice.current.systemVersion
+        #else
+        return ProcessInfo.processInfo.operatingSystemVersionString
+        #endif
     }
 }
 
@@ -399,11 +453,12 @@ struct RecoveryDiagnosticsView: View {
                         DiagnosticRow(label: "Online", value: appState.isOnline ? "Yes" : "No")
                         DiagnosticRow(label: "Connection Mode", value: appState.connectionModeLabel)
                         DiagnosticRow(label: "MCP Connected", value: appState.mcpConnected ? "Yes" : "No")
-                        if let error = appState.mcpError {
+                        if let error = appState.mcpError, !error.isEmpty {
                             DiagnosticRow(label: "MCP Error", value: error, isError: true)
                         }
                         DiagnosticRow(label: "Voice Enabled", value: appState.voiceEnabled ? "Yes" : "No")
                         DiagnosticRow(label: "Model Loaded", value: appState.inferenceManager.isModelLoaded ? "Yes" : "No")
+                        DiagnosticRow(label: "Runtime Context", value: appState.inferenceManager.runtimeInfo != nil ? "\(appState.inferenceManager.runtimeInfo!.contextLength) tokens" : "—")
                         DiagnosticRow(label: "Conversations", value: "\(appState.conversations.count)")
                         DiagnosticRow(label: "Registered Tools", value: "\(JARVISToolManager.shared.registeredTools.count)")
                         DiagnosticRow(label: "Network Monitor", value: NetworkMonitor.shared.isConnected ? "Connected" : "Disconnected")

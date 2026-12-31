@@ -41,3 +41,6 @@ rest_bridge.py
 # Temporary
 *.tmp
 *.temp
+
+# Release output (unsigned IPAs + checksums)
+dist-release/

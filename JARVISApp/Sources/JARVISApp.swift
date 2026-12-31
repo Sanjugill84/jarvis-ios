@@ -29,6 +29,17 @@ struct JARVISApp: App {
                 .onAppear {
                     initializeJARVIS()
                 }
+                .onOpenURL { url in
+                    handleOpenURL(url)
+                }
+        }
+    }
+
+    /// Handle GGUF files opened from Files, Share Sheet, or AirDrop.
+    private func handleOpenURL(_ url: URL) {
+        guard url.pathExtension.lowercased() == "gguf" else { return }
+        Task { @MainActor in
+            await appState.importModel(from: url)
         }
     }
 

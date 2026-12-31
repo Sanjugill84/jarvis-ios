@@ -12,8 +12,6 @@ import AVFoundation
 
 struct PremiumChatView: View {
     @EnvironmentObject var appState: AppState
-    @EnvironmentObject var toolManager: JARVISToolManager
-
     @State private var inputText = ""
     @State private var isStreaming = false
     @State private var streamingText = ""
@@ -21,6 +19,7 @@ struct PremiumChatView: View {
     @State private var scrollProxy: ScrollViewProxy?
     @State private var showingModelPicker = false
     @State private var isSpeaking = false
+    @State private var errorMessage: String?
 
     // Tool call cards shown during streaming
     @State private var activeToolCalls: [ToolCallCard] = []
@@ -30,13 +29,11 @@ struct PremiumChatView: View {
             Color.jarvisBackground.ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // MARK: - Chat Header
                 chatHeader
 
                 Divider()
                     .background(Color.jarvisGlassBorder)
 
-                // MARK: - Messages
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
@@ -74,7 +71,6 @@ struct PremiumChatView: View {
                 Divider()
                     .background(Color.jarvisGlassBorder)
 
-                // MARK: - Input Area
                 chatInputArea
             }
         }
@@ -86,6 +82,17 @@ struct PremiumChatView: View {
         .onChange(of: appState.activeConversation?.id) { _ in
             ensureActiveConversation()
         }
+        .alert("Error", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK") { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .sheet(isPresented: $showingModelPicker) {
+            ModelPickerSheet()
+        }
     }
 
     // MARK: - Header
@@ -93,7 +100,6 @@ struct PremiumChatView: View {
     private var chatHeader: some View {
         HStack(spacing: 14) {
             Button {
-                // Open conversation picker / new conversation
                 appState.startNewConversation()
             } label: {
                 Image(systemName: "square.and.pencil")
@@ -106,7 +112,7 @@ struct PremiumChatView: View {
                     Text(conv.title)
                         .font(JARVISFont.headline)
                         .foregroundColor(Color.jarvisTextPrimary)
-                    Text("\(conv.messages.count) messages • \(conv.modelId ?? "Local model")")
+                    Text("\(conv.messages.count) messages • \(conv.modelId ?? (appState.currentModel?.name ?? "Local"))")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextSecondary)
                 } else {
@@ -118,13 +124,15 @@ struct PremiumChatView: View {
 
             Spacer()
 
-            // Model status + voice toggle
             HStack(spacing: 12) {
                 VoiceButton(isActive: showingVoice, isListening: appState.voiceManager.isListening) {
                     toggleVoice()
                 }
 
-                ModelStatusButton(isLoaded: appState.inferenceManager.isModelLoaded) {
+                ModelStatusButton(
+                    isLoaded: appState.inferenceManager.isModelLoaded,
+                    modelName: appState.currentModel?.name ?? "No Model"
+                ) {
                     showingModelPicker = true
                 }
             }
@@ -138,7 +146,6 @@ struct PremiumChatView: View {
 
     private var chatInputArea: some View {
         VStack(spacing: 0) {
-            // Tool call in-progress indicator
             if !activeToolCalls.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -153,7 +160,6 @@ struct PremiumChatView: View {
             }
 
             HStack(spacing: 10) {
-                // Voice button
                 VoiceButton(
                     isActive: showingVoice,
                     isListening: appState.voiceManager.isListening,
@@ -162,7 +168,6 @@ struct PremiumChatView: View {
                     toggleVoice()
                 }
 
-                // Text input
                 TextField("Ask JARVIS...", text: $inputText, axis: .vertical)
                     .font(JARVISFont.body)
                     .foregroundColor(Color.jarvisTextPrimary)
@@ -180,7 +185,6 @@ struct PremiumChatView: View {
                         sendMessage()
                     }
 
-                // Send button
                 Button(action: sendMessage) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 30, weight: .medium))
@@ -234,7 +238,6 @@ struct PremiumChatView: View {
 
         let userMessage = Message(text: inputText, isUser: true)
 
-        // Save user message via MainActor-isolated MemoryManager
         Task { @MainActor in
             appState.memoryManager.addMessage(userMessage, to: conv)
         }
@@ -243,32 +246,53 @@ struct PremiumChatView: View {
         isStreaming = true
         streamingText = ""
         activeToolCalls.removeAll()
+        errorMessage = nil
 
         Task {
             do {
                 let messages = appState.activeConversation?.messages ?? []
                 let model = appState.currentModel
+                var toolFilter = StreamingToolFilter()
 
-                for try await chunk in appState.inferenceManager.streamChat(
+                for try await event in appState.inferenceManager.streamEvents(
                     messages: messages,
                     systemPrompt: appState.activeConversation?.systemPrompt,
                     model: model,
                     connectionMode: appState.connectionMode,
                     enableToolCalling: true
                 ) {
-                    // Detect tool call markers in stream
-                    if let toolCall = parseToolCallMarker(chunk) {
-                        await MainActor.run {
-                            activeToolCalls.append(toolCall)
-                        }
-                    } else {
-                        await MainActor.run {
-                            streamingText += chunk
+                    try Task.checkCancellation()
+
+                    await MainActor.run {
+                        switch event {
+                        case .delta(let text):
+                            streamingText += text
+                            let visible = toolFilter.consume(text)
+                            if !visible.isEmpty {
+                                // Update streamingText to only show visible text
+                                streamingText = toolFilter.emitted
+                            }
+                        case .toolStarted(let toolCall):
+                            let card = ToolCallCard(
+                                toolName: toolCall.toolName,
+                                arguments: toolCall.arguments.mapValues { $0.value },
+                                status: .executing
+                            )
+                            activeToolCalls.append(card)
+                        case .toolFinished(let result):
+                            if let index = activeToolCalls.firstIndex(where: { $0.toolName == result.toolName && $0.status == .executing }) {
+                                activeToolCalls[index].status = result.success ? .completed : .failed
+                            }
+                        case .stats(let stats):
+                            // Stats are already published to inferenceManager
+                            break
+                        case .status(let msg):
+                            // Status messages for info only
+                            break
                         }
                     }
                 }
 
-                // Save assistant message
                 await MainActor.run {
                     if let conv = appState.activeConversation {
                         let assistantMsg = Message(
@@ -283,27 +307,19 @@ struct PremiumChatView: View {
                     streamingText = ""
                     activeToolCalls.removeAll()
                 }
+            } catch is CancellationError {
+                await MainActor.run {
+                    isStreaming = false
+                    activeToolCalls.removeAll()
+                }
             } catch {
                 await MainActor.run {
-                    streamingText = "Error: \(error.localizedDescription)"
+                    errorMessage = error.localizedDescription
                     isStreaming = false
+                    activeToolCalls.removeAll()
                 }
             }
         }
-    }
-
-    private func parseToolCallMarker(_ chunk: String) -> ToolCallCard? {
-        // Look for tool call invocation patterns in streamed output
-        // Format: [TOOL:toolName]args[/TOOL]
-        guard chunk.contains("[TOOL:") else { return nil }
-        let pattern = #"\[TOOL:([^\]]+)\](.*?)\[/TOOL\]"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators]),
-              let match = regex.firstMatch(in: chunk, options: [], range: NSRange(chunk.startIndex..., in: chunk)) else {
-            return nil
-        }
-        let toolName = (chunk as NSString).substring(with: match.range(at: 1))
-        let args = (chunk as NSString).substring(with: match.range(at: 2))
-        return ToolCallCard(toolName: toolName, args: args, status: .executing)
     }
 
     private func speakText(_ text: String) {
@@ -399,7 +415,6 @@ struct ChatBubble: View {
     }
 
     private func renderMessage(_ text: String) -> some View {
-        // Basic Markdown rendering with code block detection
         VStack(alignment: .leading, spacing: 8) {
             let parts = parseMarkdown(text)
             ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
@@ -625,6 +640,7 @@ struct VoiceButton: View {
 
 struct ModelStatusButton: View {
     let isLoaded: Bool
+    let modelName: String
     let action: () -> Void
 
     var body: some View {
@@ -633,9 +649,10 @@ struct ModelStatusButton: View {
                 Circle()
                     .fill(isLoaded ? Color.jarvisOnline : Color.jarvisOffline)
                     .frame(width: 6, height: 6)
-                Text(isLoaded ? "Local" : "No Model")
+                Text(modelName)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(Color.jarvisTextSecondary)
+                    .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(Color.jarvisTextTertiary)
@@ -653,12 +670,12 @@ struct ModelStatusButton: View {
     }
 }
 
-// MARK: - Tool Call Card
+// MARK: - Tool Call Card (UI)
 
 struct ToolCallCard: Identifiable {
     let id = UUID()
     let toolName: String
-    let args: String
+    let arguments: [String: Any]
     var status: ToolCallStatus
 }
 
@@ -684,7 +701,7 @@ struct ToolCallCardView: View {
                 Text(card.toolName)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(Color.jarvisTextPrimary)
-                Text(card.args.count > 40 ? String(card.args.prefix(40)) + "…" : card.args)
+                Text(card.arguments.keys.sorted().joined(separator: ", "))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundColor(Color.jarvisTextSecondary)
                     .lineLimit(1)
@@ -697,9 +714,9 @@ struct ToolCallCardView: View {
                     .scaleEffect(0.7)
                     .tint(Color.jarvisCyan)
             } else {
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: card.status == .completed ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .font(.system(size: 12))
-                    .foregroundColor(Color.jarvisTeal)
+                    .foregroundColor(card.status == .completed ? Color.jarvisTeal : Color.jarvisOffline)
             }
         }
         .padding(.horizontal, 12)
@@ -710,5 +727,83 @@ struct ToolCallCardView: View {
             RoundedRectangle(cornerRadius: 12)
                 .stroke(Color.jarvisGlassBorder, lineWidth: 1)
         )
+    }
+}
+
+// MARK: - Model Picker Sheet
+
+struct ModelPickerSheet: View {
+    @EnvironmentObject var appState: AppState
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Local Models") {
+                    if appState.modelManager.localModels.isEmpty {
+                        Text("No local models downloaded")
+                            .foregroundColor(.secondary)
+                            .italic()
+                    } else {
+                        ForEach(appState.modelManager.localModels) { model in
+                            Button {
+                                appState.selectModel(model)
+                                dismiss()
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(model.name)
+                                            .font(.subheadline)
+                                            .fontWeight(.medium)
+                                            .foregroundColor(.primary)
+                                        Text("\(model.format.rawValue.uppercased()) • \(String(format: "%.1f", model.sizeMB)) MB")
+                                            .font(.caption)
+                                            .foregroundColor(.secondary)
+                                    }
+                                    Spacer()
+                                    if appState.currentModel?.id == model.id {
+                                        Image(systemName: "checkmark")
+                                            .foregroundColor(.blue)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section("Remote") {
+                    if let remote = appState.modelManager.remoteModels.first {
+                        Button {
+                            appState.selectModel(remote)
+                            dismiss()
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(remote.name)
+                                        .font(.subheadline)
+                                        .fontWeight(.medium)
+                                        .foregroundColor(.primary)
+                                    Text("Remote via Tailscale")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer()
+                                if appState.currentModel?.id == remote.id {
+                                    Image(systemName: "checkmark")
+                                        .foregroundColor(.blue)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Select Model")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }
