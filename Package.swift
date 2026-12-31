@@ -11,18 +11,6 @@ let package = Package(
         .executable(
             name: "JARVISApp",
             targets: ["JARVISApp"]),
-        .library(name: "JARVISIdentity", targets: ["JARVISIdentity"]),
-        .library(name: "JARVISInference", targets: ["JARVISInference"]),
-        .library(name: "JARVISModels", targets: ["JARVISModels"]),
-        .library(name: "JARVISChatViews", targets: ["JARVISChatViews"]),
-        .library(name: "JARVISVoiceViews", targets: ["JARVISVoiceViews"]),
-        .library(name: "JARVISAppIntents", targets: ["JARVISAppIntents"]),
-        .library(name: "JARVISWidgets", targets: ["JARVISWidgets"]),
-        .library(name: "JARVISLiveActivities", targets: ["JARVISLiveActivities"]),
-        .library(name: "JARVISControlCenter", targets: ["JARVISControlCenter"]),
-        .library(name: "JARVISShortcuts", targets: ["JARVISShortcuts"]),
-        .library(name: "JARVISSettings", targets: ["JARVISSettings"]),
-        .library(name: "JARVISData", targets: ["JARVISData"]),
     ],
     dependencies: [
         // llama.cpp Swift bindings for local GGUF inference
@@ -33,136 +21,9 @@ let package = Package(
             name: "JARVISApp",
             dependencies: [
                 .product(name: "LlamaSwift", package: "llama.swift"),
-                .target(name: "JARVISIdentity"),
-                .target(name: "JARVISInference"),
-                .target(name: "JARVISModels"),
-                .target(name: "JARVISChatViews"),
-                .target(name: "JARVISVoiceViews"),
-                .target(name: "JARVISAppIntents"),
-                .target(name: "JARVISWidgets"),
-                .target(name: "JARVISLiveActivities"),
-                .target(name: "JARVISControlCenter"),
-                .target(name: "JARVISShortcuts"),
-                .target(name: "JARVISSettings"),
-                .target(name: "JARVISData"),
             ],
             path: "JARVISApp/Sources",
-            exclude: [
-                "Views/Chat",
-                "Inference",
-                "Models",
-                "NativeCore",
-                "Data",
-                "Voice",
-                "Identity",
-                "Views/Voice",
-                "Views/Chat",
-                "System",
-                "Settings",
-                "Voice",
-                "Data",
-                "Identity",
-                "Inference",
-                "Models",
-                "Views"
-            ]
-        ),
-        
-        // Framework Targets
-        .target(
-            name: "JARVISIdentity",
-            dependencies: [],
-            path: "JARVISApp/Sources/Identity"
-        ),
-        .target(
-            name: "JARVISInference",
-            dependencies: [
-                .product(name: "LlamaSwift", package: "llama.swift"),
-            ],
-            path: "JARVISApp/Sources/Inference"
-        ),
-        .target(
-            name: "JARVISModels",
-            dependencies: [
-                "JARVISIdentity",
-            ],
-            path: "JARVISApp/Sources/Models"
-        ),
-        .target(
-            name: "JARVISChatViews",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-                "JARVISModels",
-            ],
-            path: "JARVISApp/Sources/Views/Chat"
-        ),
-        .target(
-            name: "JARVISVoiceViews",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-                "JARVISModels",
-            ],
-            path: "JARVISApp/Sources/Views/Voice"
-        ),
-        .target(
-            name: "JARVISAppIntents",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-                "JARVISModels",
-            ],
-            path: "JARVISApp/Sources/System/AppIntents"
-        ),
-        .target(
-            name: "JARVISWidgets",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-                "JARVISModels",
-            ],
-            path: "JARVISApp/Sources/System/Widgets"
-        ),
-        .target(
-            name: "JARVISLiveActivities",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-            ],
-            path: "JARVISApp/Sources/System/LiveActivities"
-        ),
-        .target(
-            name: "JARVISControlCenter",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-            ],
-            path: "JARVISApp/Sources/System/ControlCenter"
-        ),
-        .target(
-            name: "JARVISShortcuts",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-            ],
-            path: "JARVISApp/Sources/System/Shortcuts"
-        ),
-        .target(
-            name: "JARVISSettings",
-            dependencies: [
-                "JARVISIdentity",
-                "JARVISInference",
-                "JARVISModels",
-            ],
-            path: "JARVISApp/Sources/Settings"
-        ),
-        .target(
-            name: "JARVISData",
-            dependencies: [
-                "JARVISIdentity",
-            ],
-            path: "JARVISApp/Sources/Data"
+            exclude: []
         ),
     ]
 )

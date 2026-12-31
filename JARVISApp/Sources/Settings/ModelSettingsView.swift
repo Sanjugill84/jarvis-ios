@@ -12,7 +12,7 @@ import SwiftUI
 struct ModelSettingsView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedModel: InferenceEvents.ModelInfo?
+    @State private var selectedModel: CatalogModel?
     @State private var showingModelPicker = false
     
     // Per-model settings (stored with model ID as key)
@@ -264,10 +264,10 @@ struct ModelInfoRow: View {
 struct ModelPickerView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) private var dismiss
-    @Binding var selectedModel: InferenceEvents.ModelInfo?
+    @Binding var selectedModel: CatalogModel?
     @State private var searchText = ""
     
-    var filteredModels: [InferenceEvents.ModelInfo] {
+    var filteredModels: [CatalogModel] {
         if searchText.isEmpty {
             return appState.modelManager.availableModels
         }
