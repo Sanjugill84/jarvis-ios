@@ -1121,6 +1121,7 @@ struct ModelComparisonView: View {
                         }
                         .padding(.horizontal, 24)
                     }
+                }
             }
             .navigationTitle("Compare Models")
             .navigationBarTitleDisplayMode(.inline)
