@@ -288,9 +288,11 @@ struct PremiumChatView: View {
                 }
                 .accessibilityLabel(showingSearch ? "Close search" : "Search messages")
                 
-                VoiceButton(isActive: showingVoice, isListening: appState.voiceManager.isListening) {
-                    toggleVoice()
-                }
+                VoiceButton(
+                    isActive: showingVoice,
+                    isListening: appState.voiceManager.isListening,
+                    action: { toggleVoice() }
+                )
                 .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
                 
                 ModelStatusButton(
@@ -811,9 +813,16 @@ struct StreamingBubble: View {
     }
 }
 
-enum MessagePart {
+enum MessagePart: Identifiable {
     case text(String)
     case code(String, String)
+    
+    var id: String {
+        switch self {
+        case .text(let s): return "text_\(s.hash)"
+        case .code(let c, let l): return "code_\(c.hash)_\(l.hash)"
+        }
+    }
 }
 
 // MARK: - Tool Call Card
