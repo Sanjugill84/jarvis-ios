@@ -172,8 +172,6 @@ struct PremiumChatView: View {
             messageActionSheet(for: message)
         }
         .keyboardShortcuts(keyboardShortcuts)
-        .environment(\.accessibilityReduceMotion, reduceMotion)
-        .environment(\.dynamicTypeSize, dynamicTypeSize)
     }
     
     // MARK: - Search Bar
