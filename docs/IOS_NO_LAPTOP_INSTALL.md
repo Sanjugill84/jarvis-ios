@@ -1,11 +1,15 @@
 # Installing JARVIS on an iPhone with no computer
 
-Verified 2026-12-28 against `FrizzleM/siboot` 2.6.0 source and release notes,
-`FrizzleM/SideInstaller` docs, and this repo's own CI output.
+Verified 2026-12-31 against `FrizzleM/siboot` 2.6.1 source and release notes,
+`FrizzleM/SideInstaller` 2.7.4 docs, and this repo's own CI output.
+(First written 2026-12-28 against siboot 2.6.0.)
 
 Target device in this document: **iPhone 17, iOS 26.6**, Tailscale installed,
 a-Shell mini and siboot 2.6.0 already installed, a pairing file with both a
 **Lockdown** and a **RemotePairing** record already imported, Developer Mode on.
+
+> **Update (2026-12-31): update to siboot 2.6.1 before signing in.** 2.6.1
+> fixes the `-29004` failure the 2.6.0 build hits. See §3.0.
 
 ---
 
@@ -86,10 +90,21 @@ From `siboot/ashell/README.md` → *Signing in to Apple*:
 > takes about 40 seconds on average, two and a half minutes at most, and the
 > one Apple takes is kept for the next sign-ins.
 
-The 2.5.0 release notes confirm: *"Sign-in gets past errors -20970 and -29004,
-and says why Apple couldn't be reached."* You are on **2.6.0**, so both are
-handled. **These are not wrong passwords.** Let a sign-in run the full ~2.5
-minutes; it will ask for the verification code again, as for a new Mac.
+**2.6.1 (2026-12-28 10:55 UTC) is the real fix.** From its release notes:
+
+> Sign-in gets past Apple's error **-29004 in seconds**. Apple turns down most
+> new anisette identities made without a serial number, so siboot now makes
+> them with one, as SideInstaller 2.7.3 does.
+
+SideInstaller 2.7.3 tested it against Apple on 2026-12-28: identities made
+with serial `C02000000000` were accepted **30 of 30**, and without it **4 of
+105**. SideInstaller 2.7.4 (2026-12-29) is the current app release.
+
+The 2.5.0 release notes had already addressed *"errors -20970 and -29004"*, but
+2.6.0 still needed the long retry loop; 2.6.1 removes the retry cost.
+
+**These are not wrong passwords.** On 2.6.1 a sign-in should be near-instant;
+it will still ask for the verification code again, as for a new Mac.
 
 If it still fails: Settings › Anisette server › **Auto**. siboot tries, in
 order: `ani.iloader.app`, `new.ani.sidestore.io`, `ani3.stikstore.app`,
@@ -104,26 +119,62 @@ All of these answered **HTTP 200** from the EC2 VM on 2026-12-28.
 Prerequisites: Tailscale **on**, Wi-Fi **on** (Personal Hotspot alone is the
 untested path — use Wi-Fi if you can), Developer Mode **on**.
 
-### 3.1 Get the IPA
+### 3.0 Update siboot to 2.6.1 first
 
-The VM publishes it tailnet-only on port 8445 (verified 2026-12-28):
+You are on 2.6.0. 2.6.1 is the release that fixes `-29004` (see §2).
+
+```sh
+siboot update
+```
+
+If that fails, re-run the official install line (it verifies the SHA before
+running anything):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh
+```
+
+Verified 2026-12-31: the 2.6.1 `ashell/bin/siboot.zip` in the official repo has
+SHA-256 `f97ad844127ab6dd308da7a3e2c1f8ca1e9d96fb9d55478a63b3ab32e53cdb48`,
+which is exactly the `SHA256=` value carried inside `install.sh`.
+
+Never take siboot from any other site or mirror — it asks for your Apple
+Account. Only `FrizzleM/siboot` and the install line above.
+
+### 3.1 The IPA is already served to the phone
+
+The VM publishes it tailnet-only on port 8445 (verified 2026-12-31):
+
+```
+https://jarvis-ec2.taildddc83.ts.net:8445/JARVIS-unsigned.ipa
+  sha256 da23cbe5127be28677b6141e879150776392731aa9e19a7339ff95307a15dc59
+```
+
+`siboot install` takes a file **or a link**, so no separate download is needed:
+
+```sh
+siboot install https://jarvis-ec2.taildddc83.ts.net:8445/JARVIS-unsigned.ipa
+```
+
+To check the download yourself first:
 
 ```sh
 curl -fsSL -o ~/Documents/JARVIS.ipa \
   https://jarvis-ec2.taildddc83.ts.net:8445/JARVIS-unsigned.ipa
-
 shasum -a 256 ~/Documents/JARVIS.ipa
-# must print:
 # da23cbe5127be28677b6141e879150776392731aa9e19a7339ff95307a15dc59
+siboot install ~/Documents/JARVIS.ipa
 ```
 
 `INSTALL.txt` and `SHA256SUMS` sit next to it at the same URL.
 
-### 3.2 Start siboot
+### 3.2 Start siboot (if needed)
 
 ```sh
 siboot
 ```
+
+siboot runs only while a-Shell is in front; closing a-Shell ends it.
 
 ### 3.3 Confirm pairing and prerequisites
 
@@ -137,17 +188,20 @@ If siboot says the file was refused, it was made for a different iPhone, or
 before the iPhone was erased or its trusted computers were reset. You would
 need a **new** pairing file made on a computer.
 
-### 3.4 Install
+### 3.4 Install and sign in
 
-Either use the **Install** tab and pick the IPA from Files, or:
-
-```sh
-siboot install ~/Documents/JARVIS.ipa
-```
+Either run the link command from §3.1, or use the **Install** tab and pick the
+IPA from Files.
 
 Enter your Apple Account email, password and verification code **in siboot
 itself**. Never paste them into a script, a file, a chat, or a repo. siboot
 keeps the sign-in Apple returns, never the password.
+
+Open reports on 2.6.1 to check before blaming your account (2026-12-30/31):
+`#35` `-20970` on a brand-new Apple Account never used on an Apple device;
+`#34` Apple code 1100 "session has expired" registering the phone; `#33` HTTP
+503 from Apple's sign-in server (retry later); `#32` `-29004` — that is the
+2.6.0 bug fixed in 2.6.1.
 
 After the first install: Settings › General › VPN & Device Management › trust
 your Apple Account.
@@ -228,7 +282,28 @@ app.
 
 ---
 
-## 7. Known-unverified items (do not treat as done)
+## 7. Fallback if on-device sign-in still fails: USB via Kali
+
+`iloader` v2.4.8 (2026-12-26) publishes **Linux** builds — `.deb`, `.rpm` and
+`.AppImage` for amd64 and arm64 — and does the same Apple-ID signing over USB
+with `usbmuxd`. It is the tool SideStore's own docs use for the one-time
+computer install.
+
+The Kali laptop is on the same tailnet and its USB enumeration has been
+verified to see exactly one device: `iPhone18,3`, iOS 26.6, pairing valid.
+So this path is available **when Kali is awake**, and it needs the Apple ID
+typed on Kali — the laptop is then the signing host, not a Mac.
+
+Preconditions: Kali online on the tailnet, `usbmuxd` running, the iPhone
+plugged in and trusted, the Apple ID at hand. The Apple ID password is entered
+into iloader on Kali; it is never sent to the VM, a chat, a file, or a repo.
+
+This path was **not** exercised in this round: Kali was offline on the tailnet
+at the time (`kali-bridge.sh status` → unreachable, last seen 42m earlier).
+
+---
+
+## 8. Known-unverified items (do not treat as done)
 
 - siboot has **never been run in a-Shell on a physical iPhone** per its own
   README; only the iOS 27.3 simulator was tested.
@@ -236,3 +311,9 @@ app.
 - Tailscale Serve TLS from iOS Safari has not been confirmed on this device.
 - No step in section 3 has been executed on the physical iPhone 17 from this VM
   — the VM has no USB, no Xcode, and no device bridge. Those steps are yours.
+- siboot 2.6.1 fixes `-29004`, but open issues `#33`/`#34`/`#35` (2026-12-30/31)
+  show HTTP 503, Apple code 1100 and `-20970` on brand-new Apple Accounts can
+  still occur on 2.6.1. They are not fixed by 2.6.1.
+- The Kali/iloader USB path is researched and its preconditions are verified,
+  but it has not been executed.
+
