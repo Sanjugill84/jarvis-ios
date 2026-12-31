@@ -190,7 +190,7 @@ targets:
     type: framework
     platform: iOS
     sources:
-      - path: JARVISApp/Sources/System/AppIntents
+      - path: JARVISApp/SystemSources/AppIntents
     dependencies:
       - target: JARVISApp
     settings:
@@ -205,7 +205,7 @@ targets:
     type: framework
     platform: iOS
     sources:
-      - path: JARVISApp/Sources/System/Widgets
+      - path: JARVISApp/SystemSources/Widgets
     dependencies:
       - target: JARVISApp
     settings:
@@ -220,7 +220,7 @@ targets:
     type: framework
     platform: iOS
     sources:
-      - path: JARVISApp/Sources/System/LiveActivities
+      - path: JARVISApp/SystemSources/LiveActivities
     dependencies:
       - target: JARVISApp
     settings:
@@ -235,7 +235,7 @@ targets:
     type: framework
     platform: iOS
     sources:
-      - path: JARVISApp/Sources/System/ControlCenter
+      - path: JARVISApp/SystemSources/ControlCenter
     dependencies:
       - target: JARVISApp
     settings:
@@ -250,7 +250,7 @@ targets:
     type: framework
     platform: iOS
     sources:
-      - path: JARVISApp/Sources/System/Shortcuts
+      - path: JARVISApp/SystemSources/Shortcuts
     dependencies:
       - target: JARVISApp
     settings:
