@@ -1654,10 +1654,10 @@ struct ModelExportView: View {
                         "id": model.id,
                         "name": model.name,
                         "format": model.format.rawValue,
-                        "sizeMB": model.sizeMB,
-                        "contextLength": model.contextLength,
-                        "supportsTools": model.supportsTools,
-                        "supportsVision": model.supportsVision
+                        "sizeMB": String(model.sizeMB),
+                        "contextLength": String(model.contextLength),
+                        "supportsTools": String(model.supportsTools),
+                        "supportsVision": String(model.supportsVision)
                     ]
                 })
                 
