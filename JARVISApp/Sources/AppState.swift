@@ -184,7 +184,5 @@ enum ConnectionMode: Equatable {
 
 // For compatibility with InferenceManager
 typealias LoadedModel = InferenceManager.InferenceLoadedModel
-typealias ModelFormat = InferenceManager.ModelFormat
-
+// ModelFormat is available via InferenceManager.ModelFormat
 // ModelInfo is defined in InferenceEvents.swift and is directly accessible in the same target
-// No typealias needed - use ModelInfo directly

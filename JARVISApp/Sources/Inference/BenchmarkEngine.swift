@@ -10,6 +10,10 @@
 import Foundation
 import Combine
 import os.log
+#if os(iOS) || os(visionOS)
+import UIKit
+import Metal
+#endif
 
 // MARK: - Benchmark Types
 

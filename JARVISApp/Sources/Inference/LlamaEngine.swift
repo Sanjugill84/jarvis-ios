@@ -892,7 +892,7 @@ public actor LlamaEngine {
 
         let avgMemory = allStats.compactMap { $0.peakMemoryMB }.reduce(0, +) / Double(max(1, allStats.count))
 
-        return BenchmarkResult(
+        return LlamaBenchmarkResult(
             modelName: summary?.name ?? "Unknown",
             backend: .llamaMetal,
             runs: runs,
@@ -987,7 +987,7 @@ extension SamplingOptions {
 // MARK: - Benchmark Result
 
 /// Comprehensive benchmark result.
-public struct BenchmarkResult: Sendable, Codable, Equatable {
+public struct LlamaBenchmarkResult: Sendable, Codable, Equatable {
     public let modelName: String
     public let backend: InferenceBackend
     public let runs: Int

@@ -840,7 +840,7 @@ public final class InferenceSettings: ObservableObject {
     private init() {}
 }
 
-public struct BenchmarkResult: Identifiable, Codable, Sendable {
+public struct ExporterBenchmarkResult: Identifiable, Codable, Sendable {
     public let id: UUID
     public let modelId: String
     public let modelName: String

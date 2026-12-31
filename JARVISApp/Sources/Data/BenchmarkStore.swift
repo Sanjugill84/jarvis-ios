@@ -12,6 +12,9 @@
 import Foundation
 import SwiftData
 import os.log
+#if os(iOS) || os(visionOS)
+import UIKit
+#endif
 
 // MARK: - Benchmark Schema
 
