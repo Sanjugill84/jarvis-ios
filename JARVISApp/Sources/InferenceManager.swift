@@ -130,7 +130,7 @@ final class InferenceManager: ObservableObject {
         // Build system prompt with tool calling instructions if enabled
         var fullSystemPrompt = systemPrompt ?? ""
         if enableToolCalling && MCPClient.shared.isConnected {
-            fullSystemPrompt = ToolCallManager.toolCallingSystemPrompt + "\n\n" + fullSystemPrompt
+            fullSystemPrompt = ToolCallManager.toolCallingSystemPrompt(for: MCPClient.shared.availableTools) + "\n\n" + fullSystemPrompt
         }
 
         let prompt = buildPrompt(messages: messages, systemPrompt: fullSystemPrompt)

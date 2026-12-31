@@ -131,7 +131,7 @@ final class MCPClient: ObservableObject {
         for toolDict in toolsArray {
             if let name = toolDict["name"] as? String {
                 let description = toolDict["description"] as? String ?? ""
-                let inputSchema = (toolDict["inputSchema"] as? [String: AnyCodable]) ?? [:]
+                let inputSchema = MCPToolExecutionPolicy.decodeInputSchema(toolDict["inputSchema"])
                 mcpTools.append(MCPTool(
                     id: name,
                     name: name,

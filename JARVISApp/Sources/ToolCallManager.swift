@@ -95,22 +95,9 @@ public final class ToolCallManager {
     public static let shared = ToolCallManager()
 
     /// System prompt that instructs the model on how to request tool calls.
-    public static let toolCallingSystemPrompt = """
-You have access to the following tools. When you need to use a tool, emit a tool call in this exact XML format:
-
-<TOOL_CALL>
-<tool>tool_name</tool>
-<arguments>{\"param\": \"value\"}</arguments>
-</TOOL_CALL>
-
-Available tools:
-- web_search: Search the web for information. Arguments: {"query": "search query", "max_results": 5}
-- website_fetch: Fetch and read a webpage. Arguments: {"url": "https://example.com"}
-- multi_source_research: Research a topic across multiple sources. Arguments: {"query": "research topic", "max_sources": 3}
-
-Only use tools when the user asks for current information, web research, or facts you don't know.
-Always include source URLs in your answers when using web tools.
-"""
+    public static func toolCallingSystemPrompt(for tools: [MCPTool]) -> String {
+        MCPToolExecutionPolicy.systemPrompt(for: tools)
+    }
 
     /// Completed tool call results from the current conversation turn.
     public var completedToolResults: [ToolResult] = []
@@ -199,8 +186,41 @@ Always include source URLs in your answers when using web tools.
 
     /// Execute a single tool call.
     private func executeToolCall(_ call: ToolCall) async -> ToolResult {
-        let result = await MCPClient.shared.callTool(call.toolName, arguments: call.arguments)
+        let discoveredTools = MCPClient.shared.availableTools
+        guard let tool = discoveredTools.first(where: { $0.name == call.toolName }) else {
+            return ToolResult(
+                toolCallId: call.id,
+                toolName: call.toolName,
+                success: false,
+                output: nil,
+                error: "Tool is not present in the current MCP discovery list."
+            )
+        }
 
+        guard MCPToolExecutionPolicy.isAutomaticTool(call.toolName) else {
+            return ToolResult(
+                toolCallId: call.id,
+                toolName: call.toolName,
+                success: false,
+                output: nil,
+                error: "Automatic execution is disabled for this tool. Review and run it manually from the MCP Tools screen."
+            )
+        }
+
+        if let validationError = MCPToolExecutionPolicy.validationError(
+            arguments: call.arguments,
+            for: tool
+        ) {
+            return ToolResult(
+                toolCallId: call.id,
+                toolName: call.toolName,
+                success: false,
+                output: nil,
+                error: validationError
+            )
+        }
+
+        let result = await MCPClient.shared.callTool(call.toolName, arguments: call.arguments)
         return ToolResult(
             toolCallId: call.id,
             toolName: call.toolName,
