@@ -796,8 +796,6 @@ struct BrainView: View {
     }
 }
 
-}
-
 // MARK: - Supporting Views
 
 struct FilterChip: View {
