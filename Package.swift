@@ -23,16 +23,10 @@ let package = Package(
         .library(name: "JARVISShortcuts", targets: ["JARVISShortcuts"]),
         .library(name: "JARVISSettings", targets: ["JARVISSettings"]),
         .library(name: "JARVISData", targets: ["JARVISData"]),
-        .library(name: "JARVISVoice", targets: ["JARVISVoice"]),
-        .library(name: "JARVISFoundationModels", targets: ["JARVISFoundationModels"]),
     ],
     dependencies: [
         // llama.cpp Swift bindings for local GGUF inference
         .package(path: "./Dependencies/llama.swift"),
-        // WhisperKit for on-device STT
-        .package(url: "https://github.com/huggingface/WhisperKit", from: "0.1.0"),
-        // Kokoro TTS
-        .package(url: "https://github.com/hexgrad/kokoro-swift", from: "0.1.0"),
     ],
     targets: [
         .executableTarget(
@@ -51,8 +45,6 @@ let package = Package(
                 .target(name: "JARVISShortcuts"),
                 .target(name: "JARVISSettings"),
                 .target(name: "JARVISData"),
-                .target(name: "JARVISVoice"),
-                .target(name: "JARVISFoundationModels"),
             ],
             path: "JARVISApp/Sources",
             exclude: [
@@ -88,11 +80,6 @@ let package = Package(
                 .product(name: "LlamaSwift", package: "llama.swift"),
             ],
             path: "JARVISApp/Sources/Inference"
-        ),
-        .target(
-            name: "JARVISFoundationModels",
-            dependencies: [],
-            path: "JARVISApp/Sources/Inference/FoundationModels"
         ),
         .target(
             name: "JARVISModels",
@@ -176,19 +163,6 @@ let package = Package(
                 "JARVISIdentity",
             ],
             path: "JARVISApp/Sources/Data"
-        ),
-        .target(
-            name: "JARVISVoice",
-            dependencies: [
-                .product(name: "WhisperKit", package: "WhisperKit"),
-                .product(name: "Kokoro", package: "kokoro-swift"),
-            ],
-            path: "JARVISApp/Sources/Voice"
-        ),
-        .target(
-            name: "JARVISFoundationModels",
-            dependencies: [],
-            path: "JARVISApp/Sources/Inference/FoundationModels"
         ),
     ]
 )
