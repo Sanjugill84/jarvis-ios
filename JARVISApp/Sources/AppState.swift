@@ -1,8 +1,8 @@
 import Foundation
 import SwiftUI
-import Models
-import Inference
-import Data
+import JARVISModels
+import JARVISInference
+import JARVISData
 
 /// Central app state coordinator
 @MainActor
