@@ -94,6 +94,7 @@ final class AppState: ObservableObject {
     func selectRemoteModel(_ model: RemoteModel) {
         connectionMode = .remote(model.endpoint)
         currentModel = LoadedModel(
+            id: model.id,
             path: "",
             name: model.name,
             architecture: "Remote",
@@ -186,4 +187,4 @@ typealias LoadedModel = InferenceManager.InferenceLoadedModel
 typealias ModelFormat = InferenceManager.ModelFormat
 
 // ModelInfo from InferenceEvents for AppState usage
-typealias ModelInfo = InferenceManager.ModelInfo
+typealias ModelInfo = InferenceEvents.ModelInfo

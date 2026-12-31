@@ -11,8 +11,10 @@ import Foundation
 import Combine
 import os.log
 
-// Disambiguate ModelLoadConfig - use Inference.ModelLoadConfig
-typealias BenchmarkModelLoadConfig = Inference.ModelLoadConfig
+// Disambiguate ModelLoadConfig - use ModelLoadConfig from same target
+typealias BenchmarkModelLoadConfig = ModelLoadConfig
+// Disambiguate DeviceInfo - use BenchmarkEngine.DeviceInfo
+typealias BenchmarkDeviceInfo = DeviceInfo
 
 // MARK: - Benchmark Types
 
@@ -211,7 +213,7 @@ public struct BenchmarkResult: Identifiable, Sendable, Codable, Equatable {
     public let id: UUID
     public let config: BenchmarkConfig
     public let runs: [BenchmarkRun]
-    public let deviceInfo: DeviceInfo
+    public let deviceInfo: BenchmarkDeviceInfo
     public let startTime: Date
     public let endTime: Date
     public let status: BenchmarkStatus

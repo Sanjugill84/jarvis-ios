@@ -126,7 +126,7 @@ public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
     }
     
     /// Create from LlamaEngine's LoadedModelSummary
-    public init(from llamaSummary: LlamaEngine.LoadedModelSummary, modelId: String? = nil) {
+    public init(from llamaSummary: LoadedModelSummary, modelId: String? = nil) {
         self.id = modelId ?? llamaSummary.name
         self.path = llamaSummary.path
         self.name = llamaSummary.name

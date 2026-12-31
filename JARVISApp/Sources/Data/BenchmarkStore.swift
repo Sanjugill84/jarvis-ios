@@ -13,6 +13,9 @@ import Foundation
 import SwiftData
 import os.log
 
+// Disambiguate SyncStatus - use BenchmarkStore's own SyncStatus
+typealias BenchmarkSyncStatus = SyncStatus
+
 // MARK: - Benchmark Schema
 
 /// Sync status for benchmark records.
