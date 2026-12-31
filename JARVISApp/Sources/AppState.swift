@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Models
 
 /// Central app state coordinator
 @MainActor
@@ -8,8 +9,8 @@ final class AppState: ObservableObject {
 
     // Core State
     @Published var isInitialized = false
-    @Published var activeConversation: Conversation?
-    @Published var conversations: [Conversation] = []
+    @Published var activeConversation: Models.Conversation?
+    @Published var conversations: [Models.Conversation] = []
     @Published var currentModel: LoadedModel?
     @Published var connectionMode: ConnectionMode = .local
     @Published var mcpConnected = false

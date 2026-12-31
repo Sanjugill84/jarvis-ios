@@ -87,7 +87,7 @@ struct ModelSettingsView: View {
                             Text("Current Quantization")
                             Spacer()
                             Text(model.quantization)
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.mono)
                                 .foregroundColor(Color.jarvisCyan)
                         }
                     } header: {
@@ -138,7 +138,7 @@ struct ModelSettingsView: View {
                                 Text("Remote Timeout")
                                 Spacer()
                                 Text(String(format: "%.0fs", remoteTimeout))
-                                    .font(JARVISFont.monospace)
+                                    .font(JARVISFont.mono)
                                     .foregroundColor(Color.jarvisTextSecondary)
                             }
                             Slider(value: $remoteTimeout, in: 5...120, step: 5)
@@ -255,7 +255,7 @@ struct ModelInfoRow: View {
             Text(label)
             Spacer()
             Text(value)
-                .font(JARVISFont.monospace)
+                .font(JARVISFont.mono)
                 .foregroundColor(Color.jarvisTextSecondary)
         }
     }
@@ -433,7 +433,7 @@ struct RemoteModelConfigView: View {
                         Text("Request Timeout")
                         Spacer()
                         Text(String(format: "%.0fs", timeout))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.mono)
                             .foregroundColor(Color.jarvisTextSecondary)
                     }
                     Slider(value: $timeout, in: 10...300, step: 10)

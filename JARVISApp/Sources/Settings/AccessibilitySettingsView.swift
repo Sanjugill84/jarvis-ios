@@ -134,7 +134,7 @@ struct AccessibilitySettingsView: View {
                             Text("Speech Rate")
                             Spacer()
                             Text(String(format: "%.1f", speechRate))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.mono)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $speechRate, in: 0.1...1.0, step: 0.05)
@@ -146,7 +146,7 @@ struct AccessibilitySettingsView: View {
                             Text("Speech Pitch")
                             Spacer()
                             Text(String(format: "%.1f", speechPitch))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.mono)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $speechPitch, in: 0.5...2.0, step: 0.05)
@@ -158,7 +158,7 @@ struct AccessibilitySettingsView: View {
                             Text("Speech Volume")
                             Spacer()
                             Text("\(Int(speechVolume * 100))%")
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.mono)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $speechVolume, in: 0.0...1.0, step: 0.05)
@@ -338,7 +338,8 @@ struct VoiceOverLabelsConfigView: View {
     }
 }
 
-struct VoiceOverLabel {
+struct VoiceOverLabel: Identifiable {
+    let id = UUID()
     let element: String
     var label: String
     var hint: String
@@ -371,7 +372,8 @@ struct CustomRotorsConfigView: View {
     }
 }
 
-struct CustomRotor {
+struct CustomRotor: Identifiable {
+    let id = UUID()
     let name: String
     let items: String
     var enabled: Bool
@@ -418,7 +420,7 @@ struct AccessibilityShortcutRow: View {
     var body: some View {
         HStack {
             Text(key)
-                .font(JARVISFont.monospace)
+                .font(JARVISFont.mono)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color.jarvisSurface)
@@ -446,7 +448,7 @@ struct SwitchControlView: View {
                         Text("Scan Rate")
                         Spacer()
                         Text(String(format: "%.1fs", scanRate))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.mono)
                     }
                     Slider(value: $scanRate, in: 0.5...5.0, step: 0.1)
                 }
@@ -481,15 +483,14 @@ struct VoiceControlView: View {
     var body: some View {
         Form {
             Section("Custom Commands") {
-                ForEach(customCommands) { cmd in
+                ForEach($customCommands) { $cmd in
                     HStack {
-                        Text(cmd.phrase)
+                        TextField("Phrase", text: $cmd.phrase)
                         Spacer()
                         Text(cmd.action)
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.mono)
                             .foregroundColor(Color.jarvisTextTertiary)
                     }
-                }
             }
             
             Section {
@@ -508,7 +509,7 @@ struct VoiceControlView: View {
 
 struct VoiceCommand: Identifiable {
     let id = UUID()
-    let phrase: String
+    var phrase: String
     let action: String
 }
 
