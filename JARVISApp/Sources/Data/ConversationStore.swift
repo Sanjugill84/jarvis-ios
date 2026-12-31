@@ -37,7 +37,7 @@ public final class ConversationRecord: Identifiable, Sendable {
     
     // Message relationship (to-many, ordered by timestamp)
     @Relationship(deleteRule: .cascade, inverse: \MessageRecord.conversation)
-    public var messages: [MessageRecord] = []
+    public var messages: [MessageRecord]
     
     // Metadata & settings
     public var temperature: Double?
@@ -101,6 +101,7 @@ public final class ConversationRecord: Identifiable, Sendable {
         self.totalTokensIn = 0
         self.totalTokensOut = 0
         self.messageCount = 0
+        self.messages = []
     }
 }
 

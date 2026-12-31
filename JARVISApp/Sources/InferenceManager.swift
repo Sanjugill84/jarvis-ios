@@ -92,7 +92,7 @@ final class InferenceManager: ObservableObject {
     
     public typealias LoadedModel = LoadedModelSummary
     public typealias ModelFormat = ModelInfo.ModelFormat
-    public typealias ModelInfo = InferenceEvents.ModelInfo
+    public typealias ModelInfo = ModelInfo
     
     // Module-level typealias for AppState compatibility
     public typealias InferenceLoadedModel = LoadedModelSummary
