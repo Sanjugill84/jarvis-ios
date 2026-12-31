@@ -187,4 +187,4 @@ typealias LoadedModel = InferenceManager.InferenceLoadedModel
 typealias ModelFormat = InferenceManager.ModelFormat
 
 // ModelInfo from InferenceEvents for AppState usage
-typealias ModelInfo = ModelInfo
+typealias ModelInfo = InferenceEvents.ModelInfo
