@@ -491,6 +491,7 @@ struct VoiceControlView: View {
                             .font(JARVISFont.mono)
                             .foregroundColor(Color.jarvisTextTertiary)
                     }
+                }
             }
             
             Section {
@@ -548,8 +549,6 @@ struct SectionHeader: View {
             }
         }
     }
-}
-
 #Preview {
     AccessibilitySettingsView()
 }
