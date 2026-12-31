@@ -1,5 +1,8 @@
 import Foundation
 import SwiftUI
+import Models
+import Inference
+import Data
 
 /// Central app state coordinator
 @MainActor
@@ -8,8 +11,8 @@ final class AppState: ObservableObject {
 
     // Core State
     @Published var isInitialized = false
-    @Published var activeConversation: Conversation?
-    @Published var conversations: [Conversation] = []
+    @Published var activeConversation: Models.ChatConversation?
+    @Published var conversations: [Models.ChatConversation] = []
     @Published var currentModel: LoadedModel?
     @Published var connectionMode: ConnectionMode = .local
     @Published var mcpConnected = false
@@ -33,11 +36,11 @@ final class AppState: ObservableObject {
         isInitialized = true
     }
 
-    // MARK: - Conversation Management
+    // MARK: - Models.ChatConversation Management
 
     func startNewConversation(systemPrompt: String? = nil, modelId: String? = nil) {
-        let conversation = Conversation(
-            title: "New Conversation",
+        let conversation = Models.ChatConversation(
+            title: "New Models.ChatConversation",
             systemPrompt: systemPrompt,
             modelId: modelId
         )
@@ -46,11 +49,11 @@ final class AppState: ObservableObject {
         saveConversations()
     }
 
-    func selectConversation(_ conversation: Conversation) {
+    func selectConversation(_ conversation: Models.ChatConversation) {
         activeConversation = conversation
     }
 
-    func deleteConversation(_ conversation: Conversation) {
+    func deleteConversation(_ conversation: Models.ChatConversation) {
         conversations.removeAll { $0.id == conversation.id }
         if activeConversation?.id == conversation.id {
             activeConversation = conversations.first
@@ -58,7 +61,7 @@ final class AppState: ObservableObject {
         saveConversations()
     }
 
-    func updateConversationTitle(_ conversation: Conversation, title: String) {
+    func updateConversationTitle(_ conversation: Models.ChatConversation, title: String) {
         conversation.title = title
         conversation.updatedAt = Date()
         saveConversations()
@@ -169,28 +172,6 @@ enum ConnectionMode: Equatable {
         case .local: return "Local"
         case .remote(let url): return "Remote: \(url)"
         }
-    }
-}
-
-struct Conversation: Identifiable, Codable {
-    let id = UUID()
-    var title: String
-    var systemPrompt: String?
-    var modelId: String?
-    var messages: [Message] = []
-    var createdAt = Date()
-    var updatedAt = Date()
-
-    var unreadCount: Int {
-        messages.filter { !$0.isUser && !$0.isRead }.count
-    }
-
-    var lastMessage: Message? {
-        messages.last
-    }
-
-    var preview: String {
-        lastMessage?.text ?? "No messages"
     }
 }
 

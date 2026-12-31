@@ -109,7 +109,7 @@ struct SamplingParametersView: View {
                         Text("Temperature")
                         Spacer()
                         Text(String(format: "%.2f", settings.temperature))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                             .frame(width: 50)
                     }
@@ -128,7 +128,7 @@ struct SamplingParametersView: View {
                         Text("Top-P (Nucleus)")
                         Spacer()
                         Text(String(format: "%.2f", settings.topP))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                             .frame(width: 50)
                     }
@@ -147,7 +147,7 @@ struct SamplingParametersView: View {
                         Text("Top-K")
                         Spacer()
                         Text("\(settings.topK)")
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                             .frame(width: 50)
                     }
@@ -166,7 +166,7 @@ struct SamplingParametersView: View {
                         Text("Min-P")
                         Spacer()
                         Text(String(format: "%.3f", settings.minP))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                             .frame(width: 50)
                     }
@@ -185,7 +185,7 @@ struct SamplingParametersView: View {
                         Text("Repeat Penalty")
                         Spacer()
                         Text(String(format: "%.2f", settings.repeatPenalty))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                             .frame(width: 50)
                     }
@@ -204,7 +204,7 @@ struct SamplingParametersView: View {
                         Text("Max Tokens")
                         Spacer()
                         Text("\(settings.maxTokens)")
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                             .frame(width: 60)
                     }
@@ -321,7 +321,7 @@ struct AdvancedSamplingView: View {
                             Text("Target Entropy (τ)")
                             Spacer()
                             Text(String(format: "%.1f", mirostatTau))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $mirostatTau, in: 1.0...10.0, step: 0.1)
@@ -336,7 +336,7 @@ struct AdvancedSamplingView: View {
                             Text("Learning Rate (η)")
                             Spacer()
                             Text(String(format: "%.3f", mirostatEta))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $mirostatEta, in: 0.01...1.0, step: 0.01)
@@ -356,7 +356,7 @@ struct AdvancedSamplingView: View {
                         Text("Typical P")
                         Spacer()
                         Text(String(format: "%.2f", typicalP))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                     }
                     Slider(value: $typicalP, in: 0.1...1.0, step: 0.05)
@@ -371,7 +371,7 @@ struct AdvancedSamplingView: View {
                         Text("Entropy Threshold")
                         Spacer()
                         Text(String(format: "%.3f", entropyThreshold))
-                            .font(JARVISFont.monospace)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextSecondary)
                     }
                     Slider(value: $entropyThreshold, in: 0.0...5.0, step: 0.1)
@@ -393,7 +393,7 @@ struct AdvancedSamplingView: View {
                             Text("Min Temperature")
                             Spacer()
                             Text(String(format: "%.2f", tempRangeMin))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $tempRangeMin, in: 0.0...1.0, step: 0.05)
@@ -402,7 +402,7 @@ struct AdvancedSamplingView: View {
                             Text("Max Temperature")
                             Spacer()
                             Text(String(format: "%.2f", tempRangeMax))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $tempRangeMax, in: 0.5...2.0, step: 0.05)
@@ -464,10 +464,10 @@ struct ContextWindowView: View {
                     ForEach(contextOptions, id: \.self) { option in
                         HStack {
                             Text("\(option) tokens")
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                             Spacer()
                             Text(estimateMemory(for: option))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                             if option == settings.contextLength {
                                 Image(systemName: "checkmark.circle.fill")
@@ -544,7 +544,7 @@ struct ThinkingModeView: View {
                             Text("Max Thinking Tokens")
                             Spacer()
                             Text("\(thinkingMaxTokens)")
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: Binding(
@@ -562,7 +562,7 @@ struct ThinkingModeView: View {
                             Text("Fold Threshold")
                             Spacer()
                             Text(String(format: "%.2f", thinkingFoldThreshold))
-                                .font(JARVISFont.monospace)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $thinkingFoldThreshold, in: 0.0...1.0, step: 0.05)
@@ -578,11 +578,11 @@ struct ThinkingModeView: View {
                 Section {
                     TextField("Start Token", text: $thinkingStartToken)
                         .textFieldStyle(.roundedBorder)
-                        .font(JARVISFont.monospace)
+                        .font(JARVISFont.monoBody)
                     
                     TextField("End Token", text: $thinkingEndToken)
                         .textFieldStyle(.roundedBorder)
-                        .font(JARVISFont.monospace)
+                        .font(JARVISFont.monoBody)
                     
                     Toggle("Hide Thinking in UI", isOn: $hideThinking)
                     Text("Collapse thinking tokens in chat view. Tap to expand.")

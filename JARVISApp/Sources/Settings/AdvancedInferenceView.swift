@@ -77,7 +77,7 @@ struct AdvancedInferenceView: View {
                             Text("GPU Layers")
                             Spacer()
                             Text(gpuLayers == -1 ? "All (Auto)" : gpuLayers == 0 ? "CPU Only" : "\(gpuLayers) Layers")
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: Binding(
@@ -98,7 +98,7 @@ struct AdvancedInferenceView: View {
                                 Text("Metal Command Queues")
                                 Spacer()
                                 Text("\(metalQueueCount)")
-                                    .font(JARVISFont.mono)
+                                    .font(JARVISFont.monoBody)
                                     .foregroundColor(Color.jarvisTextSecondary)
                             }
                             Slider(value: Binding(
@@ -155,7 +155,7 @@ struct AdvancedInferenceView: View {
                             Text("Context Size")
                             Spacer()
                             Text("\(contextSize) tokens")
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Picker("", selection: $contextSize) {
@@ -184,7 +184,7 @@ struct AdvancedInferenceView: View {
                             Text("Batch Size (Prefill)")
                             Spacer()
                             Text("\(batchSize)")
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: Binding(
@@ -202,7 +202,7 @@ struct AdvancedInferenceView: View {
                             Text("Ubatch Size")
                             Spacer()
                             Text("\(ubatchSize)")
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: Binding(
@@ -220,7 +220,7 @@ struct AdvancedInferenceView: View {
                             Text("CPU Threads (Generation)")
                             Spacer()
                             Text("\(cpuThreads)")
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: Binding(
@@ -238,7 +238,7 @@ struct AdvancedInferenceView: View {
                             Text("CPU Threads (Batch/Prefill)")
                             Spacer()
                             Text("\(cpuThreadsBatch)")
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: Binding(
@@ -276,7 +276,7 @@ struct AdvancedInferenceView: View {
                                 Text("Draft Tokens per Step")
                                 Spacer()
                                 Text("\(numDraftTokens)")
-                                    .font(JARVISFont.mono)
+                                    .font(JARVISFont.monoBody)
                                     .foregroundColor(Color.jarvisTextSecondary)
                             }
                             Slider(value: Binding(
@@ -294,7 +294,7 @@ struct AdvancedInferenceView: View {
                                 Text("Min Acceptance Probability")
                                 Spacer()
                                 Text(String(format: "%.2f", speculativeMinProb))
-                                    .font(JARVISFont.mono)
+                                    .font(JARVISFont.monoBody)
                                     .foregroundColor(Color.jarvisTextSecondary)
                             }
                             Slider(value: $speculativeMinProb, in: 0.0...1.0, step: 0.05)
@@ -333,7 +333,7 @@ struct AdvancedInferenceView: View {
                             Text("Defrag Threshold")
                             Spacer()
                             Text(String(format: "%.2f", defragThreshold))
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $defragThreshold, in: 0.0...1.0, step: 0.05)
@@ -356,7 +356,7 @@ struct AdvancedInferenceView: View {
                                 Text("Max Image Tokens")
                                 Spacer()
                                 Text("\(imageMaxTokens)")
-                                    .font(JARVISFont.mono)
+                                    .font(JARVISFont.monoBody)
                                     .foregroundColor(Color.jarvisTextSecondary)
                             }
                             Slider(value: Binding(
@@ -385,7 +385,7 @@ struct AdvancedInferenceView: View {
                             Text("RoPE Base Frequency")
                             Spacer()
                             Text(String(format: "%.0f", ropeFreqBase))
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $ropeFreqBase, in: 1000...1000000, step: 1000)
@@ -400,7 +400,7 @@ struct AdvancedInferenceView: View {
                             Text("RoPE Frequency Scale")
                             Spacer()
                             Text(String(format: "%.2f", ropeFreqScale))
-                                .font(JARVISFont.mono)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $ropeFreqScale, in: 0.01...10.0, step: 0.01)
@@ -417,22 +417,22 @@ struct AdvancedInferenceView: View {
                         .foregroundColor(Color.jarvisTextSecondary)
                     
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text("Ext Factor"); Spacer(); Text(String(format: "%.2f", yarnExtFactor)).font(JARVISFont.mono).foregroundColor(Color.jarvisTextSecondary) }
+                        HStack { Text("Ext Factor"); Spacer(); Text(String(format: "%.2f", yarnExtFactor)).font(JARVISFont.monoBody).foregroundColor(Color.jarvisTextSecondary) }
                         Slider(value: $yarnExtFactor, in: 0.1...10.0, step: 0.1)
                     }.padding(.vertical, 2)
                     
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text("Attn Factor"); Spacer(); Text(String(format: "%.2f", yarnAttnFactor)).font(JARVISFont.mono).foregroundColor(Color.jarvisTextSecondary) }
+                        HStack { Text("Attn Factor"); Spacer(); Text(String(format: "%.2f", yarnAttnFactor)).font(JARVISFont.monoBody).foregroundColor(Color.jarvisTextSecondary) }
                         Slider(value: $yarnAttnFactor, in: 0.1...10.0, step: 0.1)
                     }.padding(.vertical, 2)
                     
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text("Beta Fast"); Spacer(); Text(String(format: "%.1f", yarnBetaFast)).font(JARVISFont.mono).foregroundColor(Color.jarvisTextSecondary) }
+                        HStack { Text("Beta Fast"); Spacer(); Text(String(format: "%.1f", yarnBetaFast)).font(JARVISFont.monoBody).foregroundColor(Color.jarvisTextSecondary) }
                         Slider(value: $yarnBetaFast, in: 1.0...100.0, step: 1.0)
                     }.padding(.vertical, 2)
                     
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack { Text("Beta Slow"); Spacer(); Text(String(format: "%.1f", yarnBetaSlow)).font(JARVISFont.mono).foregroundColor(Color.jarvisTextSecondary) }
+                        HStack { Text("Beta Slow"); Spacer(); Text(String(format: "%.1f", yarnBetaSlow)).font(JARVISFont.monoBody).foregroundColor(Color.jarvisTextSecondary) }
                         Slider(value: $yarnBetaSlow, in: 0.1...10.0, step: 0.1)
                     }.padding(.vertical, 2)
                     
