@@ -1139,8 +1139,8 @@ struct ModelPickerSheet: View {
 struct VoiceButton: View {
     let isActive: Bool
     let isListening: Bool
-    let size: CGFloat = 56
     let action: () -> Void
+    let size: CGFloat = 56
     
     @State private var pulse = false
     
@@ -1278,7 +1278,7 @@ struct MarkdownView: View {
     var body: some View {
         // Simple markdown rendering - in production use a proper library like MarkdownUI
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(parseMarkdown(text), id: \.id) { part in
+            ForEach(parseMarkdown(text) as [MessagePart], id: \.id) { part in
                 switch part {
                 case .text(let string):
                     Text(string)

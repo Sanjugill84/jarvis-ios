@@ -1187,65 +1187,20 @@ struct ShareSheet: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }
 
-struct VoiceSettingsView: View {
-    var body: some View { Text("Voice Settings") }
-}
 
-struct StartupBehaviorView: View {
-    var body: some View { Text("Startup Behavior") }
-}
 
-struct MCPToolConfigView: View {
-    var body: some View { Text("MCP Tool Config") }
-}
 
-struct AddCustomToolView: View {
-    var body: some View { Text("Add Custom Tool") }
-}
 
-struct ImportToolDefinitionView: View {
-    var body: some View { Text("Import Tool Definition") }
-}
 
-struct VoiceSettingsView: View {
-    var body: some View { Text("Voice Settings") }
-}
 
-struct StartupBehaviorView: View {
-    var body: some View { Text("Startup Behavior") }
-}
 
-struct MCPToolConfigView: View {
-    var body: some View { Text("MCP Tool Config") }
-}
 
-struct AddCustomToolView: View {
-    var body: some View { Text("Add Custom Tool") }
-}
 
-struct ImportToolDefinitionView: View {
-    var body: some View { Text("Import Tool Definition") }
-}
 
-struct VoiceSettingsView: View {
-    var body: some View { Text("Voice Settings") }
-}
 
-struct StartupBehaviorView: View {
-    var body: some View { Text("Startup Behavior") }
-}
 
-struct MCPToolConfigView: View {
-    var body: some View { Text("MCP Tool Config") }
-}
 
-struct AddCustomToolView: View {
-    var body: some View { Text("Add Custom Tool") }
-}
 
-struct ImportToolDefinitionView: View {
-    var body: some View { Text("Import Tool Definition") }
-}
 
 // Additional views for new features
 struct VoiceOverLabelsView: View {
