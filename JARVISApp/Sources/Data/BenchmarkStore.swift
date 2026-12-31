@@ -460,7 +460,7 @@ public final class BenchmarkStore: ObservableObject, Sendable {
             avgBatteryPer1kTokens: batteryDrains.isEmpty ? nil : batteryDrains.reduce(0, +) / Double(batteryDrains.count),
             thermalThrottleRate: Double(throttledCount) / Double(filtered.count),
             bestSettings: bestSettings
-        }
+        )
     }
     
     /// Compare two benchmarks.
