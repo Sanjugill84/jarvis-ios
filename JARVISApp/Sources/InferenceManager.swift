@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import JARVISIdentity
 #if os(iOS)
 import UIKit
 #endif
@@ -63,11 +64,39 @@ struct StreamingToolFilter {
     }
 }
 
+/// Summary of the currently loaded model in `LlamaEngine`.
+public struct LoadedModelSummary: Sendable, Equatable, Codable {
+    public let path: String
+    public let name: String
+    public let architecture: String
+    public let description: String
+    public let contextLength: Int
+    public let contextTrain: Int
+    public let parameterCount: UInt64
+    public let modelSizeBytes: UInt64
+    public let gpuOffloadSupported: Bool
+    public let loadTimeMs: Double
+    public let isQwen35: Bool
+    public let isQwen25: Bool
+    public let gpuLayers: Int
+    public let threads: Int
+    public let batchSize: Int
+    public var tokensPerSecond: Double? = nil
+}
+
 /// Manages AI inference: local (GGUF via llama.cpp) and remote (JARVIS VM REST / OpenAI SSE).
 /// Supports a bounded tool-calling loop for the local model through the connected MCP server.
 @MainActor
 final class InferenceManager: ObservableObject {
     static let shared = InferenceManager()
+    
+    public typealias LoadedModelSummary = LoadedModelSummary
+    public typealias LoadedModel = LoadedModelSummary
+    public typealias ModelFormat = InferenceEvents.ModelFormat
+    public typealias ModelInfo = InferenceEvents.ModelInfo
+    
+    // Module-level typealias for AppState compatibility
+    public typealias InferenceLoadedModel = LoadedModelSummary
 
     @Published var isLoading = false
     @Published var isModelLoaded = false
@@ -172,7 +201,7 @@ final class InferenceManager: ObservableObject {
 
     /// Backwards-compatible text-only stream used by legacy views.
     func streamChat(
-        messages: [Message],
+        messages: [JARVISIdentity.Message],
         systemPrompt: String?,
         model: ModelInfo?,
         connectionMode: ConnectionMode,
@@ -210,7 +239,7 @@ final class InferenceManager: ObservableObject {
 
     /// Rich event stream used by the primary chat UI (deltas, tool cards, stats, status).
     func streamEvents(
-        messages: [Message],
+        messages: [JARVISIdentity.Message],
         systemPrompt: String?,
         model: ModelInfo?,
         connectionMode: ConnectionMode,
@@ -265,7 +294,7 @@ final class InferenceManager: ObservableObject {
     // MARK: - Stream routing
 
     private func runStream(
-        messages: [Message],
+        messages: [JARVISIdentity.Message],
         systemPrompt: String?,
         model: ModelInfo?,
         connectionMode: ConnectionMode,

@@ -94,12 +94,21 @@ final class AppState: ObservableObject {
     func selectRemoteModel(_ model: RemoteModel) {
         connectionMode = .remote(model.endpoint)
         currentModel = LoadedModel(
-            id: model.id,
-            name: model.name,
             path: "",
-            format: .gguf,
-            quantization: "Remote",
-            contextLength: model.maxContextLength
+            name: model.name,
+            architecture: "Remote",
+            description: "Remote model via JARVIS VM",
+            contextLength: model.maxContextLength,
+            contextTrain: model.maxContextLength,
+            parameterCount: 0,
+            modelSizeBytes: 0,
+            gpuOffloadSupported: false,
+            loadTimeMs: 0,
+            isQwen35: false,
+            isQwen25: false,
+            gpuLayers: 0,
+            threads: 0,
+            batchSize: 0
         )
     }
 
@@ -173,5 +182,8 @@ enum ConnectionMode: Equatable {
 }
 
 // For compatibility with InferenceManager
-typealias LoadedModel = InferenceManager.LoadedModel
+typealias LoadedModel = InferenceManager.InferenceLoadedModel
 typealias ModelFormat = InferenceManager.ModelFormat
+
+// ModelInfo from InferenceEvents for AppState usage
+typealias ModelInfo = InferenceEvents.ModelInfo

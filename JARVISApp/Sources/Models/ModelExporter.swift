@@ -1,49 +1,11 @@
 import Foundation
 import UniformTypeIdentifiers
+import JARVISData
 
 // MARK: - Export Types
 
-/// Export format options.
-public enum ExportFormat: String, CaseIterable, Sendable, Codable, Hashable {
-    case json = "json"
-    case markdown = "markdown"
-    case cycloneDX = "cyclonedx"
-    case spdx = "spdx"
-
-    public var displayName: String {
-        switch self {
-        case .json: return "JSON"
-        case .markdown: return "Markdown"
-        case .cycloneDX: return "CycloneDX SBOM"
-        case .spdx: return "SPDX SBOM"
-        }
-    }
-
-    public var fileExtension: String {
-        switch self {
-        case .json: return "json"
-        case .markdown: return "md"
-        case .cycloneDX: return "json"
-        case .spdx: return "spdx.json"
-        }
-    }
-
-    public var utType: UTType {
-        switch self {
-        case .json: return .json
-        case .markdown: return UTType(filenameExtension: "md") ?? .plainText
-        case .cycloneDX: return .json
-        case .spdx: return .json
-        }
-    }
-
-    public var mimeType: String {
-        switch self {
-        case .json, .cycloneDX, .spdx: return "application/json"
-        case .markdown: return "text/markdown"
-        }
-    }
-}
+/// Export format options - re-exported from ExportManager
+public typealias ExportFormat = ExportManager.ExportFormat
 
 /// What to include in export.
 public struct ExportOptions: Sendable, Codable, Hashable {
@@ -727,7 +689,7 @@ extension ExportedConversation {
 }
 
 extension ExportedMessage {
-    init(from message: Message) {
+    init(from message: JARVISIdentity.Message) {
         self.init(
             id: message.id.uuidString,
             text: message.text,
@@ -836,21 +798,30 @@ public final class Conversation: Codable, Identifiable, @unchecked Sendable {
     public var title: String
     public var createdAt: Date
     public var updatedAt: Date
-    public var messages: [Message] = []
+    public var messages: [JARVISIdentity.Message] = []
     public var systemPrompt: String?
     public var connectionMode: String?
     public var modelId: String?
-}
-
-public final class Message: Codable, Identifiable, @unchecked Sendable {
-    public var id: UUID
-    public var text: String
-    public var isUser: Bool
-    public var timestamp: Date
-    public var modelUsed: String?
-    public var tokensIn: Int?
-    public var tokensOut: Int?
-    public var latencyMs: Double?
+    
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date(),
+        messages: [JARVISIdentity.Message] = [],
+        systemPrompt: String? = nil,
+        connectionMode: String? = nil,
+        modelId: String? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.messages = messages
+        self.systemPrompt = systemPrompt
+        self.connectionMode = connectionMode
+        self.modelId = modelId
+    }
 }
 
 public final class InferenceSettings: ObservableObject {

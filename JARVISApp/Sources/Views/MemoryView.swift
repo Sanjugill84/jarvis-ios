@@ -52,7 +52,7 @@ struct MemoryView: View {
 }
 
 struct ConversationRow: View {
-    let conversation: Conversation
+    let conversation: ChatConversation
     let isActive: Bool
 
     var body: some View {
@@ -81,7 +81,7 @@ struct ConversationRow: View {
 }
 
 struct ConversationDetailView: View {
-    let conversation: Conversation
+    let conversation: ChatConversation
     @EnvironmentObject var appState: AppState
 
     var body: some View {
@@ -95,7 +95,7 @@ struct ConversationDetailView: View {
 }
 
 struct MessageRow: View {
-    let message: Message
+    let message: JARVISIdentity.Message
 
     var body: some View {
         VStack(alignment: message.isUser ? .trailing : .leading, spacing: 4) {

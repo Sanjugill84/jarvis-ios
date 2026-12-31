@@ -15,6 +15,9 @@ import SwiftData
 import UniformTypeIdentifiers
 import os.log
 
+// Re-export ExportFormat from ExportManager for convenience
+public typealias ExportFormat = ExportManager.ExportFormat
+
 // MARK: - Backup Types
 
 /// Backup frequency schedule.
@@ -78,40 +81,7 @@ public struct BackupScope: OptionSet, Codable, Sendable {
     }
 }
 
-/// Export format for backups.
-public enum ExportFormat: String, Codable, CaseIterable, Sendable {
-    case json = "json"
-    case markdown = "markdown"
-    case cyclonedx = "cyclonedx"
-    case spdx = "spdx"
-    
-    public var fileExtension: String {
-        switch self {
-        case .json: return "json"
-        case .markdown: return "md"
-        case .cyclonedx: return "xml"
-        case .spdx: return "spdx.json"
-        }
-    }
-    
-    public var mimeType: String {
-        switch self {
-        case .json: return "application/json"
-        case .markdown: return "text/markdown"
-        case .cyclonedx: return "application/xml"
-        case .spdx: return "application/json"
-        }
-    }
-    
-    public var description: String {
-        switch self {
-        case .json: return "JSON (full fidelity)"
-        case .markdown: return "Markdown (human readable)"
-        case .cyclonedx: return "CycloneDX SBOM (supply chain)"
-        case .spdx: return "SPDX (license compliance)"
-        }
-    }
-}
+// ExportFormat is defined in ExportManager
 
 /// Backup metadata.
 public struct BackupMetadata: Codable, Sendable {

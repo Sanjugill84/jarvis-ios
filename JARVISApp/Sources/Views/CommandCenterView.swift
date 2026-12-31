@@ -508,7 +508,7 @@ struct QuickActionButton: View {
 }
 
 struct ConversationRow: View {
-    let conversation: Conversation
+    let conversation: ChatConversation
     let isActive: Bool
 
     var body: some View {
