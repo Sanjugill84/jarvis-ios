@@ -133,7 +133,8 @@ public final class LLMModel {
     public init(path: String, gpuLayers: Int = -1) throws {
         var params = llama_model_default_params()
         let gpuSupported = llama_supports_gpu_offload()
-        params.n_gpu_layers = gpuSupported && gpuLayers != 0 ? gpuLayers : 0
+        let layers = gpuSupported && gpuLayers != 0 ? gpuLayers : 0
+        params.n_gpu_layers = Int32(layers)
 
         guard let model = llama_model_load_from_file(path, params) else {
             throw LlamaError.modelLoadFailed(path: path)

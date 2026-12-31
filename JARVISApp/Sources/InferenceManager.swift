@@ -420,6 +420,9 @@ final class InferenceManager: ObservableObject {
                 }
             case .stats(let stats):
                 roundStats = stats
+            case .thinkingStart, .thinkingEnd:
+                // Thinking events are handled by the UI layer, not included in raw text
+                break
             }
         }
 

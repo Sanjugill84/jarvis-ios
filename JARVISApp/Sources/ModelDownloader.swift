@@ -167,7 +167,7 @@ enum ModelDownloader {
         task.countOfBytesClientExpectsToReceive = config.expectedBytes
         task.resume()
 
-        return try await delegate.waitForCompletion()
+        return try await delegate.waitForCompletion(session: session)
     }
 
     /// Create a background download task that can be resumed later.
@@ -442,6 +442,7 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
     private var received: Int64 = 0
     private var lastProgressAt = Date.distantPast
     private var startTime: Date?
+    private var session: URLSession?
 
     init(
         url: URL,
@@ -460,7 +461,11 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
         super.init()
     }
 
-    func waitForCompletion() async throws -> Int64 {
+    func waitForCompletion(session: URLSession) async throws -> Int64 {
+        self.lock.lock()
+        self.session = session
+        self.lock.unlock()
+
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int64, Error>) in
                 self.lock.lock()
@@ -470,6 +475,9 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
             }
         } onCancel: {
             // Background tasks can't be easily cancelled once started
+            self.lock.lock()
+            self.session?.invalidateAndCancel()
+            self.lock.unlock()
         }
     }
 
@@ -513,7 +521,7 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
                 return
             }
 
-            guard Self.hasGGUFMagic(at: partURL) else {
+            guard ModelDownloader.hasGGUFMagic(at: partURL) else {
                 finish(with: ModelDownloadError.invalidModelFile)
                 return
             }

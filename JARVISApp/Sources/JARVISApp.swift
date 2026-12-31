@@ -59,7 +59,7 @@ struct JARVISApp: App {
 
         // 4. Request notification authorization
         Task {
-            await notificationManager.requestAuthorization(options: [.alert, .sound, .badge])
+            _ = await notificationManager.requestAuthorization(options: [.alert, .sound, .badge])
             notificationManager.registerCategories()
         }
 

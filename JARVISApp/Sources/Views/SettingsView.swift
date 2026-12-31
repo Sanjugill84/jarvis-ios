@@ -460,7 +460,7 @@ struct ExportConversationsView: View {
                         VStack(alignment: .leading) {
                             Text(url.lastPathComponent)
                                 .font(JARVISFont.caption)
-                            Text("\(ByteCountFormatter.string(fromByteCount: (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0, countStyle: .file))")
+                            Text("\(ByteCountFormatter.string(fromByteCount: Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), countStyle: .file))")
                                 .font(JARVISFont.caption2)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
