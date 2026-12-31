@@ -776,7 +776,6 @@ struct BrainView: View {
         Task {
             let result = await appState.inferenceManager.runBenchmark()
             await MainActor.run {
-                benchmarkResult = result
                 isRunningDiagnostics = false
                 if let tps = result {
                     let record = BenchmarkRecord(
@@ -795,6 +794,8 @@ struct BrainView: View {
             }
         }
     }
+}
+
 }
 
 // MARK: - Supporting Views
