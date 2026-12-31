@@ -83,7 +83,7 @@ final class AppState: ObservableObject {
     func selectModel(_ model: LocalModel) {
         Task {
             do {
-                try await inferenceManager?.loadModel(model)
+                try await inferenceManager?.loadModel(model.toModelInfo())
                 currentModel = inferenceManager?.currentModel
             } catch {
                 mcpError = error.localizedDescription

@@ -1,6 +1,9 @@
 import Foundation
 import SwiftUI
 
+// Use InferenceEvents.ModelFormat for local models
+typealias LocalModelFormat = InferenceEvents.ModelFormat
+
 /// Model manager for local and remote model management
 @MainActor
 final class ModelManager: ObservableObject {
@@ -106,12 +109,12 @@ struct LocalModel: Identifiable, Codable, Hashable {
     let name: String
     let path: String
     let sizeBytes: Int64
-    let format: ModelFormat
+    let format: LocalModelFormat
     let quantization: String
     var lastUsed: Date?
     var isLoaded: Bool = false
 
-    init(id: String = UUID().uuidString, name: String, path: String, sizeBytes: Int64, format: ModelFormat, quantization: String) {
+    init(id: String = UUID().uuidString, name: String, path: String, sizeBytes: Int64, format: LocalModelFormat, quantization: String) {
         self.id = id
         self.name = name
         self.path = path
@@ -141,6 +144,30 @@ struct LocalModel: Identifiable, Codable, Hashable {
 
     var approxRAMGB: Double {
         Double(sizeBytes) / (1024 * 1024 * 1024) * 1.2 // Rough estimate
+    }
+    
+    /// Convert to ModelInfo for inference
+    func toModelInfo() -> ModelInfo {
+        ModelInfo(
+            id: id,
+            name: name,
+            format: format,
+            sizeMB: Double(sizeBytes) / (1024 * 1024),
+            isLocal: true,
+            isLoaded: isLoaded,
+            localURL: URL(fileURLWithPath: path),
+            downloadURL: nil,
+            contextLength: 4096,
+            supportsVision: false,
+            supportsTools: false,
+            supportsReasoning: false,
+            quantization: quantization,
+            parameterCount: nil,
+            architecture: nil,
+            description: nil,
+            hfRepo: nil,
+            sha256: nil
+        )
     }
 }
 
