@@ -11,8 +11,8 @@ import Foundation
 import Combine
 import os.log
 
-// Disambiguate ModelLoadConfig (Inference.ModelLoadConfig vs KVCacheManager.ModelLoadConfig)
-typealias BenchmarkModelLoadConfig = ModelLoadConfig
+// Disambiguate ModelLoadConfig - use Inference.ModelLoadConfig
+typealias BenchmarkModelLoadConfig = Inference.ModelLoadConfig
 
 // MARK: - Benchmark Types
 

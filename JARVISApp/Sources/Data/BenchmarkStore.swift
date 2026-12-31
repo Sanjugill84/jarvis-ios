@@ -13,10 +13,15 @@ import Foundation
 import SwiftData
 import os.log
 
-// Disambiguate SyncStatus (BenchmarkStore.SyncStatus vs ConversationStore.SyncStatus vs SecureSyncEngine.SyncStatus)
-typealias BenchmarkSyncStatus = SyncStatus
-
 // MARK: - Benchmark Schema
+
+/// Sync status for benchmark records.
+public enum SyncStatus: String, Codable, Sendable {
+    case synced = "synced"
+    case pending = "pending"
+    case conflict = "conflict"
+    case error = "error"
+}
 
 /// SwiftData model for a benchmark run with full metrics.
 @Model
@@ -226,14 +231,6 @@ public enum BenchmarkMode: String, Codable, CaseIterable, Sendable {
         case .battery: return 300
         }
     }
-}
-
-/// Sync status for benchmark records.
-public enum SyncStatus: String, Codable, Sendable {
-    case synced = "synced"
-    case pending = "pending"
-    case conflict = "conflict"
-    case error = "error"
 }
 
 // MARK: - Benchmark Store

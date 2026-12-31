@@ -8,6 +8,9 @@ import UIKit
 import Darwin
 #endif
 
+// Import ModelInfo from InferenceEvents
+typealias ModelInfo = InferenceEvents.ModelInfo
+
 /// Events emitted by the unified inference stream.
 enum InferenceEvent: Sendable {
     case delta(String)
@@ -66,6 +69,7 @@ struct StreamingToolFilter {
 
 /// Summary of the currently loaded model in `InferenceManager`.
 public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
+    public let id: String
     public let path: String
     public let name: String
     public let architecture: String
@@ -82,6 +86,65 @@ public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
     public let threads: Int
     public let batchSize: Int
     public var tokensPerSecond: Double? = nil
+    
+    public init(
+        id: String,
+        path: String,
+        name: String,
+        architecture: String,
+        description: String,
+        contextLength: Int,
+        contextTrain: Int,
+        parameterCount: UInt64,
+        modelSizeBytes: UInt64,
+        gpuOffloadSupported: Bool,
+        loadTimeMs: Double,
+        isQwen35: Bool,
+        isQwen25: Bool,
+        gpuLayers: Int,
+        threads: Int,
+        batchSize: Int,
+        tokensPerSecond: Double? = nil
+    ) {
+        self.id = id
+        self.path = path
+        self.name = name
+        self.architecture = architecture
+        self.description = description
+        self.contextLength = contextLength
+        self.contextTrain = contextTrain
+        self.parameterCount = parameterCount
+        self.modelSizeBytes = modelSizeBytes
+        self.gpuOffloadSupported = gpuOffloadSupported
+        self.loadTimeMs = loadTimeMs
+        self.isQwen35 = isQwen35
+        self.isQwen25 = isQwen25
+        self.gpuLayers = gpuLayers
+        self.threads = threads
+        self.batchSize = batchSize
+        self.tokensPerSecond = tokensPerSecond
+    }
+    
+    /// Create from LlamaEngine's LoadedModelSummary
+    public init(from llamaSummary: LlamaEngine.LoadedModelSummary, modelId: String? = nil) {
+        self.id = modelId ?? llamaSummary.name
+        self.path = llamaSummary.path
+        self.name = llamaSummary.name
+        self.architecture = llamaSummary.architecture
+        self.description = llamaSummary.description
+        self.contextLength = llamaSummary.contextLength
+        self.contextTrain = llamaSummary.contextTrain
+        self.parameterCount = llamaSummary.parameterCount
+        self.modelSizeBytes = llamaSummary.modelSizeBytes
+        self.gpuOffloadSupported = llamaSummary.gpuOffloadSupported
+        self.loadTimeMs = llamaSummary.loadTimeMs
+        self.isQwen35 = llamaSummary.isQwen35
+        self.isQwen25 = llamaSummary.isQwen25 || llamaSummary.isThinkingEnabled
+        self.gpuLayers = llamaSummary.gpuLayers
+        self.threads = llamaSummary.threads
+        self.batchSize = llamaSummary.batchSize
+        self.tokensPerSecond = llamaSummary.tokensPerSecond
+    }
 }
 
 /// Manages AI inference: local (GGUF via llama.cpp) and remote (JARVIS VM REST / OpenAI SSE).
@@ -140,7 +203,7 @@ final class InferenceManager: ObservableObject {
                     contextLength: InferenceSettings.shared.contextLength
                 )
                 guard generation == loadGeneration else { return }
-                runtimeInfo = summary
+                runtimeInfo = InferenceLoadedModelSummary(from: summary, modelId: model.id)
                 isModelLoaded = true
                 lastError = nil
                 statusMessage = nil
