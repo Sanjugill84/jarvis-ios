@@ -141,7 +141,7 @@ struct LiveActivitySettingsView: View {
                             .foregroundColor(Color.jarvisTextTertiary)
                         
                         Toggle("Sound Feedback", isOn: $soundFeedback)
-                        Text "Subtle tone on start/complete."
+                        Text("Subtle tone on start/complete.")
                             .font(JARVISFont.caption2)
                             .foregroundColor(Color.jarvisTextTertiary)
                     } header: {

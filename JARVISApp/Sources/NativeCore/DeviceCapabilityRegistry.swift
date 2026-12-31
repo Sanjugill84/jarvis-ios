@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
-import DeviceKit
+import Metal
+import MetalPerformanceShaders
 
 /// Device capability registry for JARVIS
 @MainActor
@@ -56,12 +57,12 @@ final class DeviceCapabilityRegistry: ObservableObject {
     }
 
     func canRunModel(_ spec: ModelSpec) -> Bool {
-        let availableRAM = DeviceCapabilities.availableMemoryGB
+        let availableRAM = capabilities.availableMemoryGB
         return availableRAM >= spec.estimatedRAMGB * 1.2 // 20% headroom
     }
 
     func recommendedContextLength(for model: ModelSpec) -> Int {
-        let availableRAM = DeviceCapabilities.availableMemoryGB
+        let availableRAM = capabilities.availableMemoryGB
         let modelRAM = model.estimatedRAMGB
         
         // Reserve RAM for OS and other apps
@@ -88,17 +89,42 @@ struct DeviceInfo: Codable {
     let isSimulator: Bool
 
     static func current() -> DeviceInfo {
-        let device = Device.current
+        var modelIdentifier = ""
+        var modelName = ""
+        
+        var size = 0
+        sysctlbyname("hw.machine", nil, &size, nil, 0)
+        var machine = [CChar](repeating: 0, count: size)
+        sysctlbyname("hw.machine", &machine, &size, nil, 0)
+        modelIdentifier = String(cString: machine)
+        
+        // Map common identifiers to model names
+        let modelMap: [String: String] = [
+            "iPhone17,2": "iPhone 17 Pro",
+            "iPhone17,3": "iPhone 17 Pro Max",
+            "iPhone17,4": "iPhone 17",
+            "iPhone16,2": "iPhone 16 Pro",
+            "iPhone16,3": "iPhone 16 Pro Max",
+            "iPhone16,4": "iPhone 16",
+            "iPhone15,2": "iPhone 15 Pro",
+            "iPhone15,3": "iPhone 15 Pro Max",
+            "iPhone15,4": "iPhone 15",
+            "iPhone15,5": "iPhone 15 Plus",
+        ]
+        modelName = modelMap[modelIdentifier] ?? modelIdentifier
+        
+        let isSimulator = ProcessInfo.processInfo.isSimulator
+        
         return DeviceInfo(
-            model: device.description,
-            modelIdentifier: device.identifier,
+            model: modelName,
+            modelIdentifier: modelIdentifier,
             systemName: UIDevice.current.systemName,
             systemVersion: UIDevice.current.systemVersion,
             name: UIDevice.current.name,
             identifierForVendor: UIDevice.current.identifierForVendor?.uuidString,
             totalMemoryGB: Double(ProcessInfo.processInfo.physicalMemory) / (1024 * 1024 * 1024),
             processorCount: ProcessInfo.processInfo.processorCount,
-            isSimulator: Device.current.isSimulator
+            isSimulator: isSimulator
         )
     }
 }
@@ -123,19 +149,25 @@ struct DeviceCapabilities: Codable {
     let maxComputeThreads: Int
 
     static func detect() -> DeviceCapabilities {
-        let device = Device.current
         let processInfo = ProcessInfo.processInfo
         
         // Estimate available memory (conservative)
         let totalMemory = processInfo.physicalMemory
         let availableMemory = totalMemory - (processInfo.physicalMemory / 4) // Reserve 25% for OS
         
+        // Detect Neural Engine (available on A11+ / iPhone X+)
+        let hasNeuralEngine = ProcessInfo.processInfo.physicalMemory >= 3_000_000_000 // 3GB+ typically has NE
+        
+        // Detect BF16/FP16 support based on device generation
+        let supportsBF16 = ProcessInfo.processInfo.physicalMemory >= 4_000_000_000 // A14+ typically
+        let supportsFP16 = true // All Metal devices support FP16
+        
         return DeviceCapabilities(
-            hasNeuralEngine: device.hasNeuralEngine,
+            hasNeuralEngine: hasNeuralEngine,
             hasMetalGPU: true, // All iOS devices have Metal
             metalGPUFamily: MTLDevice.systemDefault()?.name ?? "Unknown",
-            supportsBF16: device.supportsBF16,
-            supportsFP16: device.supportsFP16,
+            supportsBF16: supportsBF16,
+            supportsFP16: supportsFP16,
             availableMemoryGB: Double(availableMemory) / (1024 * 1024 * 1024),
             totalStorageGB: getTotalStorageGB(),
             freeStorageGB: getFreeStorageGB(),

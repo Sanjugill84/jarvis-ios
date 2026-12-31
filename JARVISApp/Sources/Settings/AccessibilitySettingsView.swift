@@ -186,7 +186,7 @@ struct AccessibilitySettingsView: View {
                         .foregroundColor(Color.jarvisTextTertiary)
                     
                     Toggle("Haptic Feedback", isOn: $hapticFeedbackEnabled)
-                    Toggle "Sound Effects", isOn: $soundEffectsEnabled)
+                    Toggle("Sound Effects", isOn: $soundEffectsEnabled)
                     
                     Toggle("Announce Notifications", isOn: $announceNotifications)
                     Text("Read notifications aloud when received.")
@@ -211,7 +211,7 @@ struct AccessibilitySettingsView: View {
                             .foregroundColor(Color.jarvisTextTertiary)
                     }
                     
-                    Toggle "Crossfade Transitions", isOn: .constant(true)).disabled(true)
+                    Toggle("Crossfade Transitions", isOn: .constant(true)).disabled(true)
                     Text("Crossfade enabled when reduce motion is OFF.")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextTertiary)
@@ -221,7 +221,7 @@ struct AccessibilitySettingsView: View {
                 
                 // Navigation
                 Section {
-                    Toggle "Custom Rotor", isOn: $customRotorEnabled)
+                    Toggle("Custom Rotor", isOn: $customRotorEnabled)
                     Text("Add custom VoiceOver rotor for conversations, models, tools.")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextTertiary)

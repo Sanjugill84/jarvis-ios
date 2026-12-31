@@ -170,7 +170,7 @@ struct DebugSettingsView: View {
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextTertiary)
                     
-                    Toggle "Show ANR Warnings", isOn: $showANRWarnings)
+                    Toggle("Show ANR Warnings", isOn: $showANRWarnings)
                     Text("Warn when main thread blocked > 100ms.")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextTertiary)
