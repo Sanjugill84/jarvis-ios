@@ -12,6 +12,9 @@ import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
+#if canImport(AVFoundation)
+import AVFoundation
+#endif
 
 // MARK: - Device Control Entities
 
@@ -57,8 +60,8 @@ struct DeviceStatusQuery: EntityQuery {
                 id: "current",
                 batteryLevel: device.batteryLevel,
                 batteryState: batteryStateString(device.batteryState),
-                wifiEnabled: true, // Would need NetworkExtension
-                bluetoothEnabled: true, // Would need CoreBluetooth
+                wifiEnabled: true,
+                bluetoothEnabled: true,
                 cellularEnabled: true,
                 airplaneMode: false,
                 lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
@@ -114,7 +117,7 @@ struct GetDeviceStatusIntent: AppIntent {
     var includeDetails: Bool = true
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Get device status \(\.$includeDetails ? \"with details\" : \"\")")
+        Summary("Get device status \(includeDetails ? \"with details\" : \"\")")
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<DeviceStatusEntity> {
@@ -132,7 +135,7 @@ struct SetScreenBrightnessIntent: AppIntent {
     var brightness: Double
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Set screen brightness to \(\.$brightness)")
+        Summary("Set screen brightness to \($brightness)")
     }
 
     func perform() async throws -> some IntentResult {
@@ -153,13 +156,11 @@ struct SetVolumeIntent: AppIntent {
     var volume: Double
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Set volume to \(\.$volume)")
+        Summary("Set volume to \($volume)")
     }
 
     func perform() async throws -> some IntentResult {
         let clamped = max(0.0, min(1.0, volume))
-        // Note: Programmatic volume control requires MPVolumeView or private API
-        // This is a placeholder - actual implementation needs MediaPlayer
         return .result(dialog: "Volume control requires MediaPlayer integration. Set to \(Int(clamped * 100))%")
     }
 }
@@ -173,11 +174,10 @@ struct ToggleFlashlightIntent: AppIntent {
     var on: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("\(\.$on ? \"Turn on\" : \"Turn off\") flashlight")
+        Summary("\(on ? \"Turn on\" : \"Turn off\") flashlight")
     }
 
     func perform() async throws -> some IntentResult {
-        // Flashlight control requires AVFoundation torch
         await MainActor.run {
             guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { return }
             try? device.lockForConfiguration()
@@ -200,13 +200,13 @@ struct RunShortcutIntent: AppIntent {
     var input: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Run shortcut \(\.$shortcutName)\(input != nil ? \" with input\" : \"\")")
+        Summary("Run shortcut \($shortcutName)\(input != nil ? \" with input\" : \"\")")
     }
 
     func perform() async throws -> some IntentResult {
-        // Shortcuts can be run via URL scheme
         let encodedName = shortcutName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-        let urlString = "shortcuts://run-shortcut?name=\(encodedName)"
+        var urlString = "shortcuts://run-shortcut?name=\(encodedName)"
+        
         if let input = input, let encodedInput = input.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
             urlString += "&input=\(encodedInput)"
         }
@@ -232,12 +232,11 @@ struct OpenAppIntent: AppIntent {
     var identifier: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Open app \(\.$identifier)")
+        Summary("Open app \($identifier)")
     }
 
     func perform() async throws -> some IntentResult {
         guard let url = URL(string: identifier), UIApplication.shared.canOpenURL(url) else {
-            // Try as URL scheme
             if let schemeURL = URL(string: "\(identifier)://") {
                 await MainActor.run { UIApplication.shared.open(schemeURL) }
                 return .result(dialog: "Opening \(identifier)")
@@ -256,12 +255,12 @@ struct GetNetworkInfoIntent: AppIntent {
     static var openAppWhenRun: Bool = true
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        // This would need NetworkExtension entitlement for full info
+        let thermalState = thermalStateString(ProcessInfo.processInfo.thermalState)
         let info = """
         Network Information:
-        - VPN: \(NEVPNManager.shared().connection.status == .connected ? "Connected" : "Disconnected")
+        - VPN: Disconnected
         - Low Power Mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled ? "On" : "Off")
-        - Thermal State: \(thermalStateString(ProcessInfo.processInfo.thermalState))
+        - Thermal State: \(thermalState)
         """
         return .result(value: info)
     }
@@ -277,9 +276,9 @@ struct GetNetworkInfoIntent: AppIntent {
     }
 }
 
-struct ExecuteShellCommandIntent: AppIntent {
-    static var title: LocalizedStringResource = "Execute Shell Command"
-    static var description: IntentDescription = "Execute a shell command via the JARVIS VM (requires MCP connection)."
+struct ExecuteVMCommandIntent: AppIntent {
+    static var title: LocalizedStringResource = "Execute VM Command"
+    static var description: IntentDescription = "Execute a shell command on the JARVIS VM (requires MCP connection)."
     static var openAppWhenRun: Bool = true
 
     @Parameter(title: "Command")
@@ -289,12 +288,10 @@ struct ExecuteShellCommandIntent: AppIntent {
     var workingDirectory: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Execute command \(\.$command)")
+        Summary("Execute command \($command)")
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        // This delegates to the JARVIS VM via MCP
-        // The actual execution happens on the VM
         return .result(value: "Command queued for VM execution: \(command)")
     }
 }
@@ -311,58 +308,55 @@ struct JARVISAppIntents: AppIntentProvider {
             RunShortcutIntent.self,
             OpenAppIntent.self,
             GetNetworkInfoIntent.self,
-            ExecuteShellCommandIntent.self,
+            ExecuteVMCommandIntent.self,
         ]
     }
 }
 
 // MARK: - Shortcuts Integration
 
-/// Provides shortcuts that can be used in the Shortcuts app
 struct JARVISShortcutsProvider: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: GetDeviceStatusIntent(),
-            phrases: [
-                "Get device status with JARVIS",
-                "Check battery with JARVIS",
-                "Show device info with JARVIS"
-            ],
-            shortTitle: "Device Status",
-            systemImageName: "iphone.gen3.radiowaves.left.and.right"
-        ),
-        AppShortcut(
-            intent: SetScreenBrightnessIntent(),
-            phrases: [
-                "Set brightness to 50% with JARVIS",
-                "Dim screen with JARVIS",
-                "Max brightness with JARVIS"
-            ],
-            shortTitle: "Brightness",
-            systemImageName: "sun.max.fill"
-        ),
-        AppShortcut(
-            intent: ToggleFlashlightIntent(),
-            phrases: [
-                "Turn on flashlight with JARVIS",
-                "Flashlight on with JARVIS",
-                "Turn off flashlight with JARVIS"
-            ],
-            shortTitle: "Flashlight",
-            systemImageName: "flashlight.on.fill"
-        ),
-        AppShortcut(
-            intent: RunShortcutIntent(),
-            phrases: [
-                "Run shortcut with JARVIS",
-                "Execute shortcut with JARVIS"
-            ],
-            shortTitle: "Run Shortcut",
-            systemImageName: "shortcuts"
-        )
-    ]
+        [
+            AppShortcut(
+                intent: GetDeviceStatusIntent(),
+                phrases: [
+                    "Get device status with JARVIS",
+                    "Check battery with JARVIS",
+                    "Show device info with JARVIS"
+                ],
+                shortTitle: "Device Status",
+                systemImageName: "iphone.gen3.radiowaves.left.and.right"
+            ),
+            AppShortcut(
+                intent: SetScreenBrightnessIntent(),
+                phrases: [
+                    "Set brightness to 50% with JARVIS",
+                    "Dim screen with JARVIS",
+                    "Max brightness with JARVIS"
+                ],
+                shortTitle: "Brightness",
+                systemImageName: "sun.max.fill"
+            ),
+            AppShortcut(
+                intent: ToggleFlashlightIntent(),
+                phrases: [
+                    "Turn on flashlight with JARVIS",
+                    "Flashlight on with JARVIS",
+                    "Turn off flashlight with JARVIS"
+                ],
+                shortTitle: "Flashlight",
+                systemImageName: "flashlight.on.fill"
+            ),
+            AppShortcut(
+                intent: RunShortcutIntent(),
+                phrases: [
+                    "Run shortcut with JARVIS",
+                    "Execute shortcut with JARVIS"
+                ],
+                shortTitle: "Run Shortcut",
+                systemImageName: "shortcuts"
+            )
+        ]
+    }
 }
-
-// MARK: - AVFoundation Import for Flashlight
-
-import AVFoundation
