@@ -8,10 +8,10 @@ import UIKit
 import Darwin
 #endif
 
-// Import ModelInfo from InferenceEvents
-typealias ModelInfo = InferenceEvents.ModelInfo
+// Import ModelInfo from InferenceEvents (same target)
+typealias ModelInfo = ModelInfo
 // Disambiguate LlamaEngine's LoadedModelSummary
-typealias LlamaLoadedModelSummary = LlamaEngine.LoadedModelSummary
+typealias LlamaLoadedModelSummary = LoadedModelSummary
 
 /// Events emitted by the unified inference stream.
 enum InferenceEvent: Sendable {
