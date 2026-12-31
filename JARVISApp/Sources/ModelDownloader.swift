@@ -217,6 +217,8 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
     private var pendingError: Error?
     private var lastProgressAt = Date.distantPast
 
+    private let lock = NSLock()
+
     init(
         url: URL,
         partURL: URL,
@@ -277,8 +279,6 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
             task?.cancel()
         }
     }
-
-    private let lock = NSLock()
 
     // MARK: URLSessionDataDelegate
 
@@ -421,12 +421,6 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
         session?.invalidateAndCancel()
         continuation.resume(throwing: error)
     }
-
-    private var hasher = SHA256()
-    private var received: Int64 = 0
-    private var responseLength: Int64 = -1
-    private var pendingError: Error?
-    private var lastProgressAt = Date.distantPast
 }
 
 /// Delegate for background downloads using URLSessionDownloadDelegate.
@@ -526,7 +520,7 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
             }
             try manager.moveItem(at: partURL, to: destination)
 
-            finish(with: nil, bytesReceived: received)
+            finish(with: nil, bytesReceived: bgReceived)
         } catch {
             finish(with: ModelDownloadError.fileWrite(error.localizedDescription))
         }
