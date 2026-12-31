@@ -12,7 +12,7 @@ import Combine
 import os.log
 
 // Disambiguate local DeviceInfo from NativeCore.DeviceCapabilityRegistry.DeviceInfo
-typealias LocalDeviceInfo = DeviceInfo
+typealias LocalDeviceInfo = BenchmarkEngine.DeviceInfo
 
 // MARK: - Benchmark Types
 
@@ -110,7 +110,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
     public let modelId: String
     public let modelName: String
     public let quantization: String?
-    public let config: ModelLoadConfig
+    public let config: Inference.ModelLoadConfig
     public let enableThinking: Bool
     public let promptTemplate: String
     public let warmupRuns: Int
@@ -124,7 +124,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
         modelId: String,
         modelName: String,
         quantization: String? = nil,
-        config: ModelLoadConfig = .default,
+        config: Inference.ModelLoadConfig = .default,
         enableThinking: Bool = false,
         promptTemplate: String = "Write a detailed explanation of {topic} in simple terms.",
         warmupRuns: Int = 1,
@@ -995,7 +995,7 @@ extension BenchmarkConfig {
         modelId: String? = nil,
         modelName: String? = nil,
         quantization: String? = nil,
-        config: ModelLoadConfig? = nil,
+        config: Inference.ModelLoadConfig? = nil,
         enableThinking: Bool? = nil
     ) -> BenchmarkConfig {
         BenchmarkConfig(
