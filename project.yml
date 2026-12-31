@@ -55,3 +55,60 @@ targets:
       properties:
         get-task-allow: true
         UNUserNotificationCenter: true
+        com.apple.developer.associated-domains: true
+        com.apple.developer.ubiquity-container-identifiers: true
+        com.apple.developer.ubiquity-kvstore-identifier: true
+
+  JARVISWidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: JARVISApp/Widgets/JARVISWidgetExtension
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: JARVISApp/Widgets/JARVISWidgetExtension/Info.plist
+        INFOPLIST_FILE: JARVISApp/Widgets/JARVISWidgetExtension/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.sanju.jarvis.agi.WidgetExtension
+        PRODUCT_NAME: JARVISWidgetExtension
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  JARVISAppIntentsExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: JARVISApp/AppIntents/JARVISAppIntentsExtension
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: JARVISApp/AppIntents/JARVISAppIntentsExtension/Info.plist
+        INFOPLIST_FILE: JARVISApp/AppIntents/JARVISAppIntentsExtension/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.sanju.jarvis.agi.AppIntentsExtension
+        PRODUCT_NAME: JARVISAppIntentsExtension
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  JARVISLiveActivityExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: JARVISApp/LiveActivities/JARVISLiveActivityExtension
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: JARVISApp/LiveActivities/JARVISLiveActivityExtension/Info.plist
+        INFOPLIST_FILE: JARVISApp/LiveActivities/JARVISLiveActivityExtension/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.sanju.jarvis.agi.LiveActivityExtension
+        PRODUCT_NAME: JARVISLiveActivityExtension
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements

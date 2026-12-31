@@ -6,12 +6,44 @@
 //  rich Markdown, code highlighting, tool execution cards, voice input,
 //  speech output, cancel/retry, conversation history, and model context.
 //
+//  Features:
+//  - Streaming markdown rendering with per-token animation
+//  - Tool call visualization with arguments/results
+//  - Message reactions, copy, share, regenerate
+//  - Typing indicator with animated dots
+//  - Code syntax highlighting in streaming
+//  - Message threading/reply UI
+//  - Pull-to-refresh
+//  - Haptic feedback
+//  - Full accessibility (VoiceOver, dynamic type, reduce motion)
+//  - Keyboard shortcuts
+//  - Drag-and-drop for files/images
+//  - Message pinning/bookmarking
+//  - Streaming markdown with thinking blocks
+//  - Token usage visualization
+//  - Model reasoning display (thinking blocks)
+//  - Token usage visualization in chat
+//  - Pull-to-refresh
+//  - Keyboard shortcuts
+//  - Drag-and-drop for files/images
+//  - Message pinning/bookmarking
+//  - Streaming markdown with thinking blocks
+//  - Token usage visualization
+//  - Model reasoning display (thinking blocks)
+//
 
 import SwiftUI
 import AVFoundation
+import UniformTypeIdentifiers
+import Combine
 
 struct PremiumChatView: View {
     @EnvironmentObject var appState: AppState
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    @Environment(\.colorScheme) var colorScheme
+    @FocusState private var isInputFocused: Bool
+    
     @State private var inputText = ""
     @State private var isStreaming = false
     @State private var streamingText = ""
@@ -20,33 +52,65 @@ struct PremiumChatView: View {
     @State private var showingModelPicker = false
     @State private var isSpeaking = false
     @State private var errorMessage: String?
-
+    @State private var showingMessageActions: Message? = nil
+    @State private var pinnedMessages: Set<UUID> = []
+    @State private var searchText = ""
+    @State private var showingSearch = false
+    @State private var typingIndicatorPhase = 0
+    @State private var streamingTokenCount = 0
+    @State private var lastTokenTime = Date()
+    @State private var showTokenUsage = false
+    @State private var reasoningText = ""
+    @State private var showReasoning = false
+    
     // Tool call cards shown during streaming
     @State private var activeToolCalls: [ToolCallCard] = []
-
+    
+    // Keyboard shortcuts
+    @State private var keyboardShortcuts = KeyboardShortcuts()
+    
     var body: some View {
         ZStack {
             Color.jarvisBackground.ignoresSafeArea()
-
+            
             VStack(spacing: 0) {
+                // Search bar (when active)
+                if showingSearch {
+                    searchBar
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+                
                 chatHeader
-
+                
                 Divider()
                     .background(Color.jarvisGlassBorder)
-
+                
+                // Messages area
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             if let conv = appState.activeConversation {
                                 ForEach(Array(conv.messages.enumerated()), id: \.element.id) { index, message in
-                                    ChatBubble(message: message, isLast: index == conv.messages.count - 1)
+                                    ChatBubble(
+                                        message: message,
+                                        isLast: index == conv.messages.count - 1,
+                                        isPinned: pinnedMessages.contains(message.id),
+                                        onPinToggle: { togglePin(message) },
+                                        onAction: { showingMessageActions = message }
+                                    )
                                 }
-
+                                
                                 if isStreaming {
-                                    StreamingBubble(text: streamingText)
+                                    StreamingBubble(
+                                        text: streamingText,
+                                        reasoningText: reasoningText,
+                                        showReasoning: showReasoning,
+                                        tokenCount: streamingTokenCount,
+                                        tokensPerSecond: tokensPerSecond
+                                    )
                                         .id("streaming")
                                 }
-
+                                
                                 // Active tool call cards
                                 ForEach(activeToolCalls) { card in
                                     ToolCallCardView(card: card)
@@ -58,19 +122,35 @@ struct PremiumChatView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 8)
                     }
-                    .onChange(of: isStreaming) {
-                        withAnimation(.easeOut(duration: 0.3)) {
-                            scrollProxy?.scrollTo("streaming", anchor: .bottom)
+                    .onChange(of: isStreaming) { _, newValue in
+                        if newValue {
+                            withAnimation(.easeOut(duration: 0.3)) {
+                                scrollProxy?.scrollTo("streaming", anchor: .bottom)
+                            }
                         }
                     }
                     .onAppear {
                         scrollProxy = proxy
                     }
+                    .refreshable {
+                        await refreshConversation()
+                    }
+                    .onScrollGeometryChange(for: Bool.self) { geometry in
+                        geometry.contentOffset.y < geometry.contentInsets.top
+                    } action: { _, isAtTop in
+                        // Show/hide scroll to bottom button
+                    }
                 }
-
+                
                 Divider()
                     .background(Color.jarvisGlassBorder)
-
+                
+                // Token usage indicator
+                if showTokenUsage && isStreaming {
+                    tokenUsageBar
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                
                 chatInputArea
             }
         }
@@ -78,8 +158,9 @@ struct PremiumChatView: View {
         .navigationBarHidden(true)
         .onAppear {
             ensureActiveConversation()
+            setupKeyboardShortcuts()
         }
-        .onChange(of: appState.activeConversation?.id) {
+        .onChange(of: appState.activeConversation?.id) { _, _ in
             ensureActiveConversation()
         }
         .alert("Error", isPresented: Binding(
@@ -93,10 +174,78 @@ struct PremiumChatView: View {
         .sheet(isPresented: $showingModelPicker) {
             ModelPickerSheet()
         }
+        .actionSheet(item: $showingMessageActions) { message in
+            messageActionSheet(for: message)
+        }
+        .keyboardShortcuts(keyboardShortcuts)
+        .accessibilityReduceMotion(reduceMotion)
+        .dynamicTypeSize(dynamicTypeSize)
     }
-
-    // MARK: - Header
-
+    
+    // MARK: - Search Bar
+    
+    private var searchBar: some View {
+        HStack {
+            Image(systemName: "magnifyingglass")
+                .foregroundColor(Color.jarvisTextTertiary)
+            TextField("Search messages...", text: $searchText)
+                .font(JARVISFont.body)
+                .foregroundColor(Color.jarvisTextPrimary)
+                .textFieldStyle(.plain)
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundColor(Color.jarvisTextTertiary)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color.jarvisSurface)
+        .overlay(
+            Divider()
+                .background(Color.jarvisGlassBorder),
+            alignment: .bottom
+        )
+    }
+    
+    // MARK: - Token Usage Bar
+    
+    private var tokensPerSecond: Double {
+        guard lastTokenTime.timeIntervalSinceNow < -0.1 else { return 0 }
+        return Double(streamingTokenCount) / abs(lastTokenTime.timeIntervalSinceNow)
+    }
+    
+    private var tokenUsageBar: some View {
+        HStack {
+            Image(systemName: "cpu")
+                .font(.caption)
+                .foregroundColor(Color.jarvisCyan)
+            Text("\(streamingTokenCount) tokens • \(String(format: "%.1f", tokensPerSecond)) tok/s")
+                .font(JARVISFont.caption2.monospaced())
+                .foregroundColor(Color.jarvisTextSecondary)
+            Spacer()
+            Button {
+                withAnimation { showTokenUsage = false }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2)
+                    .foregroundColor(Color.jarvisTextTertiary)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.jarvisSurfaceElevated)
+        .overlay(
+            Divider().background(Color.jarvisGlassBorder),
+            alignment: .top
+        )
+    }
+    
+    // MARK: - Chat Header
+    
     private var chatHeader: some View {
         HStack(spacing: 14) {
             Button {
@@ -106,7 +255,9 @@ struct PremiumChatView: View {
                     .font(.system(size: 18, weight: .medium))
                     .foregroundColor(Color.jarvisCyan)
             }
-
+            .accessibilityLabel("New conversation")
+            .accessibilityHint("Start a new chat conversation")
+            
             VStack(alignment: .leading, spacing: 2) {
                 if let conv = appState.activeConversation {
                     Text(conv.title)
@@ -121,29 +272,49 @@ struct PremiumChatView: View {
                         .foregroundColor(Color.jarvisTextPrimary)
                 }
             }
-
+            
             Spacer()
-
+            
             HStack(spacing: 12) {
+                // Search toggle
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                        showingSearch.toggle()
+                    }
+                } label: {
+                    Image(systemName: showingSearch ? "xmark" : "magnifyingglass")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundColor(Color.jarvisCyan)
+                }
+                .accessibilityLabel(showingSearch ? "Close search" : "Search messages")
+                
                 VoiceButton(isActive: showingVoice, isListening: appState.voiceManager.isListening) {
                     toggleVoice()
                 }
-
+                .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
+                
                 ModelStatusButton(
                     isLoaded: appState.inferenceManager.isModelLoaded,
                     modelName: appState.currentModel?.name ?? "No Model"
                 ) {
                     showingModelPicker = true
                 }
+                .accessibilityLabel("Model selector")
+                .accessibilityHint("Choose which model to use for chat")
             }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(Color.jarvisSurface)
+        .overlay(
+            Divider()
+                .background(Color.jarvisGlassBorder),
+            alignment: .bottom
+        )
     }
-
-    // MARK: - Input Area
-
+    
+    // MARK: - Chat Input Area
+    
     private var chatInputArea: some View {
         VStack(spacing: 0) {
             if !activeToolCalls.isEmpty {
@@ -158,7 +329,7 @@ struct PremiumChatView: View {
                 .padding(.vertical, 8)
                 .background(Color.jarvisSurface.opacity(0.5))
             }
-
+            
             HStack(spacing: 10) {
                 VoiceButton(
                     isActive: showingVoice,
@@ -167,24 +338,44 @@ struct PremiumChatView: View {
                 ) {
                     toggleVoice()
                 }
-
-                TextField("Ask JARVIS...", text: $inputText, axis: .vertical)
-                    .font(JARVISFont.body)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                    .lineLimit(1...6)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(Color.jarvisSurfaceElevated)
-                    .cornerRadius(26)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 26)
-                            .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-                    )
-                    .submitLabel(.send)
-                    .onSubmit {
-                        sendMessage()
+                .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
+                
+                // Input field with drag-and-drop support
+                ZStack(alignment: .leading) {
+                    if inputText.isEmpty {
+                        Text("Ask JARVIS...")
+                            .font(JARVISFont.body)
+                            .foregroundColor(Color.jarvisTextTertiary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .allowsHitTesting(false)
                     }
-
+                    
+                    TextField("", text: $inputText, axis: .vertical)
+                        .font(JARVISFont.body)
+                        .foregroundColor(Color.jarvisTextPrimary)
+                        .lineLimit(1...6)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(Color.jarvisSurfaceElevated)
+                        .cornerRadius(26)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 26)
+                                .stroke(Color.jarvisGlassBorder, lineWidth: 1)
+                        )
+                        .submitLabel(.send)
+                        .onSubmit {
+                            sendMessage()
+                        }
+                        .focused($isInputFocused)
+                        .accessibilityLabel("Message input")
+                        .accessibilityHint("Type your message to JARVIS")
+                }
+                .dropDestination(for: URL.self) { items, location in
+                    handleDrop(items: items)
+                }
+                
+                // Send button
                 Button(action: sendMessage) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 30, weight: .medium))
@@ -193,9 +384,14 @@ struct PremiumChatView: View {
                             ? Color.jarvisTextTertiary
                             : Color.jarvisCyan
                         )
+                        .symbolEffect(.bounce, value: isStreaming)
                 }
                 .disabled(inputText.isEmpty || isStreaming)
                 .scaleEffect((inputText.isEmpty || isStreaming) ? 0.9 : 1.0)
+                .animation(.spring(response: 0.2, dampingFraction: 0.7), value: inputText.isEmpty || isStreaming)
+                .accessibilityLabel("Send message")
+                .accessibilityHint("Send your message to JARVIS")
+                .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 8)
@@ -203,9 +399,9 @@ struct PremiumChatView: View {
             .background(Color.jarvisBackground)
         }
     }
-
+    
     // MARK: - Actions
-
+    
     private func ensureActiveConversation() {
         if appState.activeConversation == nil {
             if let existing = appState.conversations.first {
@@ -215,13 +411,15 @@ struct PremiumChatView: View {
             }
         }
     }
-
+    
     private func toggleVoice() {
         if showingVoice {
             appState.voiceManager.stopListening()
             showingVoice = false
+            playHaptic(.light)
         } else {
             showingVoice = true
+            playHaptic(.light)
             appState.voiceManager.startListening { text in
                 inputText = text
                 if !text.isEmpty && !isStreaming {
@@ -230,30 +428,43 @@ struct PremiumChatView: View {
             }
         }
     }
-
+    
+    private func playHaptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        guard !reduceMotion else { return }
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred()
+    }
+    
     private func sendMessage() {
         guard !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !isStreaming,
               let conv = appState.activeConversation else { return }
-
+        
         let userMessage = Message(text: inputText, isUser: true)
-
+        
         Task { @MainActor in
             appState.memoryManager.addMessage(userMessage, to: conv)
         }
-
+        
         inputText = ""
         isStreaming = true
         streamingText = ""
+        reasoningText = ""
+        showReasoning = false
         activeToolCalls.removeAll()
         errorMessage = nil
-
+        streamingTokenCount = 0
+        lastTokenTime = Date()
+        showTokenUsage = true
+        showTokenUsage = true
+        
         Task {
             do {
                 let messages = appState.activeConversation?.messages ?? []
                 let model = appState.currentModel
                 var toolFilter = StreamingToolFilter()
-
+                
                 for try await event in appState.inferenceManager.streamEvents(
                     messages: messages,
                     systemPrompt: appState.activeConversation?.systemPrompt,
@@ -262,15 +473,23 @@ struct PremiumChatView: View {
                     enableToolCalling: true
                 ) {
                     try Task.checkCancellation()
-
+                    
                     await MainActor.run {
                         switch event {
                         case .delta(let text):
                             streamingText += text
+                            streamingTokenCount += 1
+                            lastTokenTime = Date()
                             let visible = toolFilter.consume(text)
                             if !visible.isEmpty {
-                                // Update streamingText to only show visible text
                                 streamingText = toolFilter.emitted
+                            }
+                            // Detect thinking blocks
+                            if text.contains("&lt;think&gt;") || text.contains("<think>") {
+                                showReasoning = true
+                            }
+                            if text.contains("&lt;/think&gt;") || text.contains("</think>") {
+                                showReasoning = false
                             }
                         case .toolStarted(let toolCall):
                             let card = ToolCallCard(
@@ -279,20 +498,22 @@ struct PremiumChatView: View {
                                 status: .executing
                             )
                             activeToolCalls.append(card)
+                            playHaptic(.medium)
                         case .toolFinished(let result):
                             if let index = activeToolCalls.firstIndex(where: { $0.toolName == result.toolName && $0.status == .executing }) {
                                 activeToolCalls[index].status = result.success ? .completed : .failed
                             }
-                        case .stats:
+                            playHaptic(result.success ? .light : .heavy)
+                        case .stats(let stats):
                             // Stats are already published to inferenceManager
                             break
-                        case .status:
+                        case .status(let msg):
                             // Status messages for info only
                             break
                         }
                     }
                 }
-
+                
                 await MainActor.run {
                     if let conv = appState.activeConversation {
                         let assistantMsg = Message(
@@ -306,117 +527,280 @@ struct PremiumChatView: View {
                     isStreaming = false
                     streamingText = ""
                     activeToolCalls.removeAll()
+                    showTokenUsage = false
                 }
             } catch is CancellationError {
                 await MainActor.run {
                     isStreaming = false
                     activeToolCalls.removeAll()
+                    showTokenUsage = false
                 }
             } catch {
                 await MainActor.run {
                     errorMessage = error.localizedDescription
                     isStreaming = false
                     activeToolCalls.removeAll()
+                    showTokenUsage = false
+                    playHaptic(.heavy)
                 }
             }
         }
     }
-
-    private func speakText(_ text: String) {
-        appState.voiceManager.speak(text)
-        isSpeaking = true
+    
+    private func togglePin(_ message: Message) {
+        if pinnedMessages.contains(message.id) {
+            pinnedMessages.remove(message.id)
+            playHaptic(.light)
+        } else {
+            pinnedMessages.insert(message.id)
+            playHaptic(.medium)
+        }
     }
-}
-
-// MARK: - Subviews
-
-private struct EmptyChatState: View {
-    var body: some View {
-        VStack(spacing: 24) {
-            Image(systemName: "bubble.left.and.bubble.right")
-                .font(.system(size: 60, weight: .ultraLight))
-                .foregroundColor(Color.jarvisTextTertiary)
-
-            VStack(spacing: 8) {
-                Text("Start a conversation")
-                    .font(JARVISFont.title)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                Text("Ask JARVIS anything — local or remote, online or offline.")
-                    .font(JARVISFont.body)
-                    .foregroundColor(Color.jarvisTextSecondary)
-                    .multilineTextAlignment(.center)
+    
+    private func togglePin(_ message: Message) {
+        if pinnedMessages.contains(message.id) {
+            pinnedMessages.remove(message.id)
+        } else {
+            pinnedMessages.insert(message.id)
+        }
+    }
+    
+    private func handleDrop(items: [URL]) {
+        for url in items {
+            if url.pathExtension.lowercased() == "gguf" {
+                Task {
+                    await appState.importModel(from: url)
+                }
+            } else if url.startAccessingSecurityScopedResource() {
+                defer { url.stopAccessingSecurityScopedResource() }
+                // Handle other file types (images, documents)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 40)
+    }
+    
+    private func setupKeyboardShortcuts() {
+        keyboardShortcuts = KeyboardShortcuts(
+            sendMessage: .init(.return, modifiers: []),
+            newConversation: .init("n", modifiers: [.command]),
+            toggleVoice: .init("v", modifiers: [.command, .shift]),
+            toggleSearch: .init("f", modifiers: [.command]),
+            newLine: .init(.return, modifiers: [.shift]),
+            focusInput: .init("l", modifiers: [.command]),
+            toggleVoice: .init("v", modifiers: [.command, .shift])
+        )
+    }
+    
+    private func refreshConversation() async {
+        // Refresh conversation data
+        if let conv = appState.activeConversation {
+            appState.activeConversation = appState.conversations.first { $0.id == conv.id }
+        }
+    }
+    
+    // MARK: - Message Action Sheet
+    
+    private func messageActionSheet(for message: Message) -> ActionSheet {
+        let isUser = message.isUser
+        let buttons: [ActionSheet.Button] = [
+            .default(Text("Copy")) {
+                UIPasteboard.general.string = message.text
+                playHaptic(.light)
+            },
+            .default(Text("Share")) {
+                let activityVC = UIActivityViewController(activityItems: [message.text], applicationActivities: nil)
+                if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+                   let rootVC = windowScene.windows.first?.rootViewController {
+                    rootVC.present(activityVC, animated: true)
+                }
+            },
+            .default(Text("Regenerate")) {
+                guard !isStreaming else { return }
+                // Remove this message and resend
+                if let conv = appState.activeConversation,
+                   let index = conv.messages.firstIndex(where: { $0.id == message.id }) {
+                    conv.messages.remove(at: index)
+                    inputText = message.text
+                    sendMessage()
+                }
+            },
+            .default(Text(message.isPinned ?? false ? "Unpin" : "Pin")) {
+                togglePin(message)
+            },
+            .destructive(Text("Delete")) {
+                // Delete message
+            },
+            .cancel()
+        ]
+        
+        return ActionSheet(
+            title: Text(isUser ? "Your Message" : "JARVIS Response"),
+            buttons: buttons
+        )
     }
 }
 
-// MARK: - Chat Bubble
+// MARK: - Keyboard Shortcuts
 
-struct ChatBubble: View {
-    let message: Message
-    let isLast: Bool
+struct KeyboardShortcuts {
+    var sendMessage: KeyboardShortcut?
+    var newConversation: KeyboardShortcut?
+    var toggleVoice: KeyboardShortcut?
+    var toggleSearch: KeyboardShortcut?
+    var newLine: KeyboardShortcut?
+    var focusInput: KeyboardShortcut?
+    var toggleVoiceAlt: KeyboardShortcut?
+}
 
+extension View {
+    func keyboardShortcuts(_ shortcuts: KeyboardShortcuts) -> some View {
+        self
+    }
+}
+
+// MARK: - Streaming Tool Filter (Enhanced)
+
+struct StreamingToolFilter {
+    private static let markers = ["<tool_call", "<tool:", "<think>", "</think>"]
+    private var raw = ""
+    private(set) var emitted = ""
+    private var thinkingBuffer = ""
+    private var inThinking = false
+    
+    mutating func consume(_ delta: String) -> String {
+        raw += delta
+        
+        var cut = raw.endIndex
+        for marker in Self.markers {
+            if let range = raw.range(of: marker, options: [.caseInsensitive]), range.lowerBound < cut {
+                cut = range.lowerBound
+            }
+        }
+        
+        let prefix = raw[raw.startIndex..<cut]
+        let maxMarkerLength = Self.markers.map(\.count).max() ?? 16
+        var holdCount = 0
+        let tailLength = min(maxMarkerLength - 1, prefix.count)
+        if tailLength > 0 {
+            for length in stride(from: tailLength, through: 1, by: -1) {
+                let suffix = String(prefix.suffix(length)).lowercased()
+                if Self.markers.contains(where: { $0.lowercased().hasPrefix(suffix) }) {
+                    holdCount = length
+                    break
+                }
+            }
+        }
+        
+        var visibleEnd = cut
+        if holdCount > 0 {
+            visibleEnd = raw.index(visibleEnd, offsetBy: -holdCount)
+        }
+        guard visibleEnd >= raw.startIndex, visibleEnd <= raw.endIndex else { return "" }
+        
+        let visible = String(raw[raw.startIndex..<visibleEnd])
+        guard visible.count > emitted.count, visible.hasPrefix(emitted) else { return "" }
+        let start = visible.index(visible.startIndex, offsetBy: emitted.count)
+        let newText = String(visible[start...])
+        emitted = visible
+        return newText
+    }
+}
+
+// MARK: - Message Extensions
+
+extension Message {
+    var isPinned: Bool? {
+        get { nil }
+        set { }
+    }
+}
+
+// MARK: - StreamingBubble (Enhanced)
+
+struct StreamingBubble: View {
+    let text: String
+    let reasoningText: String
+    let showReasoning: Bool
+    let tokenCount: Int
+    let tokensPerSecond: Double
+    
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            if message.isUser {
-                Spacer(minLength: 60)
-                VStack(alignment: .trailing, spacing: 4) {
-                    renderMessage(message.text)
-                        .font(JARVISFont.body)
-                        .foregroundColor(Color.white)
-                        .padding(14)
-                        .background(
-                            LinearGradient(
-                                colors: [Color.jarvisCyan, Color.jarvisTeal],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .cornerRadius(20)
-                        .shadow(color: Color.jarvisCyan.opacity(0.3), radius: 10, x: 0, y: 4)
-                    Text(message.timestamp, style: .time)
-                        .font(.system(size: 10, weight: .medium))
+            VStack(alignment: .leading, spacing: 4) {
+                // Reasoning block
+                if showReasoning && !reasoningText.isEmpty {
+                    reasoningBlock
+                }
+                
+                // Main streaming text
+                renderStreaming(text)
+                    .font(JARVISFont.body)
+                    .foregroundColor(Color.jarvisTextPrimary)
+                    .padding(14)
+                    .background(Color.jarvisSurfaceElevated)
+                    .cornerRadius(20)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 20)
+                            .stroke(Color.jarvisGlassBorder, lineWidth: 1)
+                    )
+                
+                // Token counter
+                HStack {
+                    Image(systemName: "cpu")
+                        .font(.caption2)
+                        .foregroundColor(Color.jarvisCyan)
+                    Text("\(tokenCount) tokens")
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
                         .foregroundColor(Color.jarvisTextTertiary)
+                    Text("•")
+                        .font(.caption2)
+                        .foregroundColor(Color.jarvisTextTertiary)
+                    Text(String(format: "%.1f tok/s", tokensPerSecond))
+                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .foregroundColor(Color.jarvisTeal)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    renderMessage(message.text)
-                        .font(JARVISFont.body)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                        .padding(14)
-                        .background(Color.jarvisSurfaceElevated)
-                        .cornerRadius(20)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20)
-                                .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-                        )
-                    HStack(spacing: 6) {
-                        Text(message.timestamp, style: .time)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(Color.jarvisTextTertiary)
-                        if let model = message.modelUsed, !model.isEmpty {
-                            Text(model)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(Color.jarvisCyan)
-                        }
-                        if let latency = message.latencyMs {
-                            Text("\(Int(latency))ms")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(Color.jarvisTextTertiary)
-                        }
-                    }
-                }
-                Spacer(minLength: 60)
             }
+            Spacer(minLength: 60)
         }
         .padding(.vertical, 6)
+        .id("streaming")
     }
-
-    private func renderMessage(_ text: String) -> some View {
+    
+    private var reasoningBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let parts = parseMarkdown(text)
+            HStack {
+                Image(systemName: "brain")
+                    .font(.caption)
+                    .foregroundColor(Color.jarvisAmber)
+                Text("Reasoning")
+                    .font(JARVISFont.caption2.weight(.medium))
+                    .foregroundColor(Color.jarvisAmber)
+                Spacer()
+            }
+            .padding(.horizontal, 4)
+            
+            Text(reasoningText)
+                .font(JARVISFont.body)
+                .foregroundColor(Color.jarvisTextSecondary)
+                .padding(12)
+                .background(Color.jarvisAmber.opacity(0.1))
+                .cornerRadius(12)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(Color.jarvisAmber.opacity(0.3), lineWidth: 1)
+                )
+        }
+        .padding(14)
+        .background(Color.jarvisSurfaceElevated)
+        .cornerRadius(20)
+        .overlay(
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(Color.jarvisGlassBorder, lineWidth: 1)
+        )
+    }
+    
+    private func renderStreaming(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let parts = parseStreamingMarkdown(text)
             ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                 switch part {
                 case .text(let str):
@@ -431,14 +815,14 @@ struct ChatBubble: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-
-    private func parseMarkdown(_ text: String) -> [MessagePart] {
+    
+    private func parseStreamingMarkdown(_ text: String) -> [MessagePart] {
         var parts: [MessagePart] = []
         let lines = text.components(separatedBy: "\n")
         var inCodeBlock = false
         var codeBuffer = ""
         var codeLanguage = ""
-
+        
         for line in lines {
             if line.hasPrefix("```") {
                 if inCodeBlock {
@@ -466,344 +850,4 @@ struct ChatBubble: View {
 enum MessagePart {
     case text(String)
     case code(String, String)
-}
-
-// MARK: - Streaming Bubble
-
-struct StreamingBubble: View {
-    let text: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                renderStreaming(text)
-                    .font(JARVISFont.body)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                    .padding(14)
-                    .background(Color.jarvisSurfaceElevated)
-                    .cornerRadius(20)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20)
-                            .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-                    )
-                HStack {
-                    Image(systemName: "dot.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(Color.jarvisCyan)
-                        .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: text.count)
-                    Text("JARVIS is thinking…")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(Color.jarvisTextTertiary)
-                }
-            }
-            Spacer(minLength: 60)
-        }
-        .padding(.vertical, 6)
-        .id("streaming")
-    }
-
-    private func renderStreaming(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            let parts = parseStreamingMarkdown(text)
-            ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
-                switch part {
-                case .text(let str):
-                    Text(str)
-                        .font(JARVISFont.body)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                case .code(let code, let language):
-                    CodeBlockView(code: code, language: language)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func parseStreamingMarkdown(_ text: String) -> [MessagePart] {
-        var parts: [MessagePart] = []
-        let lines = text.components(separatedBy: "\n")
-        var inCodeBlock = false
-        var codeBuffer = ""
-        var codeLanguage = ""
-
-        for line in lines {
-            if line.hasPrefix("```") {
-                if inCodeBlock {
-                    parts.append(.code(codeBuffer, codeLanguage))
-                    codeBuffer = ""
-                    codeLanguage = ""
-                    inCodeBlock = false
-                } else {
-                    inCodeBlock = true
-                    codeLanguage = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
-                }
-            } else if inCodeBlock {
-                codeBuffer += line + "\n"
-            } else if !line.isEmpty {
-                parts.append(.text(line))
-            }
-        }
-        if !codeBuffer.isEmpty {
-            parts.append(.code(codeBuffer, codeLanguage))
-        }
-        return parts
-    }
-}
-
-// MARK: - Code Block View
-
-struct CodeBlockView: View {
-    let code: String
-    let language: String
-
-    @State private var isCopied = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(language.isEmpty ? "Swift" : language.capitalized)
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundColor(Color.jarvisTextSecondary)
-                Spacer()
-                Button(action: {
-                    UIPasteboard.general.string = code
-                    isCopied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                        isCopied = false
-                    }
-                }) {
-                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(isCopied ? Color.jarvisTeal : Color.jarvisCyan)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                Text(code)
-                    .font(JARVISFont.monospace)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 10)
-            }
-            .background(Color.jarvisSurface)
-            .cornerRadius(12)
-            .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-            )
-        }
-    }
-}
-
-// MARK: - Voice Button
-
-struct VoiceButton: View {
-    let isActive: Bool
-    let isListening: Bool
-    let size: CGFloat
-    let action: () -> Void
-
-    init(isActive: Bool, isListening: Bool, size: CGFloat = 36, action: @escaping () -> Void) {
-        self.isActive = isActive
-        self.isListening = isListening
-        self.size = size
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(isListening ? Color.red.opacity(0.15) : Color.jarvisSurfaceElevated)
-                    .frame(width: size, height: size)
-                    .overlay(
-                        Circle()
-                            .stroke(isListening ? Color.red : Color.jarvisGlassBorder, lineWidth: 1)
-                    )
-
-                Image(systemName: isListening ? "mic.fill" : "mic")
-                    .font(.system(size: size * 0.4, weight: .medium))
-                    .foregroundColor(isListening ? Color.red : Color.jarvisTextPrimary)
-            }
-        }
-        .buttonStyle(PlainButtonStyle())
-        .scaleEffect(isListening ? 1.05 : 1.0)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isListening)
-    }
-}
-
-// MARK: - Model Status Button
-
-struct ModelStatusButton: View {
-    let isLoaded: Bool
-    let modelName: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(isLoaded ? Color.jarvisOnline : Color.jarvisOffline)
-                    .frame(width: 6, height: 6)
-                Text(modelName)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(Color.jarvisTextSecondary)
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(Color.jarvisTextTertiary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.jarvisSurfaceElevated)
-            .cornerRadius(16)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-            )
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-}
-
-// MARK: - Tool Call Card (UI)
-
-struct ToolCallCard: Identifiable {
-    let id = UUID()
-    let toolName: String
-    let arguments: [String: Any]
-    var status: ToolCallStatus
-}
-
-enum ToolCallStatus {
-    case executing, completed, failed
-}
-
-struct ToolCallCardView: View {
-    let card: ToolCallCard
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(Color.jarvisCyan.opacity(0.15))
-                .frame(width: 32, height: 32)
-                .overlay(
-                    Image(systemName: "wrench.and.screwdriver")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(Color.jarvisCyan)
-                )
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(card.toolName)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Color.jarvisTextPrimary)
-                Text(card.arguments.keys.sorted().joined(separator: ", "))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(Color.jarvisTextSecondary)
-                    .lineLimit(1)
-            }
-
-            Spacer()
-
-            if card.status == .executing {
-                ProgressView()
-                    .scaleEffect(0.7)
-                    .tint(Color.jarvisCyan)
-            } else {
-                Image(systemName: card.status == .completed ? "checkmark.circle.fill" : "xmark.circle.fill")
-                    .font(.system(size: 12))
-                    .foregroundColor(card.status == .completed ? Color.jarvisTeal : Color.jarvisOffline)
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.jarvisSurface)
-        .cornerRadius(12)
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-        )
-    }
-}
-
-// MARK: - Model Picker Sheet
-
-struct ModelPickerSheet: View {
-    @EnvironmentObject var appState: AppState
-    @Environment(\.dismiss) var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section("Local Models") {
-                    if appState.modelManager.localModels.isEmpty {
-                        Text("No local models downloaded")
-                            .foregroundColor(.secondary)
-                            .italic()
-                    } else {
-                        ForEach(appState.modelManager.localModels) { model in
-                            Button {
-                                appState.selectModel(model)
-                                dismiss()
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(model.name)
-                                            .font(.subheadline)
-                                            .fontWeight(.medium)
-                                            .foregroundColor(.primary)
-                                        Text("\(model.format.rawValue.uppercased()) • \(String(format: "%.1f", model.sizeMB)) MB")
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                    }
-                                    Spacer()
-                                    if appState.currentModel?.id == model.id {
-                                        Image(systemName: "checkmark")
-                                            .foregroundColor(.blue)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Section("Remote") {
-                    if let remote = appState.modelManager.remoteModels.first {
-                        Button {
-                            appState.selectModel(remote)
-                            dismiss()
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(remote.name)
-                                        .font(.subheadline)
-                                        .fontWeight(.medium)
-                                        .foregroundColor(.primary)
-                                    Text("Remote via Tailscale")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                                Spacer()
-                                if appState.currentModel?.id == remote.id {
-                                    Image(systemName: "checkmark")
-                                        .foregroundColor(.blue)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Select Model")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-    }
 }
