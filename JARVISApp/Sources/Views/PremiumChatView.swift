@@ -91,13 +91,7 @@ struct PremiumChatView: View {
                         LazyVStack(spacing: 0) {
                             if let conv = appState.activeConversation {
                                 ForEach(Array(conv.messages.enumerated()), id: \.element.id) { index, message in
-                                    ChatBubble(
-                                        message: message,
-                                        isLast: index == conv.messages.count - 1,
-                                        isPinned: pinnedMessages.contains(message.id),
-                                        onPinToggle: { togglePin(message) },
-                                        onAction: { showingMessageActions = message }
-                                    )
+                                    chatBubble(for: message, at: index, in: conv)
                                 }
                                 
                                 if isStreaming {
@@ -371,9 +365,7 @@ struct PremiumChatView: View {
                         .accessibilityLabel("Message input")
                         .accessibilityHint("Type your message to JARVIS")
                 }
-                .dropDestination(for: URL.self) { items, location in
-                    handleDrop(items: items)
-                }
+                .modifier(DropDestinationModifier(handleDrop: handleDrop))
                 
                 // Send button
                 Button(action: sendMessage) {
@@ -434,6 +426,17 @@ struct PremiumChatView: View {
         let generator = UIImpactFeedbackGenerator(style: style)
         generator.prepare()
         generator.impactOccurred()
+    }
+    
+    @ViewBuilder
+    private func chatBubble(for message: Message, at index: Int, in conversation: Conversation) -> some View {
+        ChatBubble(
+            message: message,
+            isLast: index == conversation.messages.count - 1,
+            isPinned: pinnedMessages.contains(message.id),
+            onPinToggle: { togglePin(message) },
+            onAction: { showingMessageActions = message }
+        )
     }
     
     private func sendMessage() {
@@ -910,6 +913,24 @@ extension ToolCallCard.Status: CustomStringConvertible {
         case .executing: return "executing"
         case .completed: return "completed"
         case .failed: return "failed"
+        }
+    }
+}
+
+// MARK: - Drop Destination Modifier (iOS 17+ compatible)
+
+struct DropDestinationModifier: ViewModifier {
+    let handleDrop: ([URL]) -> Void
+    
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content
+                .dropDestination(for: URL.self) { items, _ in
+                    handleDrop(items)
+                    return true
+                }
+        } else {
+            content
         }
     }
 }
