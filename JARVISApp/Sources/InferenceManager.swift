@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import CryptoKit
 #if os(iOS)
 import UIKit
 #endif
@@ -89,9 +90,8 @@ public struct LoadedModelSummary: Sendable, Equatable, Codable {
 final class InferenceManager: ObservableObject {
     static let shared = InferenceManager()
     
-    public typealias LoadedModelSummary = LoadedModelSummary
     public typealias LoadedModel = LoadedModelSummary
-    public typealias ModelFormat = ModelInfo.ModelFormat
+    public typealias ModelFormat = InferenceEvents.ModelInfo.ModelFormat
     public typealias ModelInfo = InferenceEvents.ModelInfo
     
     // Module-level typealias for AppState compatibility

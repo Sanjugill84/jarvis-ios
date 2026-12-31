@@ -14,6 +14,10 @@ import Foundation
 import SwiftData
 import UniformTypeIdentifiers
 import os.log
+import CryptoKit
+#if os(iOS)
+import UIKit
+#endif
 
 // ExportFormat is defined in ExportManager
 
@@ -162,7 +166,7 @@ public final class BackupManager: ObservableObject, Sendable {
     private let conversationStore = ConversationStore.shared
     private let benchmarkStore = BenchmarkStore.shared
     private let settingsStore = SettingsStore.shared
-    private let keychainManager = KeychainManager.shared
+    private let keychainManager = Data.KeychainManager.shared
     private let exportManager = ExportManager.shared
     private let logger = Logger(subsystem: "com.jarvis.app", category: "BackupManager")
     
