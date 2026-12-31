@@ -1,227 +1,179 @@
-//
-//  JARVISAppIntents.swift
-//  JARVISApp
-//
-//  JARVIS App Intents — Siri, Shortcuts, and Spotlight integration.
-//  Enables:
-//   - "Hey Siri, ask JARVIS" voice commands
-//   - Shortcuts app actions
-//   - Spotlight search integration
-//   - Home Screen widgets (when implemented)
-//  Requires: App Intents framework, user permission for Siri.
-//  Available on free Personal Team (no paid developer account needed).
-//
-
 import Foundation
 import AppIntents
 
-// MARK: - JARVIS App Intents
+/// JARVIS App Intents for Siri and Shortcuts integration
+@MainActor
+final class JARVISIntentDonator: ObservableObject {
+    static let shared = JARVISIntentDonator()
 
-/// Intent: Capture a thought to JARVIS memory.
-/// Usage: "Hey Siri, capture a thought" or Shortcuts action.
-@available(iOS 16.0, *)
-@preconcurrency
-struct CaptureThoughtIntent: AppIntent {
-    static let title: LocalizedStringResource = "Capture Thought to JARVIS"
-    static let description = IntentDescription("Save a thought, idea, or insight to JARVIS persistent memory.")
+    private init() {}
 
-    @Parameter(title: "Thought", description: "The thought or idea to save.")
-    var thought: String
-
-    @Parameter(title: "Importance", description: "Importance level (0.0 to 2.0).", default: 1.0)
-    var importance: Double
-
-    @Parameter(title: "Source", description: "Where this thought came from.", default: "siri")
-    var source: String
-
-    public init() {}
-
-    public init(thought: String, importance: Double = 1.0, source: String = "siri") {
-        self.thought = thought
-        self.importance = importance
-        self.source = source
+    func donateAllIntents() {
+        donateIntent(JARVISStartVoiceIntent())
+        donateIntent(JARVISSendMessageIntent(message: "Hello JARVIS"))
+        donateIntent(JARVISSwitchModelIntent(model: "Qwen 3.5 3B"))
+        donateIntent(JARVISRunDiagnosticsIntent())
+        donateIntent(JARVISGetStatusIntent())
     }
 
-    public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        // Execute the CaptureThoughtTool via the tool manager
-        var input = ToolInput()
-        input.parameters["thought"] = AnyCodable(thought)
-        input.parameters["importance"] = AnyCodable(importance)
-        input.parameters["source"] = AnyCodable(source)
-
-        let result = await JARVISToolManager.shared.execute(
-            toolId: CaptureThoughtTool.toolId,
-            input: input
-        )
-
-        if result.success, let output = result.output {
-            let thoughtId = output.result["thoughtId"]?.value as? String ?? "unknown"
-            return .result(value: "Thought saved to JARVIS memory (ID: \(thoughtId))")
-        } else {
-            throw IntentError("Failed to save thought: \(result.error ?? "unknown error")")
+    private func donateIntent<Intent: AppIntent>(_ intent: Intent) {
+        Task {
+            try? await intent.donate()
         }
+    }
+
+    func donateVoiceSessionStarted() {
+        let intent = JARVISStartVoiceIntent()
+        Task { try? await intent.donate() }
+    }
+
+    func donateMessageSent(_ message: String) {
+        let intent = JARVISSendMessageIntent(message: message)
+        Task { try? await intent.donate() }
+    }
+
+    func donateModelSwitched(_ model: String) {
+        let intent = JARVISSwitchModelIntent(model: model)
+        Task { try? await intent.donate() }
+    }
+
+    func donateDiagnosticsRun() {
+        let intent = JARVISRunDiagnosticsIntent()
+        Task { try? await intent.donate() }
     }
 }
 
-/// Intent: Start a research mission on the JARVIS backend.
-/// Usage: "Hey Siri, start my JARVIS research mission"
-@available(iOS 16.0, *)
-@preconcurrency
-struct StartResearchMissionIntent: AppIntent {
-    static let title: LocalizedStringResource = "Start JARVIS Research Mission"
-    static let description = IntentDescription("Start a research mission on the JARVIS backend agent network.")
+// MARK: - App Intents
 
-    @Parameter(title: "Topic", description: "The research topic or question.")
-    var topic: String
+struct JARVISStartVoiceIntent: AppIntent {
+    static var title: LocalizedStringResource = "Start Voice Session"
+    static var description: IntentDescription = "Start a voice interaction session with JARVIS"
+    static var openAppWhenRun: Bool = true
 
-    @Parameter(title: "Priority", description: "Mission priority (P1=highest, P3=lowest).", default: "P2")
-    var priority: String
-
-    public init() {}
-
-    public init(topic: String, priority: String = "P2") {
-        self.topic = topic
-        self.priority = priority
-    }
-
-    public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        var input = ToolInput()
-        input.parameters["topic"] = AnyCodable(topic)
-        input.parameters["priority"] = AnyCodable(priority)
-        input.parameters["maxAgents"] = AnyCodable(3)
-
-        let result = await JARVISToolManager.shared.execute(
-            toolId: StartResearchMissionTool.toolId,
-            input: input
-        )
-
-        if result.success, let output = result.output {
-            let missionId = output.result["missionId"]?.value as? String ?? "unknown"
-            return .result(value: "Research mission started: \(missionId)")
-        } else {
-            throw IntentError("Failed to start mission: \(result.error ?? "unknown error")")
+    func perform() async throws -> some IntentResult {
+        await MainActor.run {
+            VoiceManager.shared.startListening { _ in }
         }
+        return .result()
     }
 }
 
-/// Intent: Check JARVIS status.
-/// Usage: "Hey Siri, what is JARVIS working on?"
-@available(iOS 16.0, *)
-@preconcurrency
-struct JARVISStatusIntent: AppIntent {
-    static let title: LocalizedStringResource = "JARVIS Status"
-    static let description = IntentDescription("Check JARVIS current status and active tasks.")
+struct JARVISSendMessageIntent: AppIntent {
+    static var title: LocalizedStringResource = "Send Message to JARVIS"
+    static var description: IntentDescription = "Send a text message to JARVIS"
+    static var openAppWhenRun: Bool = true
 
-    public init() {}
+    @Parameter(title: "Message", description: "The message to send")
+    var message: String
 
-    public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let modelLoaded = await MainActor.run { AppState.shared.inferenceManager.isModelLoaded }
-        let mcpConnected = await MainActor.run { AppState.shared.mcpConnected }
-        let online = await MainActor.run { AppState.shared.isOnline }
-        let activeConvo = await MainActor.run { AppState.shared.activeConversation }
+    init(message: String = "") {
+        self.message = message
+    }
 
-        var status = "JARVIS is "
-        status += online ? "online" : "offline"
-        status += ". Local model: \(modelLoaded ? "loaded" : "not loaded")"
-        status += ". MCP: \(mcpConnected ? "connected" : "disconnected")"
-        if let conv = activeConvo {
-            let convTitle = await MainActor.run { conv.title }
-            let convMessageCount = await MainActor.run { conv.messages.count }
-            status += ". Active conversation: \(convTitle) (\(convMessageCount) messages)"
-        }
+    func perform() async throws -> some IntentResult {
+        // Would send message via AppState
+        return .result()
+    }
+}
 
+struct JARVISSwitchModelIntent: AppIntent {
+    static var title: LocalizedStringResource = "Switch JARVIS Model"
+    static var description: IntentDescription = "Switch the active JARVIS model"
+    static var openAppWhenRun: Bool = true
+
+    @Parameter(title: "Model", description: "The model to switch to")
+    var model: String
+
+    init(model: String = "") {
+        self.model = model
+    }
+
+    func perform() async throws -> some IntentResult {
+        // Would switch model via AppState
+        return .result()
+    }
+}
+
+struct JARVISRunDiagnosticsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Run JARVIS Diagnostics"
+    static var description: IntentDescription = "Run system diagnostics on JARVIS"
+    static var openAppWhenRun: Bool = true
+
+    func perform() async throws -> some IntentResult {
+        // Would run diagnostics via AppState
+        return .result()
+    }
+}
+
+struct JARVISGetStatusIntent: AppIntent {
+    static var title: LocalizedStringResource = "Get JARVIS Status"
+    static var description: IntentDescription = "Get the current status of JARVIS"
+    static var openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult {
+        let status = "JARVIS is running. Model: \(AppState.shared.currentModel?.name ?? "None"). MCP: \(AppState.shared.mcpConnected ? "Connected" : "Disconnected")"
         return .result(value: status)
     }
 }
 
-/// Intent: Resume the last task.
-/// Usage: "Hey Siri, resume my last task"
-@available(iOS 16.0, *)
-@preconcurrency
-struct ResumeLastTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Resume Last JARVIS Task"
-    static let description = IntentDescription("Resume the most recent JARVIS task or conversation.")
+// MARK: - Widget Intents
 
-    public init() {}
+struct JARVISWidgetConfigurationIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "JARVIS Widget"
+    static var description: IntentDescription = "Configure the JARVIS widget"
 
-    public func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let conv = await MainActor.run {
-            AppState.shared.activeConversation ?? AppState.shared.conversations.first
-        }
-        if let conv = conv {
-            let convTitle = await MainActor.run { conv.title }
-            let convMessageCount = await MainActor.run { conv.messages.count }
-            return .result(value: "Resumed conversation: \(convTitle) with \(convMessageCount) messages")
-        } else {
-            return .result(value: "No active conversation. Start a new one with 'capture a thought'.")
-        }
+    @Parameter(title: "Widget Type", default: .status)
+    var widgetType: WidgetType
+
+    enum WidgetType: String, AppEnum {
+        case status = "Status"
+        case model = "Model"
+        case voice = "Voice"
+        case quickActions = "Quick Actions"
+
+        static var typeDisplayRepresentation: TypeDisplayRepresentation = "Widget Type"
+        static var caseDisplayRepresentations: [WidgetType: DisplayRepresentation] = [
+            .status: "Status",
+            .model: "Model Info",
+            .voice: "Voice Control",
+            .quickActions: "Quick Actions"
+        ]
     }
 }
 
-// MARK: - App Shortcuts
+// MARK: - Live Activity Intents
 
-/// Exposes core JARVIS actions directly in Siri and the Shortcuts app.
-struct JARVISAppShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: CaptureThoughtIntent(),
-            phrases: ["Capture a thought with \(.applicationName)"],
-            shortTitle: "Capture Thought",
-            systemImageName: "lightbulb"
-        )
-        AppShortcut(
-            intent: StartResearchMissionIntent(),
-            phrases: ["Start a research mission with \(.applicationName)"],
-            shortTitle: "Start Research",
-            systemImageName: "scope"
-        )
-        AppShortcut(
-            intent: JARVISStatusIntent(),
-            phrases: ["Check \(.applicationName) status"],
-            shortTitle: "JARVIS Status",
-            systemImageName: "waveform.path"
-        )
-        AppShortcut(
-            intent: ResumeLastTaskIntent(),
-            phrases: ["Resume my last task with \(.applicationName)"],
-            shortTitle: "Resume Task",
-            systemImageName: "arrow.clockwise"
-        )
-    }
+struct JARVISLiveActivityIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "JARVIS Live Activity"
+    static var description: IntentDescription = "Configure JARVIS Live Activity"
+
+    @Parameter(title: "Session ID")
+    var sessionId: String
 }
 
-// MARK: - App Intents Donation
+// MARK: - Control Intents
 
-/// Donate intents to the system so they appear in Siri and Shortcuts.
-@available(iOS 16.0, *)
-public final class JARVISIntentDonator: ObservableObject, Sendable {
-    public static let shared = JARVISIntentDonator()
+struct JARVISControlIntent: ControlWidgetIntent {
+    static var title: LocalizedStringResource = "JARVIS Control"
+    static var description: IntentDescription = "JARVIS Control Center widget"
 
-    private init() {}
+    @Parameter(title: "Action", default: .voice)
+    var action: ControlAction
 
-    /// Donate all available JARVIS intents to the system.
-    /// Call this on app launch to register intents with Siri/Shortcuts.
-    /// App Intents declared as `AppIntent` are auto-discovered by the system;
-    /// no manual INIntentDonationCenter donation is required (INIntent is
-    /// unavailable on modern iOS).
-    public func donateAllIntents() {
-        // Intents are auto-registered by the App Intents framework.
-    }
+    enum ControlAction: String, AppEnum {
+        case voice = "Voice Session"
+        case chat = "Quick Chat"
+        case model = "Switch Model"
+        case mcp = "Toggle MCP"
+        case diagnostics = "Run Diagnostics"
 
-    /// Donate a specific intent (e.g., when user completes a task in app).
-    /// App Intents are auto-discovered; no manual donation required.
-    public func donate(_ intent: some AppIntent) {
-        // Intents are auto-registered by the App Intents framework.
+        static var typeDisplayRepresentation: TypeDisplayRepresentation = "Control Action"
+        static var caseDisplayRepresentations: [ControlAction: DisplayRepresentation] = [
+            .voice: "Voice Session",
+            .chat: "Quick Chat",
+            .model: "Switch Model",
+            .mcp: "Toggle MCP",
+            .diagnostics: "Run Diagnostics"
+        ]
     }
 }
-
-// MARK: - Error
-
-struct IntentError: Error, LocalizedError {
-    let message: String
-    init(_ message: String) { self.message = message }
-    var errorDescription: String? { message }
-}
-
-// MARK: - AnyCodable re-export (ToolProtocol already defines this)
-// The ToolProtocol.AnyCodable is used by ToolInput/ToolOutput.

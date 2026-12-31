@@ -1,289 +1,115 @@
-//
-//  MemoryView.swift
-//  JARVISApp
-//
-//  MEMORY AND IDENTITY — Personal long-term memory, episodic events,
-//  semantic knowledge, preferences, goals, personality configuration,
-//  emotional-state representation, memory search and editing.
-//
-
 import SwiftUI
 
+/// Memory View - Conversation history and memory management
 struct MemoryView: View {
     @EnvironmentObject var appState: AppState
     @State private var searchText = ""
-    @State private var showingAddMemory = false
-    @State private var newMemoryText = ""
+    @State private var showingClearAlert = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // MARK: - Header
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Memory & Identity")
-                        .font(JARVISFont.display)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                    Text("Persistent personal memory and JARVIS identity")
-                        .font(JARVISFont.caption2)
-                        .foregroundColor(Color.jarvisTextSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.top, 10)
-
-                // MARK: - Identity Profile
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("JARVIS Identity")
-                        .font(JARVISFont.headline)
-                        .foregroundColor(Color.jarvisTextPrimary)
-
-                    HStack(spacing: 14) {
-                        IdentityTile(
-                            title: "Name",
-                            value: "JARVIS",
-                            subtitle: "Just A Rather Very Intelligent System",
-                            icon: "brain.fill",
-                            color: Color.jarvisCyan
-                        )
-                        IdentityTile(
-                            title: "Personality",
-                            value: "Helpful",
-                            subtitle: "Autonomous assistant",
-                            icon: "person.fill",
-                            color: Color.jarvisTeal
-                        )
-                        IdentityTile(
-                            title: "Voice",
-                            value: "Standard",
-                            subtitle: "AVFoundation synthesis",
-                            icon: "waveform",
-                            color: Color.jarvisCyan
-                        )
-                    }
-                }
-                .glassPanel(cornerRadius: 18)
-                .padding(.horizontal, 24)
-
-                // MARK: - Memory Categories
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Memory Store")
-                        .font(JARVISFont.headline)
-                        .foregroundColor(Color.jarvisTextPrimary)
-
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
-                        MemoryCategoryTile(
-                            title: "Conversations",
-                            count: appState.conversations.count,
-                            subtitle: "Episodic memory",
-                            icon: "bubble.left.and.bubble.right",
-                            color: Color.jarvisCyan
-                        )
-                        MemoryCategoryTile(
-                            title: "Messages",
-                            count: appState.memoryManager.allConversations.reduce(0) { $0 + $1.messages.count },
-                            subtitle: "Semantic memory",
-                            icon: "text.bubble",
-                            color: Color.jarvisTeal
-                        )
-                        MemoryCategoryTile(
-                            title: "Goals",
-                            count: 0,
-                            subtitle: "Active projects",
-                            icon: "target",
-                            color: Color.jarvisCyan
-                        )
-                        MemoryCategoryTile(
-                            title: "Preferences",
-                            count: 0,
-                            subtitle: "Learned settings",
-                            icon: "slider.horizontal.3",
-                            color: Color.jarvisTeal
-                        )
-                    }
-                }
-                .padding(.horizontal, 24)
-
-                // MARK: - Memory Search
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundColor(Color.jarvisTextTertiary)
-                        TextField("Search memory…", text: $searchText)
-                            .font(JARVISFont.body)
-                            .foregroundColor(Color.jarvisTextPrimary)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(Color.jarvisSurfaceElevated)
-                    .cornerRadius(14)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(Color.jarvisGlassBorder, lineWidth: 1)
-                    )
-                    .padding(.horizontal, 24)
-
-                    // Search results - real conversations filtered
-                    let filtered = appState.conversations.filter {
-                        searchText.isEmpty || $0.title.localizedCaseInsensitiveContains(searchText)
-                    }
-
-                    if !searchText.isEmpty && filtered.isEmpty {
-                        EmptyStateView(
-                            icon: "magnifyingglass",
-                            title: "No memories found",
-                            subtitle: "Try a different search term"
-                        )
-                        .padding(.horizontal, 24)
+        NavigationStack {
+            List {
+                Section("Conversations") {
+                    if appState.conversations.isEmpty {
+                        Text("No conversations yet")
+                            .foregroundColor(.secondary)
                     } else {
-                        LazyVStack(spacing: 10) {
-                            ForEach(filtered.prefix(10)) { conv in
-                                MemoryConversationRow(conversation: conv)
+                        ForEach(appState.conversations) { conversation in
+                            NavigationLink {
+                                ConversationDetailView(conversation: conversation)
+                            } label: {
+                                ConversationRow(conversation: conversation, isActive: appState.activeConversation?.id == conversation.id)
                             }
                         }
-                        .padding(.horizontal, 24)
-                    }
-                }
-
-                // MARK: - Add Memory
-                VStack(alignment: .leading, spacing: 12) {
-                    Button(action: { showingAddMemory = true }) {
-                        HStack {
-                            Image(systemName: "plus.circle.fill")
-                                .foregroundColor(Color.jarvisCyan)
-                            Text("Add Memory Entry")
-                                .font(JARVISFont.body)
-                                .foregroundColor(Color.jarvisCyan)
-                            Spacer()
+                        .onDelete { indexSet in
+                            for index in indexSet {
+                                appState.deleteConversation(appState.conversations[index])
+                            }
                         }
-                        .padding(16)
-                        .glassPanel(cornerRadius: 14)
                     }
-                    .buttonStyle(PlainButtonStyle())
-                    .padding(.horizontal, 24)
                 }
 
-                Spacer(minLength: 40)
+                Section("Actions") {
+                    Button("Clear All Conversations", role: .destructive) {
+                        showingClearAlert = true
+                    }
+                }
+            }
+            .navigationTitle("Memory")
+            .searchable(text: $searchText, prompt: "Search conversations")
+            .alert("Clear All Conversations?", isPresented: $showingClearAlert) {
+                Button("Cancel", role: .cancel) { }
+                Button("Clear", role: .destructive) {
+                    appState.memoryManager.clearAllMemory()
+                    appState.conversations.removeAll()
+                    appState.activeConversation = nil
+                }
+            } message: {
+                Text("This will permanently delete all conversation history. This action cannot be undone.")
             }
         }
-        .background(Color.jarvisBackground.ignoresSafeArea())
-        .alert("Add Memory", isPresented: $showingAddMemory) {
-            TextField("Memory text", text: $newMemoryText)
-            Button("Cancel", role: .cancel) { }
-            Button("Save") {
-                addMemory()
-            }
-        } message: {
-            Text("Enter a memory to store in JARVIS long-term memory")
-        }
-    }
-
-    private func addMemory() {
-        guard !newMemoryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let conv = appState.activeConversation else { return }
-
-        let memoryMsg = Message(text: "[Memory] \(newMemoryText)", isUser: true)
-        Task { @MainActor in
-            appState.memoryManager.addMessage(memoryMsg, to: conv)
-        }
-        newMemoryText = ""
     }
 }
 
-// MARK: - Identity Tile
-
-struct IdentityTile: View {
-    let title: String
-    let value: String
-    let subtitle: String
-    let icon: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: icon)
-                    .font(.system(size: 16))
-                    .foregroundColor(color)
-                Spacer()
-            }
-            Text(value)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundColor(Color.jarvisTextPrimary)
-            Text(subtitle)
-                .font(JARVISFont.caption2)
-                .foregroundColor(Color.jarvisTextSecondary)
-        }
-        .padding(14)
-        .glassPanel(cornerRadius: 14)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-// MARK: - Memory Category Tile
-
-struct MemoryCategoryTile: View {
-    let title: String
-    let count: Int
-    let subtitle: String
-    let icon: String
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: icon)
-                    .font(.system(size: 16))
-                    .foregroundColor(color)
-                Spacer()
-                Text("\(count)")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                    .foregroundColor(Color.jarvisTextPrimary)
-            }
-            Text(title)
-                .font(JARVISFont.headline)
-                .foregroundColor(Color.jarvisTextPrimary)
-            Text(subtitle)
-                .font(JARVISFont.caption2)
-                .foregroundColor(Color.jarvisTextSecondary)
-        }
-        .padding(14)
-        .glassPanel(cornerRadius: 14)
-        .frame(maxWidth: .infinity)
-    }
-}
-
-// MARK: - Memory Conversation Row
-
-struct MemoryConversationRow: View {
+struct ConversationRow: View {
     let conversation: Conversation
+    let isActive: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(Color.jarvisCyan.opacity(0.15))
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image(systemName: "bubble.fill")
-                        .font(.system(size: 16))
-                        .foregroundColor(Color.jarvisCyan)
-                )
-
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
                 Text(conversation.title)
-                    .font(JARVISFont.body)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                Text("\(conversation.messages.count) entries • \(conversation.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextSecondary)
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer()
+                if isActive {
+                    Text("Active")
+                        .font(.caption)
+                        .foregroundColor(.cyan)
+                }
             }
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12))
-                .foregroundColor(Color.jarvisTextTertiary)
+            Text(conversation.preview)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .lineLimit(2)
+            Text(conversation.updatedAt, style: .relative)
+                .font(.caption2)
+                .foregroundColor(.tertiary)
         }
-        .padding(12)
-        .glassPanel(cornerRadius: 12)
+        .padding(.vertical, 4)
+    }
+}
+
+struct ConversationDetailView: View {
+    let conversation: Conversation
+    @EnvironmentObject var appState: AppState
+
+    var body: some View {
+        List {
+            ForEach(conversation.messages) { message in
+                MessageRow(message: message)
+            }
+        }
+        .navigationTitle(conversation.title)
+    }
+}
+
+struct MessageRow: View {
+    let message: Message
+
+    var body: some View {
+        VStack(alignment: message.isUser ? .trailing : .leading, spacing: 4) {
+            Text(message.text)
+                .padding(12)
+                .background(message.isUser ? Color.blue : Color.gray.opacity(0.2))
+                .foregroundColor(message.isUser ? .white : .primary)
+                .cornerRadius(12)
+
+            Text(message.timestamp, style: .time)
+                .font(.caption2)
+                .foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: message.isUser ? .trailing : .leading)
+        .padding(.vertical, 2)
     }
 }

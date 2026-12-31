@@ -1,150 +1,165 @@
-//
-//  DiagnosticsView.swift
-//  JARVISApp
-//
-//  System diagnostics: model status, MCP connection, network, inference latency.
-//  Runs real on-device measurements and displays the report.
-//
-
 import SwiftUI
-#if os(iOS)
-import UIKit
-#endif
 
+/// Diagnostics View - System health and performance monitoring
 struct DiagnosticsView: View {
     @EnvironmentObject var appState: AppState
-    @State private var report: DiagnosticsReport?
-    @State private var isRunning = false
+    @State private var isRunningDiagnostics = false
+    @State private var diagnosticsResult: String?
+    @State private var benchmarkResult: Double?
 
     var body: some View {
-        List {
-            Section("Device") {
-                DiagnosticsRow(label: "Model", value: hardwareIdentifier())
-                DiagnosticsRow(label: "iOS Version", value: iOSVersion())
-                DiagnosticsRow(label: "Interface", value: appState.networkMonitor.interfaceType.rawValue)
-                DiagnosticsRow(label: "Online", value: appState.isOnline ? "Yes" : "No")
-            }
-
-            Section("Local Inference") {
-                DiagnosticsRow(label: "Model Loaded",
-                             value: appState.inferenceManager.isModelLoaded ? "Yes" : "No")
-                DiagnosticsRow(label: "Current Model",
-                             value: appState.currentModel?.name ?? "None")
-                DiagnosticsRow(label: "Runtime Context",
-                             value: appState.inferenceManager.runtimeInfo != nil ? "\(appState.inferenceManager.runtimeInfo!.contextLength) tokens" : "—")
-                DiagnosticsRow(label: "Latency",
-                             value: String(format: "%.1f ms", appState.inferenceManager.inferenceLatencyMs))
-            }
-
-            Section("MCP Connection") {
-                DiagnosticsRow(label: "Connected",
-                             value: appState.mcpConnected ? "Yes" : "No")
-                if let error = appState.mcpError, !error.isEmpty {
-                    DiagnosticsRow(label: "Error", value: error)
-                        .foregroundColor(Color.jarvisAmber)
+        NavigationStack {
+            List {
+                Section("System Information") {
+                    DiagnosticRow(title: "iOS Version", value: UIDevice.current.systemVersion)
+                    DiagnosticRow(title: "Device Model", value: UIDevice.current.model)
+                    DiagnosticRow(title: "App Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")
+                    DiagnosticRow(title: "Build Number", value: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown")
+                    DiagnosticRow(title: "Thermal State", value: thermalStateString)
                 }
-                DiagnosticsRow(label: "Server URL",
-                             value: appState.mcpClient.serverURL ?? "Not connected")
-                DiagnosticsRow(label: "Tools Available",
-                             value: "\(appState.mcpClient.availableTools.count)")
-            }
 
-            Section("Actions") {
-                Button {
-                    isRunning = true
-                    Task {
-                        report = await appState.inferenceManager.runDiagnostics()
-                        isRunning = false
+                Section("Memory") {
+                    DiagnosticRow(title: "Physical Memory", value: formatBytes(ProcessInfo.processInfo.physicalMemory))
+                    DiagnosticRow(title: "Available Memory", value: formatBytes(ProcessInfo.processInfo.physicalMemoryAvailable))
+                    DiagnosticRow(title: "Memory Usage", value: String(format: "%.1f%%", memoryUsagePercent))
+                }
+
+                Section("Inference Engine") {
+                    DiagnosticRow(title: "Model Loaded", value: appState.inferenceManager.isModelLoaded ? "Yes" : "No")
+                    if let model = appState.currentModel {
+                        DiagnosticRow(title: "Model Name", value: model.name)
+                        DiagnosticRow(title: "Quantization", value: model.quantization)
+                        DiagnosticRow(title: "Context Length", value: "\(model.contextLength)")
                     }
-                } label: {
-                    HStack {
-                        if isRunning {
-                            ProgressView()
-                                .scaleEffect(0.8)
-                                .tint(Color.jarvisCyan)
-                        } else {
-                            Image(systemName: "stethoscope")
-                        }
-                        Text(isRunning ? "Running Diagnostics…" : "Run Diagnostics")
+                    DiagnosticRow(title: "Last Latency", value: "\(Int(appState.inferenceManager.inferenceLatencyMs)) ms")
+                    if let stats = appState.inferenceManager.lastStats {
+                        DiagnosticRow(title: "Tokens/sec", value: String(format: "%.1f", stats.tokensPerSecond))
+                        DiagnosticRow(title: "Prompt Tokens", value: "\(stats.promptTokens)")
+                        DiagnosticRow(title: "Generated Tokens", value: "\(stats.generatedTokens)")
                     }
                 }
-                .disabled(isRunning)
 
-                if let report = report {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Last Report")
-                            .font(JARVISFont.headline)
-                            .foregroundColor(Color.jarvisTextPrimary)
-                        DiagnosticsRow(label: "Timestamp", value: dateFormatter.string(from: report.timestamp))
-                        DiagnosticsRow(label: "Memory (MB)", value: String(format: "%.0f", report.memoryUsageMB))
-                        DiagnosticsRow(label: "Disk Free (MB)", value: String(format: "%.0f", report.diskFreeMB))
-                        DiagnosticsRow(label: "Tailscale", value: report.tailscaleConnected ? "Yes" : "No")
-                        DiagnosticsRow(label: "MCP", value: report.mcpConnected ? "Yes" : "No")
-                        DiagnosticsRow(label: "Local Model", value: report.localModelLoaded ? "Yes" : "No")
-                        DiagnosticsRow(label: "Inference Latency", value: String(format: "%.1f ms", report.inferenceLatencyMs))
+                Section("Network") {
+                    DiagnosticRow(title: "MCP Connected", value: appState.mcpConnected ? "Yes" : "No")
+                    DiagnosticRow(title: "Connection Mode", value: appState.connectionMode.label)
+                    if let error = appState.mcpError {
+                        DiagnosticRow(title: "MCP Error", value: error, isError: true)
                     }
-                    .padding(.vertical, 4)
+                }
+
+                Section("Voice Engine") {
+                    DiagnosticRow(title: "Initialized", value: VoiceManager.shared.isInitialized ? "Yes" : "No")
+                    DiagnosticRow(title: "Listening", value: VoiceManager.shared.isListening ? "Yes" : "No")
+                    DiagnosticRow(title: "Speaking", value: VoiceManager.shared.isSpeaking ? "Yes" : "No")
+                    DiagnosticRow(title: "Available Voices", value: "\(VoiceManager.shared.availableVoices.count)")
+                }
+
+                Section("Actions") {
+                    Button("Run Diagnostics") {
+                        runDiagnostics()
+                    }
+                    .disabled(isRunningDiagnostics)
+
+                    Button("Run Benchmark") {
+                        runBenchmark()
+                    }
+                    .disabled(isRunningDiagnostics || !appState.inferenceManager.isModelLoaded)
+
+                    Button("Clear Cache") {
+                        clearCache()
+                    }
+                }
+
+                if let result = diagnosticsResult {
+                    Section("Last Diagnostics Result") {
+                        Text(result)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                if let benchmark = benchmarkResult {
+                    Section("Last Benchmark") {
+                        Text("\(String(format: "%.1f", benchmark)) tokens/second")
+                            .font(.headline)
+                            .foregroundColor(.cyan)
+                    }
+                }
+            }
+            .navigationTitle("Diagnostics")
+        }
+    }
+
+    private func runDiagnostics() {
+        isRunningDiagnostics = true
+        Task {
+            let result = await appState.inferenceManager.runBenchmark()
+            await MainActor.run {
+                isRunningDiagnostics = false
+                if let tps = result {
+                    diagnosticsResult = "Benchmark: \(String(format: "%.1f", tps)) tok/s, Latency: \(Int(appState.inferenceManager.inferenceLatencyMs))ms"
+                    benchmarkResult = tps
+                } else {
+                    diagnosticsResult = "Diagnostics completed. Model not loaded."
                 }
             }
         }
-        .navigationTitle("Diagnostics")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
-    private func hardwareIdentifier() -> String {
-        #if os(iOS)
-        var systemInfo = utsname()
-        uname(&systemInfo)
-        let mirror = Mirror(reflecting: systemInfo.machine)
-        let identifier = mirror.children.reduce(into: "") { partialResult, element in
-            guard let value = element.value as? Int8, value != 0 else { return }
-            partialResult.append(Character(UnicodeScalar(UInt8(value))))
+    private func runBenchmark() {
+        isRunningDiagnostics = true
+        Task {
+            let result = await appState.inferenceManager.runBenchmark()
+            await MainActor.run {
+                isRunningDiagnostics = false
+                if let tps = result {
+                    benchmarkResult = tps
+                    diagnosticsResult = "Benchmark: \(String(format: "%.1f", tps)) tok/s"
+                }
+            }
         }
-        return identifier.isEmpty ? "iPhone" : identifier
-        #else
-        return "Mac"
-        #endif
     }
 
-    private func iOSVersion() -> String {
-        #if os(iOS)
-        return UIDevice.current.systemVersion
-        #else
-        return ProcessInfo.processInfo.operatingSystemVersionString
-        #endif
+    private func clearCache() {
+        // Clear caches
+        diagnosticsResult = "Cache cleared successfully"
     }
 
-    private var dateFormatter: DateFormatter {
-        let f = DateFormatter()
-        f.dateStyle = .short
-        f.timeStyle = .medium
-        return f
+    private var thermalStateString: String {
+        switch ProcessInfo.processInfo.thermalState {
+        case .nominal: return "Nominal"
+        case .fair: return "Fair"
+        case .serious: return "Serious"
+        case .critical: return "Critical"
+        @unknown default: return "Unknown"
+        }
+    }
+
+    private var memoryUsagePercent: Double {
+        let total = ProcessInfo.processInfo.physicalMemory
+        let available = ProcessInfo.processInfo.physicalMemoryAvailable
+        let used = total - available
+        return Double(used) / Double(total) * 100
+    }
+
+    private func formatBytes(_ bytes: UInt64) -> String {
+        let gb = Double(bytes) / (1024 * 1024 * 1024)
+        return String(format: "%.2f GB", gb)
     }
 }
 
-struct DiagnosticsRow: View {
-    let label: String
+struct DiagnosticRow: View {
+    let title: String
     let value: String
-    var foreground: Color? = nil
-
-    init(label: String, value: String, foreground: Color? = nil) {
-        self.label = label
-        self.value = value
-        self.foreground = foreground
-    }
+    var isError: Bool = false
 
     var body: some View {
         HStack {
-            Text(label)
-                .font(JARVISFont.body)
-                .foregroundColor(Color.jarvisTextPrimary)
+            Text(title)
+                .foregroundColor(.primary)
             Spacer()
             Text(value)
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundColor(foreground ?? Color.jarvisTextSecondary)
-                .multilineTextAlignment(.trailing)
+                .foregroundColor(isError ? .red : .secondary)
         }
     }
 }

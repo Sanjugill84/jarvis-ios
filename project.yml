@@ -58,6 +58,237 @@ targets:
         com.apple.developer.associated-domains: true
         com.apple.developer.ubiquity-container-identifiers: true
         com.apple.developer.ubiquity-kvstore-identifier: true
+        # Voice capabilities
+        com.apple.developer.speech-recognition: true
+        # Background modes
+        com.apple.developer.background-modes: true
+        # Network
+        com.apple.developer.networking.multicast: true
+        # App Intents
+        com.apple.developer.siri: true
+        # Widgets
+        com.apple.developer.widgets: true
+        # Live Activities
+        com.apple.developer.live-activities: true
+        # Controls
+        com.apple.developer.controls: true
+
+  # Voice Target - WhisperKit, Kokoro, Phonon
+  JARVISVoice:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Voice
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+        ENABLE_BITCODE: NO
+        OTHER_LDFLAGS: -framework AVFoundation -framework Speech -framework CoreML -framework Accelerate
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # FoundationModels Target - iOS 26+ on-device LLM
+  JARVISFoundationModels:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Inference/FoundationModels
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+        ENABLE_BITCODE: NO
+        OTHER_SWIFT_FLAGS: -D FOUNDATION_MODELS_AVAILABLE
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # Identity Framework
+  JARVISIdentity:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Identity
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # Inference Framework
+  JARVISInference:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Inference
+    dependencies:
+      - target: JARVISApp
+      - package: llama-swift
+        product: LlamaSwift
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+        ENABLE_BITCODE: NO
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # Models Framework
+  JARVISModels:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Models
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # Chat Views Framework
+  JARVISChatViews:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Views/Chat
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # Voice Views Framework
+  JARVISVoiceViews:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Views/Voice
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # System AppIntents Framework
+  JARVISAppIntentsFramework:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/System/AppIntents
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # System Widgets Framework
+  JARVISWidgets:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/System/Widgets
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # System Live Activities Framework
+  JARVISLiveActivities:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/System/LiveActivities
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # System Control Center Framework
+  JARVISControlCenter:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/System/ControlCenter
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # System Shortcuts Framework
+  JARVISShortcuts:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/System/Shortcuts
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # Settings Framework
+  JARVISSettings:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Settings
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
+
+  # Data Framework (SwiftData)
+  JARVISData:
+    type: framework
+    platform: iOS
+    sources:
+      - path: JARVISApp/Sources/Data
+    dependencies:
+      - target: JARVISApp
+    settings:
+      base:
+        SWIFT_VERSION: 6.0
+        IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    entitlements:
+      path: JARVISApp/JARVISApp.entitlements
 
   JARVISWidgetExtension:
     type: app-extension
@@ -66,6 +297,7 @@ targets:
       - path: JARVISApp/Widgets/JARVISWidgetExtension
     dependencies:
       - target: JARVISApp
+      - target: JARVISWidgets
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: JARVISApp/Widgets/JARVISWidgetExtension/Info.plist
@@ -84,6 +316,7 @@ targets:
       - path: JARVISApp/AppIntents/JARVISAppIntentsExtension
     dependencies:
       - target: JARVISApp
+      - target: JARVISAppIntentsFramework
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: JARVISApp/AppIntents/JARVISAppIntentsExtension/Info.plist
@@ -102,6 +335,7 @@ targets:
       - path: JARVISApp/LiveActivities/JARVISLiveActivityExtension
     dependencies:
       - target: JARVISApp
+      - target: JARVISLiveActivities
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: JARVISApp/LiveActivities/JARVISLiveActivityExtension/Info.plist

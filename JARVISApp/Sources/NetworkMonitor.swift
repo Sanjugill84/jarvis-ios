@@ -1,42 +1,28 @@
 import Foundation
 import Network
+import Combine
 
-/// Network connectivity monitoring (Tailscale, LAN, WiFi).
+/// Network monitor for connectivity status
 @MainActor
 final class NetworkMonitor: ObservableObject {
     static let shared = NetworkMonitor()
 
     @Published var isConnected = false
-    @Published var interfaceType: InterfaceType = .unknown
+    @Published var connectionType: ConnectionType = .unknown
+    @Published var isExpensive = false
+    @Published var isConstrained = false
 
     private let monitor = NWPathMonitor()
-    private let queue = DispatchQueue(label: "com.jarvis.network")
+    private let queue = DispatchQueue(label: "NetworkMonitor")
 
-    enum InterfaceType: String {
-        case wifi = "WiFi"
-        case cellular = "Cellular"
-        case wired = "Ethernet"
-        case vpn = "VPN/Tailscale"
-        case unknown = "Unknown"
+    private init() {
+        startMonitoring()
     }
-
-    private init() {}
 
     func startMonitoring() {
         monitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in
-                self?.isConnected = path.status == .satisfied
-                if path.usesInterfaceType(.wifi) {
-                    self?.interfaceType = .wifi
-                } else if path.usesInterfaceType(.cellular) {
-                    self?.interfaceType = .cellular
-                } else if path.usesInterfaceType(.wiredEthernet) {
-                    self?.interfaceType = .wired
-                } else if path.usesInterfaceType(.loopback) {
-                    self?.interfaceType = .unknown
-                } else {
-                    self?.interfaceType = .vpn
-                }
+                self?.updatePath(path)
             }
         }
         monitor.start(queue: queue)
@@ -45,4 +31,32 @@ final class NetworkMonitor: ObservableObject {
     func stopMonitoring() {
         monitor.cancel()
     }
+
+    private func updatePath(_ path: NWPath) {
+        isConnected = path.status == .satisfied
+
+        if path.usesInterfaceType(.wifi) {
+            connectionType = .wifi
+        } else if path.usesInterfaceType(.cellular) {
+            connectionType = .cellular
+        } else if path.usesInterfaceType(.wiredEthernet) {
+            connectionType = .ethernet
+        } else {
+            connectionType = .unknown
+        }
+
+        isExpensive = path.isExpensive
+        isConstrained = path.isConstrained
+    }
+
+    deinit {
+        monitor.cancel()
+    }
+}
+
+enum ConnectionType: String {
+    case wifi = "WiFi"
+    case cellular = "Cellular"
+    case ethernet = "Ethernet"
+    case unknown = "Unknown"
 }

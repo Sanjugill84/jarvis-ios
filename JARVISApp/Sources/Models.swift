@@ -1,165 +1,203 @@
 import Foundation
 
-/// A chat message in a conversation.
-final class Message: Codable, Identifiable, @unchecked Sendable {
-    // @unchecked Sendable: Message is only ever accessed through MemoryManager,
-    // which is @MainActor, so all reads/writes are serialized on the Main Actor.
-    var id: UUID
-    var text: String
-    var isUser: Bool
-    var timestamp: Date
-    var modelUsed: String?
-    var tokensIn: Int?
-    var tokensOut: Int?
-    var latencyMs: Double?
+/// Core model types for JARVIS
+struct Models {
 
-    init(text: String, isUser: Bool, modelUsed: String? = nil,
-         tokensIn: Int? = nil, tokensOut: Int? = nil, latencyMs: Double? = nil) {
-        self.id = UUID()
-        self.text = text
-        self.isUser = isUser
-        self.timestamp = Date()
-        self.modelUsed = modelUsed
-        self.tokensIn = tokensIn
-        self.tokensOut = tokensOut
-        self.latencyMs = latencyMs
-    }
-}
-
-/// A conversation containing messages.
-final class Conversation: Codable, Identifiable, @unchecked Sendable {
-    // @unchecked Sendable: Conversation is only ever accessed through MemoryManager,
-    // which is @MainActor, so all reads/writes are serialized on the Main Actor.
-    var id: UUID
-    var title: String
-    var createdAt: Date
-    var updatedAt: Date
-    var messages: [Message] = []
-    var systemPrompt: String?
-    var connectionMode: String?
-    var modelId: String?
-
-    init(title: String, systemPrompt: String? = nil,
-         connectionMode: String? = nil, modelId: String? = nil) {
-        self.id = UUID()
-        self.title = title
-        self.createdAt = Date()
-        self.updatedAt = Date()
-        self.systemPrompt = systemPrompt
-        self.connectionMode = connectionMode
-        self.modelId = modelId
-    }
-}
-
-/// Information about an available AI model.
-struct ModelInfo: Identifiable, Codable, Equatable, Sendable {
-    let id: String
-    let name: String
-    let format: ModelFormat
-    let sizeMB: Double
-    var isLocal: Bool
-    var isLoaded: Bool
-    var localURL: URL?
-    var downloadURL: String?
-    var contextLength: Int
-    var supportsVision: Bool
-    var supportsTools: Bool
-
-    enum ModelFormat: String, Codable, CaseIterable {
-        case gguf = "gguf"
-        case mlx = "mlx"
-        case safetensors = "safetensors"
-        case remote = "remote"
-    }
-}
-
-/// Inference result from a model.
-struct InferenceResult {
-    let text: String
-    let isStreaming: Bool
-    let isComplete: Bool
-    let tokensIn: Int?
-    let tokensOut: Int?
-    let latencyMs: Double?
-    let error: String?
-}
-
-/// MCP tool definition.
-struct MCPTool: Identifiable, Codable {
-    let id: String
-    let name: String
-    let description: String
-    let inputSchema: [String: AnyCodable]
-}
-
-/// MCP tool call result.
-struct MCPToolResult: Codable {
-    let toolName: String
-    let success: Bool
-    let output: String?
-    let error: String?
-}
-
-// MARK: - Type erasure for Codable dictionaries
-
-public struct AnyCodable: Codable, @unchecked Sendable {
-    // @unchecked Sendable: AnyCodable wraps arbitrary JSON-decodable values
-    // (String, Int, Double, Bool, NSNull, [AnyCodable], [String: AnyCodable]) which
-    // are inherently Sendable; the type erasure over `Any` prevents automatic conformance.
-    public let value: Any
-
-    public init(_ value: Any) {
-        self.value = value
+    /// Model capability flags
+    struct Capabilities: OptionSet, Codable {
+        let rawValue: Int
+        
+        static let chat = Capabilities(rawValue: 1 << 0)
+        static let completion = Capabilities(rawValue: 1 << 1)
+        static let toolUse = Capabilities(rawValue: 1 << 2)
+        static let vision = Capabilities(rawValue: 1 << 3)
+        static let embedding = Capabilities(rawValue: 1 << 4)
+        static let reasoning = Capabilities(rawValue: 1 << 5)
+        static let coding = Capabilities(rawValue: 1 << 6)
+        static let multimodal = Capabilities(rawValue: 1 << 7)
     }
 
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if container.decodeNil() {
-            self.value = NSNull()
-        } else if let bool = try? container.decode(Bool.self) {
-            self.value = bool
-        } else if let int = try? container.decode(Int.self) {
-            self.value = int
-        } else if let double = try? container.decode(Double.self) {
-            self.value = double
-        } else if let str = try? container.decode(String.self) {
-            self.value = str
-        } else if let array = try? container.decode([AnyCodable].self) {
-            self.value = array.map { $0.value }
-        } else if let dictionary = try? container.decode([String: AnyCodable].self) {
-            self.value = dictionary.mapValues { $0.value }
-        } else {
-            throw DecodingError.dataCorruptedError(
-                in: container,
-                debugDescription: "AnyCodable: unsupported JSON value"
-            )
+    /// Model quantization types
+    enum Quantization: String, Codable, CaseIterable {
+        case q2K = "Q2_K"
+        case q3KM = "Q3_K_M"
+        case q4KM = "Q4_K_M"
+        case q5KM = "Q5_K_M"
+        case q6K = "Q6_K"
+        case q8_0 = "Q8_0"
+        case iq1S = "IQ1_S"
+        case iq2XS = "IQ2_XS"
+        case iq3XS = "IQ3_XS"
+        case iq4XS = "IQ4_XS"
+        
+        var description: String {
+            switch self {
+            case .q2K: return "Smallest, lowest quality"
+            case .q3KM: return "Small, low quality"
+            case .q4KM: return "Balanced (recommended)"
+            case .q5KM: return "Higher quality"
+            case .q6K: return "High quality"
+            case .q8_0: return "Maximum quality, large"
+            case .iq1S: return "Experimental, very small"
+            case .iq2XS: return "Experimental, small"
+            case .iq3XS: return "Experimental, medium-small"
+            case .iq4XS: return "Efficient, good quality"
+            }
+        }
+        
+        var approxBitsPerWeight: Double {
+            switch self {
+            case .q2K: return 2.0
+            case .q3KM: return 3.0
+            case .q4KM: return 4.0
+            case .q5KM: return 5.0
+            case .q6K: return 6.0
+            case .q8_0: return 8.0
+            case .iq1S: return 1.5
+            case .iq2XS: return 2.5
+            case .iq3XS: return 3.5
+            case .iq4XS: return 4.5
+            }
         }
     }
 
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        if value is NSNull {
-            try container.encodeNil()
-        } else if let bool = value as? Bool {
-            try container.encode(bool)
-        } else if let int = value as? Int {
-            try container.encode(int)
-        } else if let double = value as? Double {
-            try container.encode(double)
-        } else if let str = value as? String {
-            try container.encode(str)
-        } else if let codable = value as? AnyCodable {
-            try container.encode(codable)
-        } else if let array = value as? [AnyCodable] {
-            try container.encode(array)
-        } else if let array = value as? [Any] {
-            try container.encode(array.map { AnyCodable($0) })
-        } else if let dictionary = value as? [String: AnyCodable] {
-            try container.encode(dictionary)
-        } else if let dictionary = value as? [String: Any] {
-            try container.encode(dictionary.mapValues { AnyCodable($0) })
-        } else {
-            try container.encode(String(describing: value))
+    /// Model architecture families
+    enum Architecture: String, Codable, CaseIterable {
+        case llama = "Llama"
+        case qwen = "Qwen"
+        case phi = "Phi"
+        case gemma = "Gemma"
+        case mistral = "Mistral"
+        case mixtral = "Mixtral"
+        case deepseek = "DeepSeek"
+        case yi = "Yi"
+        case unknown = "Unknown"
+    }
+
+    /// Model size categories
+    enum SizeCategory: String, Codable, CaseIterable {
+        case tiny = "Tiny (<1B)"
+        case small = "Small (1-3B)"
+        case medium = "Medium (3-7B)"
+        case large = "Large (7-14B)"
+        case xlarge = "XLarge (14B+)"
+        
+        static func fromParameterCount(_ params: UInt64) -> SizeCategory {
+            switch params {
+            case ..<1_000_000_000: return .tiny
+            case 1_000_000_000..<3_000_000_000: return .small
+            case 3_000_000_000..<7_000_000_000: return .medium
+            case 7_000_000_000..<14_000_000_000: return .large
+            default: return .xlarge
+            }
         }
+    }
+
+    /// Model source
+    enum Source: String, Codable {
+        case local = "Local"
+        case remote = "Remote"
+        case huggingFace = "Hugging Face"
+        case custom = "Custom"
+    }
+
+    /// Model format
+    enum Format: String, Codable, CaseIterable {
+        case gguf = "GGUF"
+        case mlx = "MLX"
+        case coreml = "CoreML"
+        case pytorch = "PyTorch"
+        case safetensors = "SafeTensors"
+        case onnx = "ONNX"
+    }
+}
+
+// MARK: - Model Specification
+
+struct ModelSpec: Codable, Hashable {
+    let id: String
+    let name: String
+    let architecture: Models.Architecture
+    let parameterCount: UInt64
+    let quantization: Models.Quantization
+    let format: Models.Format
+    let contextLength: Int
+    let capabilities: Models.Capabilities
+    let source: Models.Source
+    let license: String
+    let repo: String?
+    let sha256: String?
+    let tags: [String]
+    
+    var sizeCategory: Models.SizeCategory {
+        Models.SizeCategory.fromParameterCount(parameterCount)
+    }
+    
+    var estimatedSizeGB: Double {
+        let bitsPerWeight = quantization.approxBitsPerWeight
+        let bytes = Double(parameterCount) * bitsPerWeight / 8.0
+        return bytes / (1024 * 1024 * 1024)
+    }
+    
+    var estimatedRAMGB: Double {
+        estimatedSizeGB * 1.3 // Context + KV cache overhead
+    }
+}
+
+// MARK: - Model Comparison
+
+struct ModelComparison {
+    let models: [ModelSpec]
+    
+    var bestForSpeed: ModelSpec? {
+        models.min { $0.estimatedSizeGB < $1.estimatedSizeGB }
+    }
+    
+    var bestForQuality: ModelSpec? {
+        models.max { $0.quantization.approxBitsPerWeight < $1.quantization.approxBitsPerWeight }
+    }
+    
+    var bestBalanced: ModelSpec? {
+        models.min { lhs, rhs in
+            let lhsScore = lhs.estimatedSizeGB * (10 - lhs.quantization.approxBitsPerWeight)
+            let rhsScore = rhs.estimatedSizeGB * (10 - rhs.quantization.approxBitsPerWeight)
+            return lhsScore < rhsScore
+        }
+    }
+    
+    func comparisonTable() -> [(String, [String])] {
+        var rows: [(String, [String])] = []
+        
+        rows.append(("Name", models.map { $0.name }))
+        rows.append(("Architecture", models.map { $0.architecture.rawValue }))
+        rows.append(("Parameters", models.map { formatParams($0.parameterCount) }))
+        rows.append(("Quantization", models.map { $0.quantization.rawValue }))
+        rows.append(("Context", models.map { "\($0.contextLength)" }))
+        rows.append(("Est. Size", models.map { String(format: "%.2f GB", $0.estimatedSizeGB) }))
+        rows.append(("Est. RAM", models.map { String(format: "%.2f GB", $0.estimatedRAMGB) }))
+        rows.append(("Capabilities", models.map { formatCapabilities($0.capabilities) }))
+        rows.append(("Source", models.map { $0.source.rawValue }))
+        
+        return rows
+    }
+    
+    private func formatParams(_ params: UInt64) -> String {
+        if params >= 1_000_000_000 {
+            return String(format: "%.2fB", Double(params) / 1_000_000_000)
+        }
+        return "\(params)"
+    }
+    
+    private func formatCapabilities(_ caps: Models.Capabilities) -> String {
+        var result: [String] = []
+        if caps.contains(.chat) { result.append("Chat") }
+        if caps.contains(.completion) { result.append("Completion") }
+        if caps.contains(.toolUse) { result.append("Tools") }
+        if caps.contains(.vision) { result.append("Vision") }
+        if caps.contains(.embedding) { result.append("Embeddings") }
+        if caps.contains(.reasoning) { result.append("Reasoning") }
+        if caps.contains(.coding) { result.append("Coding") }
+        if caps.contains(.multimodal) { result.append("Multimodal") }
+        return result.joined(separator: ", ")
     }
 }

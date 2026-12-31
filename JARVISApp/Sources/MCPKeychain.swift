@@ -1,64 +1,75 @@
 import Foundation
 import Security
 
-/// Secure keychain-backed storage for the MCP authentication token.
-/// The token is stored in the iOS Keychain (kSecClassGenericPassword) and
-/// never written to disk in plain text.
+/// Secure keychain storage for MCP tokens and credentials
 enum MCPKeychain {
-    private static let service = "com.sanju.jarvis.agi.mcp"
-    private static let account = "mcpAuthToken"
+    private static let service = "com.sanju.jarvis.agi"
+    private static let tokenAccount = "mcp-token"
+    private static let refreshTokenAccount = "mcp-refresh-token"
 
-    /// Store the MCP auth token in the Keychain.
-    static func store(_ token: String) -> Bool {
-        guard let tokenData = token.data(using: .utf8) else { return false }
-
-        // Delete any existing item first
-        SecItemDelete([
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-        ] as CFDictionary)
-
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-            kSecValueData: tokenData,
-            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-        ]
-
-        let status = SecItemAdd(query as CFDictionary, nil)
-        return status == errSecSuccess
+    static func save(token: String) {
+        saveString(token, forAccount: tokenAccount)
     }
 
-    /// Retrieve the MCP auth token from the Keychain.
     static func load() -> String? {
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-            kSecReturnData: true,
-            kSecMatchLimit: kSecMatchLimitOne,
+        loadString(forAccount: tokenAccount)
+    }
+
+    static func saveRefreshToken(_ token: String) {
+        saveString(token, forAccount: refreshTokenAccount)
+    }
+
+    static func loadRefreshToken() -> String? {
+        loadString(forAccount: refreshTokenAccount)
+    }
+
+    static func clear() {
+        delete(forAccount: tokenAccount)
+        delete(forAccount: refreshTokenAccount)
+    }
+
+    private static func saveString(_ string: String, forAccount account: String) {
+        guard let data = string.data(using: .utf8) else { return }
+        
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
         ]
+        
+        SecItemDelete(query as CFDictionary)
+        SecItemAdd(query as CFDictionary, nil)
+    }
 
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-
+    private static func loadString(forAccount account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        
         guard status == errSecSuccess,
-              let data = item as? Data,
-              let token = String(data: data, encoding: .utf8) else {
+              let data = result as? Data,
+              let string = String(data: data, encoding: .utf8) else {
             return nil
         }
-        return token
+        
+        return string
     }
 
-    /// Delete the MCP auth token from the Keychain.
-    static func delete() -> Bool {
-        let status = SecItemDelete([
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: account,
-        ] as CFDictionary)
-        return status == errSecSuccess || status == errSecItemNotFound
+    private static func delete(forAccount account: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
     }
 }

@@ -1,219 +1,219 @@
+import Foundation
 import SwiftUI
-import Combine
 
-/// Central application state coordinating all managers.
+/// Central app state coordinator
 @MainActor
 final class AppState: ObservableObject {
     static let shared = AppState()
 
+    // Core State
     @Published var isInitialized = false
-    @Published var isOnline = false
-    @Published var connectionMode: ConnectionMode = .local
-    @Published var currentModel: ModelInfo?
-    @Published var availableModels: [ModelInfo] = []
     @Published var activeConversation: Conversation?
     @Published var conversations: [Conversation] = []
+    @Published var currentModel: LoadedModel?
+    @Published var connectionMode: ConnectionMode = .local
     @Published var mcpConnected = false
     @Published var mcpError: String?
+
+    // Feature Flags
     @Published var voiceEnabled = true
-    @Published var diagnostics: DiagnosticsReport?
+    @Published var autoConnectMCP = true
 
-    let inferenceManager = InferenceManager.shared
-    let mcpClient = MCPClient.shared
-    let voiceManager = VoiceManager.shared
-    let memoryManager = MemoryManager.shared
-    let modelManager = ModelManager.shared
-    let networkMonitor = NetworkMonitor.shared
-
-    private var cancellables = Set<AnyCancellable>()
+    // Managers (set via environment objects)
+    var voiceManager: VoiceManager?
+    var memoryManager: MemoryManager?
+    var modelManager: ModelManager?
+    var inferenceManager: InferenceManager?
+    var mcpClient: MCPClient?
 
     private init() {}
 
     func initialize() {
-        guard !isInitialized else { return }
-
-        // Restore conversations from persistent memory
-        memoryManager.loadIntoCache()
-        conversations = memoryManager.allConversations
-
-        // Load available models and the selected model
-        availableModels = modelManager.availableModels
-        currentModel = modelManager.selectedModel
-
-        // Set up network monitoring
-        networkMonitor.startMonitoring()
-        networkMonitor.$isConnected
-            .receive(on: RunLoop.main)
-            .assign(to: \.isOnline, on: self)
-            .store(in: &cancellables)
-
-        // MCP client connection state
-        mcpClient.$isConnected
-            .receive(on: RunLoop.main)
-            .assign(to: \.mcpConnected, on: self)
-            .store(in: &cancellables)
-
-        mcpClient.$lastError
-            .receive(on: RunLoop.main)
-            .assign(to: \.mcpError, on: self)
-            .store(in: &cancellables)
-
-        // Forward nested manager updates so views observing AppState stay fresh.
-        inferenceManager.objectWillChange
-            .sink { [weak self] _ in
-                Task { @MainActor [weak self] in self?.objectWillChange.send() }
-            }
-            .store(in: &cancellables)
-        modelManager.objectWillChange
-            .sink { [weak self] _ in
-                Task { @MainActor [weak self] in self?.objectWillChange.send() }
-            }
-            .store(in: &cancellables)
-        mcpClient.objectWillChange
-            .sink { [weak self] _ in
-                Task { @MainActor [weak self] in self?.objectWillChange.send() }
-            }
-            .store(in: &cancellables)
-        voiceManager.objectWillChange
-            .sink { [weak self] _ in
-                Task { @MainActor [weak self] in self?.objectWillChange.send() }
-            }
-            .store(in: &cancellables)
-
-        // React to model downloads, imports, deletions, and manual selection.
-        modelManager.$availableModels
-            .dropFirst()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] models in
-                Task { @MainActor [weak self] in
-                    self?.availableModels = models
-                }
-            }
-            .store(in: &cancellables)
-
-        modelManager.$selectedModel
-            .dropFirst()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] model in
-                Task { @MainActor [weak self] in
-                    self?.handleSelectedModel(model)
-                }
-            }
-            .store(in: &cancellables)
-
+        loadConversations()
         isInitialized = true
-
-        // Auto-load the selected model on launch if enabled.
-        if let selected = modelManager.selectedModel, InferenceSettings.shared.autoLoadOnLaunch {
-            Task {
-                await inferenceManager.loadModel(selected)
-            }
-        }
     }
 
-    private func handleSelectedModel(_ model: ModelInfo?) {
-        availableModels = modelManager.availableModels
-        guard let model else {
-            currentModel = nil
-            return
-        }
+    // MARK: - Conversation Management
 
-        let previousID = inferenceManager.currentModel?.id
-        currentModel = model
-
-        if previousID == model.id {
-            // Same model selected again: only retry if it is not loaded and not loading.
-            if inferenceManager.isLoading || inferenceManager.isModelLoaded {
-                return
-            }
-        } else {
-            inferenceManager.cancelCurrentGeneration()
-        }
-
-        Task {
-            await inferenceManager.loadModel(model)
-        }
+    func startNewConversation(systemPrompt: String? = nil, modelId: String? = nil) {
+        let conversation = Conversation(
+            title: "New Conversation",
+            systemPrompt: systemPrompt,
+            modelId: modelId
+        )
+        conversations.insert(conversation, at: 0)
+        activeConversation = conversation
+        saveConversations()
     }
 
-    /// Select a model (persisted by ModelManager); triggers loading via the selectedModel subscription.
-    func selectModel(_ model: ModelInfo) {
-        currentModel = model
-        modelManager.selectModel(model)
+    func selectConversation(_ conversation: Conversation) {
+        activeConversation = conversation
     }
 
-    /// Reload the currently selected model, cancelling any active generation.
-    func reloadCurrentModel() {
-        guard let model = currentModel ?? modelManager.selectedModel else { return }
-        inferenceManager.cancelCurrentGeneration()
-        Task {
-            await inferenceManager.loadModel(model)
-        }
-    }
-
-    /// Delete a local model and keep the selection consistent.
-    func deleteModel(_ model: ModelInfo) throws {
-        try modelManager.deleteModel(model)
-        availableModels = modelManager.availableModels
-        if currentModel?.id == model.id {
-            currentModel = modelManager.selectedModel
-        }
-    }
-
-    /// Import a GGUF file handed to the app (document picker, Files, share sheet, AirDrop).
-    func importModel(from url: URL) async {
-        do {
-            _ = try await modelManager.importModel(from: url)
-            availableModels = modelManager.availableModels
-        } catch {
-            inferenceManager.lastError = "Import failed: \(error.localizedDescription)"
-        }
-    }
-
-    /// Run real device diagnostics and store the report on AppState.
-    @discardableResult
-    func runDiagnostics() async -> DiagnosticsReport {
-        let report = await inferenceManager.runDiagnostics()
-        diagnostics = report
-        return report
-    }
-
-    func startNewConversation() {
-        let conv = memoryManager.createConversation(title: "New Conversation")
-        conversations.insert(conv, at: 0)
-        activeConversation = conv
-    }
-
-    func deleteConversation(_ conv: Conversation) {
-        memoryManager.deleteConversation(conv)
-        conversations.removeAll { $0.id == conv.id }
-        if activeConversation?.id == conv.id {
+    func deleteConversation(_ conversation: Conversation) {
+        conversations.removeAll { $0.id == conversation.id }
+        if activeConversation?.id == conversation.id {
             activeConversation = conversations.first
         }
+        saveConversations()
     }
 
-    var connectionModeLabel: String {
-        switch connectionMode {
-        case .local: return "Local (On-Device)"
-        case .remote: return "Remote (Tailscale/LAN)"
-        case .hybrid: return "Hybrid (Local + Remote)"
+    func updateConversationTitle(_ conversation: Conversation, title: String) {
+        conversation.title = title
+        conversation.updatedAt = Date()
+        saveConversations()
+    }
+
+    private func loadConversations() {
+        // Load from memory manager or persistence
+        if let memoryManager = memoryManager {
+            conversations = memoryManager.loadConversations()
+            if let first = conversations.first {
+                activeConversation = first
+            }
+        }
+    }
+
+    private func saveConversations() {
+        memoryManager?.saveConversations(conversations)
+    }
+
+    // MARK: - Model Management
+
+    func selectModel(_ model: LocalModel) {
+        Task {
+            do {
+                try await inferenceManager?.loadModel(model)
+                currentModel = inferenceManager?.currentModel
+            } catch {
+                mcpError = error.localizedDescription
+            }
+        }
+    }
+
+    func selectRemoteModel(_ model: RemoteModel) {
+        connectionMode = .remote(model.endpoint)
+        currentModel = LoadedModel(
+            id: model.id,
+            name: model.name,
+            path: "",
+            format: .gguf,
+            quantization: "Remote",
+            contextLength: model.maxContextLength
+        )
+    }
+
+    func reloadCurrentModel() {
+        guard let model = modelManager?.localModels.first(where: { $0.id == currentModel?.id }) else { return }
+        selectModel(model)
+    }
+
+    func refreshModelStatus() async {
+        modelManager?.loadLocalModels()
+    }
+
+    // MARK: - MCP Connection
+
+    func connectMCP(token: String) async {
+        do {
+            try await mcpClient?.connectToJarvisMCP(token: token)
+            mcpConnected = true
+            mcpError = nil
+        } catch {
+            mcpConnected = false
+            mcpError = error.localizedDescription
+        }
+    }
+
+    func disconnectMCP() {
+        mcpClient?.disconnect()
+        mcpConnected = false
+    }
+
+    // MARK: - Model Import
+
+    func importModel(from url: URL) async {
+        let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let modelsURL = documentsURL.appendingPathComponent("Models")
+        
+        try? FileManager.default.createDirectory(at: modelsURL, withIntermediateDirectories: true)
+
+        let destURL = modelsURL.appendingPathComponent(url.lastPathComponent)
+        
+        do {
+            if FileManager.default.fileExists(atPath: destURL.path) {
+                try FileManager.default.removeItem(at: destURL)
+            }
+            try FileManager.default.copyItem(at: url, to: destURL)
+            modelManager?.loadLocalModels()
+        } catch {
+            mcpError = "Import failed: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Analytics
+
+    func trackTabSelection(_ tab: ContentView.Tab) {
+        // Analytics tracking
+    }
+}
+
+// MARK: - Supporting Types
+
+enum ConnectionMode: Equatable {
+    case local
+    case remote(String)
+
+    var label: String {
+        switch self {
+        case .local: return "Local"
+        case .remote(let url): return "Remote: \(url)"
         }
     }
 }
 
-enum ConnectionMode: String, CaseIterable, Codable, Sendable {
-    case local = "local"
-    case remote = "remote"
-    case hybrid = "hybrid"
+struct Conversation: Identifiable, Codable {
+    let id = UUID()
+    var title: String
+    var systemPrompt: String?
+    var modelId: String?
+    var messages: [Message] = []
+    var createdAt = Date()
+    var updatedAt = Date()
+
+    var unreadCount: Int {
+        messages.filter { !$0.isUser && !$0.isRead }.count
+    }
+
+    var lastMessage: Message? {
+        messages.last
+    }
+
+    var preview: String {
+        lastMessage?.text ?? "No messages"
+    }
 }
 
-struct DiagnosticsReport: Codable, Sendable {
-    var deviceModel: String
-    var iosVersion: String
-    var memoryUsageMB: Double
-    var diskFreeMB: Double
-    var localModelLoaded: Bool
-    var mcpConnected: Bool
-    var tailscaleConnected: Bool
-    var inferenceLatencyMs: Double
-    var timestamp: Date
+struct Message: Identifiable, Codable {
+    let id = UUID()
+    var text: String
+    var isUser: Bool
+    var modelUsed: String?
+    var latencyMs: Double?
+    var timestamp = Date()
+    var isRead = false
+    var tokensPerSecond: Double?
+    var promptTokens: Int?
+    var generatedTokens: Int?
+
+    init(text: String, isUser: Bool, modelUsed: String? = nil, latencyMs: Double? = nil) {
+        self.text = text
+        self.isUser = isUser
+        self.modelUsed = modelUsed
+        self.latencyMs = latencyMs
+    }
 }
+
+// For compatibility with InferenceManager
+typealias LoadedModel = InferenceManager.LoadedModel
+typealias ModelFormat = InferenceManager.ModelFormat

@@ -1,41 +1,9 @@
-//
-//  BrainView.swift
-//  JARVISApp
-//
-//  BRAIN / MODEL CENTER — curated on-device model catalog, GGUF import,
-//  local/cloud model management, real inference stats, runtime info,
-//  and inference settings.
-//
-//  Features:
-//  - Model catalog with download progress, SHA-256 verification
-//  - Model quantization selector (Q4_K_M, Q5_K_M, IQ4_XS, Q8_0)
-//  - Model comparison view
-//  - Benchmark history charts
-//  - Model export/import
-//  - Model quantization comparison
-//  - Model performance history
-//  - Model tagging/favorites
-//  - Model search/filter
-//  - Model detail view with full specs
-//  - Quantization comparison view
-//  - Download queue management (pause/resume/cancel)
-//  - Model storage cleanup UI
-//  - Model export/import
-//  - Model tagging/favorites
-//  - Model search/filter
-//  - Model detail view with full specs
-//  - Quantization comparison view
-
 import SwiftUI
-import UniformTypeIdentifiers
 import Charts
 
-// MARK: - BrainView
-
+/// Brain View - Model Center for JARVIS
 struct BrainView: View {
     @EnvironmentObject var appState: AppState
-    @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State private var showingImport = false
     @State private var isRunningDiagnostics = false
     @State private var selectedCatalogModel: CatalogModel? = nil
@@ -52,7 +20,7 @@ struct BrainView: View {
     @State private var sortOrder: SortOrder = .recommended
     @State private var downloadQueue: [DownloadTask] = []
     @State private var showingDownloadQueue = false
-    
+
     enum SortOrder: String, CaseIterable {
         case recommended = "Recommended"
         case size = "Size"
@@ -60,7 +28,7 @@ struct BrainView: View {
         case quality = "Quality"
         case name = "Name"
     }
-    
+
     struct DownloadTask: Identifiable {
         let id = UUID()
         let model: CatalogModel
@@ -68,7 +36,7 @@ struct BrainView: View {
         var status: DownloadStatus
         var canPause: Bool = true
         var canCancel: Bool = true
-        
+
         enum DownloadStatus {
             case pending
             case downloading
@@ -77,7 +45,7 @@ struct BrainView: View {
             case failed
         }
     }
-    
+
     struct BenchmarkRecord: Identifiable {
         let id = UUID()
         let timestamp: Date
@@ -87,36 +55,36 @@ struct BrainView: View {
         let contextLength: Int
         let quantization: String
     }
-    
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
                     header
-                    
+
                     // Search and filter bar
                     searchAndFilterBar
-                    
+
                     activeModelSection
-                    
+
                     // Quantization selector
                     quantizationSelector
-                    
+
                     catalogSection
-                    
+
                     localModelsSection
-                    
+
                     // Download queue
                     if !downloadQueue.isEmpty {
                         downloadQueueSection
                     }
-                    
+
                     runtimeSection
-                    
+
                     benchmarkHistorySection
-                    
+
                     settingsSection
-                    
+
                     Spacer(minLength: 40)
                 }
             }
@@ -182,9 +150,9 @@ struct BrainView: View {
             }
         }
     }
-    
-    // MARK: - Header
-    
+
+    // MARK: - Sections
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -192,15 +160,14 @@ struct BrainView: View {
                     .font(JARVISFont.display)
                     .foregroundColor(Color.jarvisTextPrimary)
                 Spacer()
-                // Model selector in header
                 ModelStatusButton(
                     isLoaded: appState.inferenceManager.isModelLoaded,
                     modelName: appState.currentModel?.name ?? "No Model"
                 ) {
-                    // Navigate to Brain (already here)
+                    // Already in Brain view
                 }
             }
-            
+
             Text("On-device models, downloads, and inference runtime")
                 .font(JARVISFont.caption2)
                 .foregroundColor(Color.jarvisTextSecondary)
@@ -209,9 +176,7 @@ struct BrainView: View {
         .padding(.horizontal, 24)
         .padding(.top, 10)
     }
-    
-    // MARK: - Search and Filter Bar
-    
+
     private var searchAndFilterBar: some View {
         VStack(spacing: 12) {
             // Search
@@ -239,7 +204,7 @@ struct BrainView: View {
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(Color.jarvisGlassBorder, lineWidth: 1)
             )
-            
+
             // Filter chips
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -260,7 +225,7 @@ struct BrainView: View {
                 }
                 .padding(.horizontal, 24)
             }
-            
+
             // Sort picker
             HStack {
                 Text("Sort:")
@@ -278,9 +243,7 @@ struct BrainView: View {
         }
         .padding(.horizontal, 24)
     }
-    
-    // MARK: - Quantization Selector
-    
+
     private var quantizationSelector: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -310,7 +273,7 @@ struct BrainView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
             }
-            
+
             Text("Default quantization for new downloads. Can be changed per-model in catalog.")
                 .font(JARVISFont.caption2)
                 .foregroundColor(Color.jarvisTextTertiary)
@@ -327,26 +290,24 @@ struct BrainView: View {
             Button("Cancel", role: .cancel) { }
         }
     }
-    
-    // MARK: - Active Model
-    
+
     private var activeModelSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Active Model")
                 .font(JARVISFont.headline)
                 .foregroundColor(Color.jarvisTextPrimary)
-            
+
             if let model = appState.currentModel {
                 ModelStatusTile(
                     name: model.name,
                     format: model.format.rawValue.uppercased(),
-                    size: model.isLocal ? String(format: "%.0f MB", model.sizeMB) : "Cloud",
+                    size: "Local",
                     isLoaded: appState.inferenceManager.isModelLoaded,
                     context: effectiveContextLength,
-                    supportsTools: model.supportsTools,
+                    supportsTools: true,
                     color: appState.inferenceManager.isModelLoaded ? Color.jarvisCyan : Color.jarvisTextSecondary
                 )
-                
+
                 if let runtime = appState.inferenceManager.runtimeInfo {
                     VStack(alignment: .leading, spacing: 6) {
                         RuntimeRow(label: "Architecture", value: runtime.architecture.isEmpty ? "—" : runtime.architecture)
@@ -355,23 +316,22 @@ struct BrainView: View {
                         RuntimeRow(label: "GPU offload", value: runtime.gpuOffloadSupported ? "Supported" : "CPU only")
                         RuntimeRow(label: "Load time", value: String(format: "%.0f ms", runtime.loadTimeMs))
                         RuntimeRow(label: "Qwen 3.5 template", value: runtime.isQwen35 ? "Detected" : "Fallback")
-                        RuntimeRow(label: "Quantization", value: ModelCatalog.models.first { $0.name == model.name }?.quantization ?? "Unknown")
                     }
                     .padding(.top, 4)
                 }
-                
+
                 if let error = appState.inferenceManager.lastError {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisAmber)
                 }
-                
+
                 if let status = appState.inferenceManager.statusMessage {
                     Label(status, systemImage: "arrow.triangle.2.circlepath")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisCyan)
                 }
-                
+
                 HStack(spacing: 12) {
                     Button {
                         appState.reloadCurrentModel()
@@ -385,7 +345,7 @@ struct BrainView: View {
                             .cornerRadius(10)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    
+
                     Button {
                         Task {
                             isRunningDiagnostics = true
@@ -403,7 +363,7 @@ struct BrainView: View {
                     }
                     .buttonStyle(PlainButtonStyle())
                     .disabled(isRunningDiagnostics || !appState.inferenceManager.isModelLoaded)
-                    
+
                     Button {
                         showingModelDetail = true
                     } label: {
@@ -416,7 +376,7 @@ struct BrainView: View {
                             .cornerRadius(10)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    
+
                     if isRunningDiagnostics {
                         ProgressView()
                             .scaleEffect(0.8)
@@ -430,9 +390,7 @@ struct BrainView: View {
         .glassPanel(cornerRadius: 18)
         .padding(.horizontal, 24)
     }
-    
-    // MARK: - Catalog
-    
+
     private var catalogSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -444,26 +402,25 @@ struct BrainView: View {
                     .font(JARVISFont.caption2)
                     .foregroundColor(Color.jarvisTextTertiary)
             }
-            
+
             Text("Verified uncensored on-device models. Downloads are checksum-validated before use.")
                 .font(JARVISFont.caption2)
                 .foregroundColor(Color.jarvisTextSecondary)
-            
+
             let filteredModels: [CatalogModel] = ModelCatalog.models.filter { model in
                 let matchesFamily = selectedFamily == "All" ||
-                    (selectedFamily == "Downloaded" && appState.modelManager.localModel(forCatalogModel: model) != nil) ||
-                    (selectedFamily == "Not Downloaded" && appState.modelManager.localModel(forCatalogModel: model) == nil) ||
+                    (selectedFamily == "Downloaded" && appState.modelManager?.localModel(forCatalogModel: model) != nil) ||
+                    (selectedFamily == "Not Downloaded" && appState.modelManager?.localModel(forCatalogModel: model) == nil) ||
                     model.family == selectedFamily
-                
+
                 let matchesSearch = searchText.isEmpty ||
                     model.name.localizedCaseInsensitiveContains(searchText) ||
                     model.family.localizedCaseInsensitiveContains(searchText) ||
                     model.quantization.localizedCaseInsensitiveContains(searchText)
-                
+
                 return matchesFamily && matchesSearch
             }
-            
-            // Sort
+
             let sortedModels = filteredModels.sorted { lhs, rhs in
                 switch sortOrder {
                 case .recommended:
@@ -473,19 +430,19 @@ struct BrainView: View {
                 case .speed:
                     return lhs.approxRAMGB < rhs.approxRAMGB
                 case .quality:
-                    return lhs.quantization > rhs.quantization // Rough proxy
+                    return lhs.quantization > rhs.quantization
                 case .name:
                     return lhs.name < rhs.name
                 }
             }
-            
+
             ForEach(sortedModels) { catalogModel in
                 CatalogModelRow(
                     catalogModel: catalogModel,
-                    isDownloaded: appState.modelManager.localModel(forCatalogModel: catalogModel) != nil,
-                    isDownloading: appState.modelManager.isDownloading(catalogModel),
-                    progress: appState.modelManager.downloadsInProgress[catalogModel.id] ?? 0,
-                    error: appState.modelManager.downloadErrors[catalogModel.id],
+                    isDownloaded: appState.modelManager?.localModel(forCatalogModel: catalogModel) != nil,
+                    isDownloading: appState.modelManager?.isDownloading(catalogModel) ?? false,
+                    progress: appState.modelManager?.downloadsInProgress[catalogModel.id] ?? 0,
+                    error: appState.modelManager?.downloadErrors[catalogModel.id],
                     onDownload: {
                         let task = DownloadTask(
                             model: catalogModel,
@@ -494,11 +451,11 @@ struct BrainView: View {
                         )
                         downloadQueue.append(task)
                         Task {
-                            try? await appState.modelManager.downloadCatalogModel(catalogModel)
+                            try? await appState.modelManager?.downloadCatalogModel(catalogModel)
                         }
                     },
                     onClearError: {
-                        appState.modelManager.clearDownloadError(for: catalogModel.id)
+                        appState.modelManager?.clearDownloadError(for: catalogModel.id)
                     },
                     onDetail: {
                         selectedCatalogModel = catalogModel
@@ -517,9 +474,7 @@ struct BrainView: View {
         }
         .padding(.horizontal, 24)
     }
-    
-    // MARK: - Download Queue
-    
+
     private var downloadQueueSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -533,16 +488,14 @@ struct BrainView: View {
                 .font(JARVISFont.caption)
                 .foregroundColor(Color.jarvisCyan)
             }
-            
+
             ForEach(downloadQueue) { task in
                 DownloadTaskRow(task: task)
             }
         }
         .padding(.horizontal, 24)
     }
-    
-    // MARK: - Local Models
-    
+
     private var localModelsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -559,16 +512,10 @@ struct BrainView: View {
                 }
                 .buttonStyle(PlainButtonStyle())
             }
-            
-            if appState.modelManager.localModels.isEmpty {
-                EmptyStateView(
-                    icon: "arrow.down.circle",
-                    title: "No local models",
-                    subtitle: "Download a curated model above or import a .gguf file from Files"
-                )
-            } else {
+
+            if let models = appState.modelManager?.localModels, !models.isEmpty {
                 LazyVStack(spacing: 10) {
-                    ForEach(appState.modelManager.localModels) { model in
+                    ForEach(models) { model in
                         LocalModelRow(
                             model: model,
                             isSelected: appState.currentModel?.id == model.id,
@@ -577,7 +524,7 @@ struct BrainView: View {
                                 appState.selectModel(model)
                             },
                             onDelete: {
-                                try? appState.modelManager.deleteModel(model)
+                                try? appState.modelManager?.deleteModel(model)
                             },
                             onExport: {
                                 // Export model
@@ -593,8 +540,14 @@ struct BrainView: View {
                         )
                     }
                 }
+            } else {
+                EmptyStateView(
+                    icon: "arrow.down.circle",
+                    title: "No local models",
+                    subtitle: "Download a curated model above or import a .gguf file from Files"
+                )
             }
-            
+
             // Remote cloud model
             HStack(spacing: 12) {
                 Image(systemName: "cloud.fill")
@@ -619,16 +572,14 @@ struct BrainView: View {
             .glassPanel(cornerRadius: 14)
             .contentShape(Rectangle())
             .onTapGesture {
-                if let remote = appState.modelManager.remoteModels.first(where: { $0.id == ModelManager.remoteVMId }) {
-                    appState.selectModel(remote)
+                if let remote = appState.modelManager?.remoteModels.first(where: { $0.id == ModelManager.remoteVMId }) {
+                    appState.selectRemoteModel(remote)
                 }
             }
         }
         .padding(.horizontal, 24)
     }
-    
-    // MARK: - Runtime / Benchmarks
-    
+
     private var runtimeSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -640,7 +591,7 @@ struct BrainView: View {
                     .font(JARVISFont.caption2)
                     .foregroundColor(Color.jarvisTextSecondary)
             }
-            
+
             BenchmarkGrid(
                 latency: appState.inferenceManager.inferenceLatencyMs,
                 modelLoaded: appState.inferenceManager.isModelLoaded,
@@ -648,7 +599,7 @@ struct BrainView: View {
                 promptTokens: appState.inferenceManager.lastStats?.promptTokens ?? 0,
                 generatedTokens: appState.inferenceManager.lastStats?.generatedTokens ?? 0
             )
-            
+
             // Thermal profile
             if let runtime = appState.inferenceManager.runtimeInfo {
                 VStack(alignment: .leading, spacing: 8) {
@@ -670,9 +621,7 @@ struct BrainView: View {
         }
         .padding(.horizontal, 24)
     }
-    
-    // MARK: - Benchmark History
-    
+
     private var benchmarkHistorySection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -686,7 +635,7 @@ struct BrainView: View {
                 .font(JARVISFont.caption)
                 .foregroundColor(Color.jarvisAmber)
             }
-            
+
             if benchmarkHistory.isEmpty {
                 EmptyStateView(
                     icon: "chart.line.uptrend.xyaxis",
@@ -703,15 +652,13 @@ struct BrainView: View {
         }
         .padding(.horizontal, 24)
     }
-    
-    // MARK: - Settings
-    
+
     private var settingsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Inference Settings")
                 .font(JARVISFont.headline)
                 .foregroundColor(Color.jarvisTextPrimary)
-            
+
             VStack(alignment: .leading, spacing: 10) {
                 Text("Context Length")
                     .font(JARVISFont.caption)
@@ -725,14 +672,14 @@ struct BrainView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                
+
                 Text("Larger contexts use more memory. The model reloads automatically when this changes.")
                     .font(JARVISFont.caption2)
                     .foregroundColor(Color.jarvisTextTertiary)
             }
             .padding(14)
             .glassPanel(cornerRadius: 14)
-            
+
             VStack(alignment: .leading, spacing: 10) {
                 Text("Default Quantization")
                     .font(JARVISFont.caption)
@@ -747,20 +694,20 @@ struct BrainView: View {
             }
             .padding(14)
             .glassPanel(cornerRadius: 14)
-            
+
             Text("More sampling controls live in Settings → Inference.")
                 .font(JARVISFont.caption2)
                 .foregroundColor(Color.jarvisTextTertiary)
         }
         .padding(.horizontal, 24)
     }
-    
+
     // MARK: - Helpers
-    
+
     private var effectiveContextLength: Int {
         appState.inferenceManager.runtimeInfo?.contextLength ?? InferenceSettings.shared.contextLength
     }
-    
+
     private func parameterCountText(_ count: UInt64) -> String {
         if count >= 1_000_000_000 {
             return String(format: "%.2f B", Double(count) / 1_000_000_000)
@@ -770,34 +717,6 @@ struct BrainView: View {
         }
         return "\(count)"
     }
-    
-    private func runBenchmark() {
-        isRunningDiagnostics = true
-        Task {
-            let result = await appState.inferenceManager.runBenchmark()
-            await MainActor.run {
-                isRunningDiagnostics = false
-                if let tps = result {
-                    // Try to find quantization from catalog model
-                    let quantization = appState.currentModel.flatMap { model in
-                        ModelCatalog.models.first { $0.name == model.name }?.quantization
-                    } ?? "Unknown"
-                    let record = BenchmarkRecord(
-                        timestamp: Date(),
-                        modelName: appState.currentModel?.name ?? "Unknown",
-                        tokensPerSecond: tps,
-                        latencyMs: appState.inferenceManager.inferenceLatencyMs,
-                        contextLength: effectiveContextLength,
-                        quantization: quantization
-                    )
-                    benchmarkHistory.insert(record, at: 0)
-                    if benchmarkHistory.count > 50 {
-                        benchmarkHistory.removeLast()
-                    }
-                }
-            }
-        }
-    }
 }
 
 // MARK: - Supporting Views
@@ -806,7 +725,7 @@ struct FilterChip: View {
     let title: String
     let isSelected: Bool
     let action: () -> Void
-    
+
     var body: some View {
         Button(action: action) {
             Text(title)
@@ -829,14 +748,14 @@ struct FilterChip: View {
 
 struct DownloadTaskRow: View {
     let task: BrainView.DownloadTask
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: statusIcon)
                     .font(.system(size: 16))
                     .foregroundColor(statusColor)
-                
+
                 VStack(alignment: .leading, spacing: 2) {
                     Text(task.model.name)
                         .font(JARVISFont.body)
@@ -845,16 +764,16 @@ struct DownloadTaskRow: View {
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextSecondary)
                 }
-                
+
                 Spacer()
-                
+
                 if task.status == .downloading {
                     ProgressView(value: task.progress)
                         .frame(width: 80)
                         .tint(Color.jarvisCyan)
                 }
             }
-            
+
             if task.status == .downloading {
                 HStack {
                     Text("\(Int(task.progress * 100))%")
@@ -873,7 +792,7 @@ struct DownloadTaskRow: View {
                     .foregroundColor(Color.jarvisAmber)
                 }
             }
-            
+
             if task.status == .failed {
                 Text("Failed: Tap to retry")
                     .font(JARVISFont.caption2)
@@ -884,7 +803,7 @@ struct DownloadTaskRow: View {
         .glassPanel(cornerRadius: 12)
         .padding(.horizontal, 24)
     }
-    
+
     private var statusIcon: String {
         switch task.status {
         case .pending: return "clock"
@@ -894,7 +813,7 @@ struct DownloadTaskRow: View {
         case .failed: return "exclamationmark.triangle.fill"
         }
     }
-    
+
     private var statusColor: Color {
         switch task.status {
         case .pending: return Color.jarvisTextSecondary
@@ -908,7 +827,7 @@ struct DownloadTaskRow: View {
 
 struct BenchmarkHistoryRow: View {
     let record: BrainView.BenchmarkRecord
-    
+
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
@@ -919,9 +838,9 @@ struct BenchmarkHistoryRow: View {
                     .font(JARVISFont.caption2)
                     .foregroundColor(Color.jarvisTextSecondary)
             }
-            
+
             Spacer()
-            
+
             VStack(alignment: .trailing, spacing: 2) {
                 Text(String(format: "%.1f tok/s", record.tokensPerSecond))
                     .font(.system(size: 16, weight: .bold, design: .rounded))
@@ -946,11 +865,11 @@ struct ModelDetailView: View {
     let catalogModel: CatalogModel
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
-    
+
     var isDownloaded: Bool {
-        appState.modelManager.localModel(forCatalogModel: catalogModel) != nil
+        appState.modelManager?.localModel(forCatalogModel: catalogModel) != nil
     }
-    
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -961,7 +880,7 @@ struct ModelDetailView: View {
                             Image(systemName: isDownloaded ? "checkmark.circle.fill" : "square.and.arrow.down")
                                 .font(.system(size: 28))
                                 .foregroundColor(isDownloaded ? Color.jarvisOnline : Color.jarvisCyan)
-                            
+
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(catalogModel.name)
                                     .font(JARVISFont.title)
@@ -970,9 +889,9 @@ struct ModelDetailView: View {
                                     .font(JARVISFont.caption2)
                                     .foregroundColor(Color.jarvisTextSecondary)
                             }
-                            
+
                             Spacer()
-                            
+
                             if let badge = catalogModel.badge {
                                 Text(badge)
                                     .font(.system(size: 9, weight: .bold))
@@ -984,11 +903,11 @@ struct ModelDetailView: View {
                             }
                         }
                     }
-                    
+
                     Text(catalogModel.notes)
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextTertiary)
-                    
+
                     // Specs
                     VStack(alignment: .leading, spacing: 8) {
                         SpecRow(label: "Size", value: catalogModel.formattedSize)
@@ -999,7 +918,7 @@ struct ModelDetailView: View {
                     }
                     .padding(16)
                     .glassPanel(cornerRadius: 14)
-                    
+
                     // Actions
                     VStack(spacing: 12) {
                         if isDownloaded {
@@ -1015,11 +934,11 @@ struct ModelDetailView: View {
                                     .cornerRadius(12)
                             }
                             .buttonStyle(PlainButtonStyle())
-                            
+
                             Button(role: .destructive) {
-                                try? appState.modelManager.deleteModel(
-                                    appState.modelManager.localModel(forCatalogModel: catalogModel)!
-                                )
+                                if let localModel = appState.modelManager?.localModel(forCatalogModel: catalogModel) {
+                                    try? appState.modelManager?.deleteModel(localModel)
+                                }
                                 dismiss()
                             } label: {
                                 Label("Delete Model", systemImage: "trash")
@@ -1034,7 +953,7 @@ struct ModelDetailView: View {
                         } else {
                             Button {
                                 Task {
-                                    try? await appState.modelManager.downloadCatalogModel(catalogModel)
+                                    try? await appState.modelManager?.downloadCatalogModel(catalogModel)
                                 }
                             } label: {
                                 Label("Download (\(catalogModel.formattedSize))", systemImage: "arrow.down.circle.fill")
@@ -1063,13 +982,13 @@ struct ModelDetailView: View {
     }
 }
 
-// MARK: - Missing Supporting Views for BrainView
+// MARK: - Missing Supporting Views
 
 struct ModelStatusButton: View {
     let isLoaded: Bool
     let modelName: String
     let action: () -> Void
-    
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
@@ -1098,7 +1017,7 @@ struct ModelStatusTile: View {
     let context: Int
     let supportsTools: Bool
     let color: Color
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -1119,7 +1038,7 @@ struct ModelStatusTile: View {
                     .fill(isLoaded ? color : Color.jarvisOffline)
                     .frame(width: 10, height: 10)
             }
-            
+
             if supportsTools {
                 Label("Supports tool calling", systemImage: "wrench.and.screwdriver")
                     .font(JARVISFont.caption2)
@@ -1134,7 +1053,7 @@ struct ModelStatusTile: View {
 struct RuntimeRow: View {
     let label: String
     let value: String
-    
+
     var body: some View {
         HStack {
             Text(label)
@@ -1179,7 +1098,7 @@ struct CatalogModelRow: View {
     let onDetail: () -> Void
     let onCompare: () -> Void
     let isSelectedForCompare: Bool
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -1190,7 +1109,7 @@ struct CatalogModelRow: View {
                         .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
                 }
                 .buttonStyle(PlainButtonStyle())
-                
+
                 // Model info
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -1216,9 +1135,9 @@ struct CatalogModelRow: View {
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextSecondary)
                 }
-                
+
                 Spacer()
-                
+
                 // Status / Actions
                 if isDownloaded {
                     Image(systemName: "checkmark.circle.fill")
@@ -1245,30 +1164,30 @@ struct CatalogModelRow: View {
                 } else {
                     Button(action: onDownload) {
                         Label("Download", systemImage: "arrow.down.circle")
-                            .font(JARVISFont.caption.weight(.medium))
-                            .foregroundColor(Color.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .background(Color.jarvisCyan)
+                            .font(JARVISFont.caption)
+                            .foregroundColor(Color.jarvisCyan)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color.jarvisCyan.opacity(0.15))
                             .cornerRadius(8)
                     }
                     .buttonStyle(PlainButtonStyle())
                 }
-                
-                // Detail button
-                Button(action: onDetail) {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 18))
-                        .foregroundColor(Color.jarvisTextTertiary)
+            }
+
+            // Detail button
+            Button(action: onDetail) {
+                HStack {
+                    Spacer()
+                    Text("Details")
+                        .font(JARVISFont.caption2)
+                        .foregroundColor(Color.jarvisTeal)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2)
+                        .foregroundColor(Color.jarvisTeal)
                 }
-                .buttonStyle(PlainButtonStyle())
             }
-            
-            // Progress bar for downloading
-            if isDownloading {
-                ProgressView(value: progress)
-                    .tint(Color.jarvisCyan)
-            }
+            .buttonStyle(PlainButtonStyle())
         }
         .padding(14)
         .glassPanel(cornerRadius: 14)
@@ -1276,7 +1195,7 @@ struct CatalogModelRow: View {
 }
 
 struct LocalModelRow: View {
-    let model: ModelInfo
+    let model: LocalModel
     let isSelected: Bool
     let isLoaded: Bool
     let onSelect: () -> Void
@@ -1284,29 +1203,16 @@ struct LocalModelRow: View {
     let onExport: () -> Void
     let onCompare: () -> Void
     let isSelectedForCompare: Bool
-    
+
     var body: some View {
-        HStack {
-            // Compare checkbox
+        HStack(spacing: 12) {
             Button(action: onCompare) {
                 Image(systemName: isSelectedForCompare ? "checkmark.square.fill" : "square")
                     .font(.system(size: 20))
                     .foregroundColor(isSelectedForCompare ? Color.jarvisCyan : Color.jarvisTextTertiary)
             }
             .buttonStyle(PlainButtonStyle())
-            
-            // Selection indicator
-            if isSelected {
-                Circle()
-                    .fill(Color.jarvisCyan)
-                    .frame(width: 10, height: 10)
-            } else {
-                Circle()
-                    .stroke(Color.jarvisTextTertiary, lineWidth: 1.5)
-                    .frame(width: 10, height: 10)
-            }
-            
-            // Model info
+
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(model.name)
@@ -1314,123 +1220,75 @@ struct LocalModelRow: View {
                         .foregroundColor(Color.jarvisTextPrimary)
                     if isLoaded {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 14))
                             .foregroundColor(Color.jarvisOnline)
+                            .font(.system(size: 14))
                     }
                 }
-                HStack(spacing: 12) {
-                    Label("\(model.format.rawValue.uppercased())", systemImage: "doc.text")
-                    Label("\(String(format: "%.0f", model.sizeMB)) MB", systemImage: "memorychip")
-                    Label("\(model.contextLength) ctx", systemImage: "text.alignleft")
-                }
-                .font(JARVISFont.caption2)
-                .foregroundColor(Color.jarvisTextSecondary)
+                Text("\(model.format.rawValue) · \(model.quantization) · \(model.formattedSize)")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
             }
-            
+
             Spacer()
-            
-            // Actions
+
+            if isSelected && isLoaded {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Color.jarvisCyan)
+            }
+
             Menu {
                 Button("Select", action: onSelect)
                 Button("Export", action: onExport)
-                Button("Compare", action: onCompare)
-                Divider()
                 Button(role: .destructive, action: onDelete) {
                     Label("Delete", systemImage: "trash")
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 20))
-                    .foregroundColor(Color.jarvisTextTertiary)
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16))
+                    .foregroundColor(Color.jarvisTextSecondary)
+                    .frame(width: 32, height: 32)
             }
-            .menuStyle(.borderlessButton)
         }
         .padding(14)
         .glassPanel(cornerRadius: 14)
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .stroke(isSelected ? Color.jarvisCyan : Color.clear, lineWidth: 2)
-        )
+        .contentShape(Rectangle())
+        .onTapGesture { onSelect() }
     }
 }
 
-struct BenchmarkGrid: View {
-    let latency: Double
-    let modelLoaded: Bool
-    let tokensPerSecond: Double
-    let promptTokens: Int
-    let generatedTokens: Int
-    
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-            MetricCard(label: "Latency", value: modelLoaded ? String(format: "%.0f ms", latency) : "—", icon: "speedometer", color: Color.jarvisCyan)
-            MetricCard(label: "Throughput", value: modelLoaded ? String(format: "%.1f tok/s", tokensPerSecond) : "—", icon: "chart.line.uptrend.xyaxis", color: Color.jarvisTeal)
-            MetricCard(label: "Prompt Tokens", value: "\(promptTokens)", icon: "text.bubble", color: Color.jarvisAmber)
-            MetricCard(label: "Generated", value: "\(generatedTokens)", icon: "text.bubble.fill", color: Color.green)
-        }
-        .padding(.horizontal, 24)
-    }
-    
-    struct MetricCard: View {
-        let label: String
-        let value: String
-        let icon: String
-        let color: Color
-        
-        var body: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: icon)
-                        .font(.system(size: 16))
-                        .foregroundColor(color)
-                    Spacer()
-                }
-                Text(value)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundColor(Color.jarvisTextPrimary)
-                Text(label)
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextSecondary)
-            }
-            .padding(14)
-            .glassPanel(cornerRadius: 12)
-        }
-    }
-}
+struct EmptyStateView: View {
+    let icon: String
+    let title: String
+    let subtitle: String
 
-struct ThermalBadge: View {
-    let label: String
-    let value: String
-    let color: Color
-    
     var body: some View {
-        VStack(spacing: 4) {
-            Text(label)
-                .font(JARVISFont.caption2)
+        VStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 32))
+                .foregroundColor(Color.jarvisTextTertiary)
+            Text(title)
+                .font(JARVISFont.headline)
                 .foregroundColor(Color.jarvisTextSecondary)
-            Text(value)
-                .font(.system(size: 14, weight: .bold, design: .rounded))
-                .foregroundColor(color)
+            Text(subtitle)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextTertiary)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(color.opacity(0.1))
-        .cornerRadius(8)
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(color.opacity(0.3), lineWidth: 1)
-        )
+        .padding(24)
+        .glassPanel(cornerRadius: 14)
     }
 }
 
 struct SpecRow: View {
     let label: String
     let value: String
-    
+
     var body: some View {
         HStack {
             Text(label)
-                .font(JARVISFont.caption2)
+                .font(JARVISFont.caption)
                 .foregroundColor(Color.jarvisTextSecondary)
             Spacer()
             Text(value)
@@ -1440,238 +1298,99 @@ struct SpecRow: View {
     }
 }
 
-struct ModelComparisonView: View {
-    let selectedModels: Set<String>
-    @EnvironmentObject var appState: AppState
-    @Environment(\.dismiss) var dismiss
-    
-    var selectedCatalogModels: [CatalogModel] {
-        ModelCatalog.models.filter { selectedModels.contains($0.id) }
-    }
-    
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    Text("Model Comparison")
-                        .font(JARVISFont.display)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                        .padding(.horizontal, 24)
-                    
-                    Text("Compare \(selectedCatalogModels.count) models side by side")
-                        .font(JARVISFont.caption2)
-                        .foregroundColor(Color.jarvisTextSecondary)
-                        .padding(.horizontal, 24)
-                    
-                    if selectedCatalogModels.count < 2 {
-                        EmptyStateView(
-                            icon: "square.on.square",
-                            title: "Select models to compare",
-                            subtitle: "Choose at least 2 models from the Brain catalog"
-                        )
-                        .padding(.horizontal, 24)
-                    } else {
-                        // Comparison table
-                        VStack(spacing: 16) {
-                            ComparisonRow(label: "Name", values: selectedCatalogModels.map { $0.name })
-                            ComparisonRow(label: "Family", values: selectedCatalogModels.map { $0.family })
-                            ComparisonRow(label: "Quantization", values: selectedCatalogModels.map { $0.quantization })
-                            ComparisonRow(label: "Size", values: selectedCatalogModels.map { $0.formattedSize })
-                            ComparisonRow(label: "Est. RAM", values: selectedCatalogModels.map { "~\(String(format: "%.1f", $0.approxRAMGB)) GB" })
-                            ComparisonRow(label: "Tools", values: selectedCatalogModels.map { $0.supportsTools ? "Yes" : "No" })
-                            ComparisonRow(label: "Vision", values: selectedCatalogModels.map { $0.supportsVision ? "Yes" : "No" })
-                            ComparisonRow(label: "License", values: selectedCatalogModels.map { $0.license })
-                            ComparisonRow(label: "Repo", values: selectedCatalogModels.map { $0.repo })
-                        }
-                        .padding(.horizontal, 24)
-                    }
-                }
-            }
-            .navigationTitle("Compare Models")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Done") { dismiss() }
-                }
-            }
-        }
-        .background(Color.jarvisBackground.ignoresSafeArea())
-    }
-}
-
-struct ComparisonRow: View {
+struct ThermalBadge: View {
     let label: String
-    let values: [String]
-    
+    let value: String
+    let color: Color
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundColor(color)
             Text(label)
                 .font(JARVISFont.caption2)
                 .foregroundColor(Color.jarvisTextSecondary)
-            
-            HStack {
-                ForEach(values.indices, id: \.self) { i in
-                    Text(values[i])
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .foregroundColor(Color.jarvisTextPrimary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 8)
-                        .background(Color.jarvisSurfaceElevated)
-                        .cornerRadius(8)
-                }
-            }
         }
-        .padding(12)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(color.opacity(0.1))
+        .cornerRadius(8)
+    }
+}
+
+struct BenchmarkGrid: View {
+    let latency: Double
+    let modelLoaded: Bool
+    let tokensPerSecond: Double
+    let promptTokens: Int
+    let generatedTokens: Int
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            MetricCard(title: "Latency", value: modelLoaded ? "\(Int(latency)) ms" : "—", icon: "timer", color: .jarvisCyan)
+            MetricCard(title: "Speed", value: modelLoaded ? "\(String(format: "%.1f", tokensPerSecond)) tok/s" : "—", icon: "speedometer", color: .jarvisTeal)
+            MetricCard(title: "Prompt Tokens", value: "\(promptTokens)", icon: "text.bubble", color: .jarvisAmber)
+            MetricCard(title: "Generated", value: "\(generatedTokens)", icon: "text.bubble.fill", color: .jarvisOnline)
+        }
+    }
+}
+
+struct MetricCard: View {
+    let title: String
+    let value: String
+    let icon: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundColor(color)
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .rounded))
+                .foregroundColor(Color.jarvisTextPrimary)
+            Text(title)
+                .font(JARVISFont.caption2)
+                .foregroundColor(Color.jarvisTextSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(16)
         .glassPanel(cornerRadius: 12)
     }
 }
 
-struct ModelExportView: View {
-    @EnvironmentObject var appState: AppState
+// MARK: - Placeholder Views
+
+struct ModelComparisonView: View {
+    let selectedModels: Set<String>
     @Environment(\.dismiss) var dismiss
-    @State private var selectedModels: Set<String> = []
-    @State private var exportFormat: ExportFormat = .json
-    @State private var includeWeights = false
-    @State private var isExporting = false
-    @State private var exportError: String?
-    @State private var exportedURL: URL?
-    @State private var showingShareSheet = false
-    
-    enum ExportFormat: String, CaseIterable {
-        case json = "JSON"
-        case markdown = "Markdown"
-        case cyclonedx = "CycloneDX SBOM"
-        case spdx = "SPDX SBOM"
-    }
-    
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Select Models") {
-                    ForEach(appState.modelManager.localModels) { model in
-                        Toggle(model.name, isOn: Binding(
-                            get: { selectedModels.contains(model.id) },
-                            set: { isOn in
-                                if isOn { selectedModels.insert(model.id) } else { selectedModels.remove(model.id) }
-                            }
-                        ))
-                    }
-                }
-                
-                Section("Export Format") {
-                    Picker("Format", selection: $exportFormat) {
-                        ForEach(ExportFormat.allCases, id: \.self) { format in
-                            Text(format.rawValue).tag(format)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                
-                Section("Options") {
-                    Toggle("Include model weights", isOn: $includeWeights)
-                    Text("Warning: Including weights will significantly increase file size.")
-                        .font(JARVISFont.caption2)
-                        .foregroundColor(Color.jarvisTextSecondary)
-                }
-                
-                Section {
-                    Button {
-                        export()
-                    } label: {
-                        HStack {
-                            if isExporting {
-                                ProgressView().scaleEffect(0.8)
-                            } else {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                            Text(isExporting ? "Exporting..." : "Export & Share")
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .disabled(isExporting || selectedModels.isEmpty)
-                }
-                
-                if let url = exportedURL {
-                    Section("Exported File") {
-                        HStack {
-                            Image(systemName: exportFormat == .json ? "doc.text" : "doc.plaintext")
-                                .foregroundColor(Color.jarvisCyan)
-                            VStack(alignment: .leading) {
-                                Text(url.lastPathComponent)
-                                    .font(JARVISFont.caption)
-                                Text("\(ByteCountFormatter.string(fromByteCount: Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), countStyle: .file))")
-                                    .font(JARVISFont.caption2)
-                                    .foregroundColor(Color.jarvisTextSecondary)
-                            }
-                            Spacer()
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture { showingShareSheet = true }
-                    }
-                }
-            }
-            .navigationTitle("Export Models")
-            .navigationBarTitleDisplayMode(.inline)
+            Text("Model Comparison - \(selectedModels.count) models selected")
+                .padding()
+            .navigationTitle("Compare Models")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
-            .alert("Export Error", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
-                Button("OK") { exportError = nil }
-            } message: {
-                Text(exportError ?? "")
-            }
-            .sheet(isPresented: $showingShareSheet) {
-                if let url = exportedURL {
-                    ShareSheet(items: [url])
-                }
-            }
         }
-        .background(Color.jarvisBackground.ignoresSafeArea())
     }
-    
-    private func export() {
-        guard !selectedModels.isEmpty else { return }
-        isExporting = true
-        exportError = nil
-        
-        Task {
-            do {
-                let tempDir = FileManager.default.temporaryDirectory
-                let dateFormatter = DateFormatter()
-                dateFormatter.dateFormat = "yyyyMMdd-HHmmss"
-                let fileName = "jarvis-models-\(dateFormatter.string(from: Date())).\(exportFormat == .json ? "json" : exportFormat == .markdown ? "md" : "json")"
-                let url = tempDir.appendingPathComponent(fileName)
-                
-                // Filter models
-                let modelsToExport = appState.modelManager.localModels.filter { selectedModels.contains($0.id) }
-                
-                // Export logic would go here
-                // For now, create a simple JSON
-                let data = try JSONEncoder().encode(modelsToExport.map { model in
-                    [
-                        "id": model.id,
-                        "name": model.name,
-                        "format": model.format.rawValue,
-                        "sizeMB": String(model.sizeMB),
-                        "contextLength": String(model.contextLength),
-                        "supportsTools": String(model.supportsTools),
-                        "supportsVision": String(model.supportsVision)
-                    ]
-                })
-                
-                try data.write(to: url, options: .atomic)
-                
-                await MainActor.run {
-                    exportedURL = url
-                    isExporting = false
-                    showingShareSheet = true
-                }
-            } catch {
-                await MainActor.run {
-                    exportError = error.localizedDescription
-                    isExporting = false
+}
+
+struct ModelExportView: View {
+    @Environment(\.dismiss) var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Text("Model Export")
+                .padding()
+            .navigationTitle("Export Models")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
                 }
             }
         }
@@ -1679,136 +1398,47 @@ struct ModelExportView: View {
 }
 
 struct StorageCleanupView: View {
-    @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
-    @State private var showingConfirm = false
-    @State private var cleanupResult: String?
-    
+
     var body: some View {
         NavigationStack {
-            List {
-                Section("Storage Overview") {
-                    HStack {
-                        Text("Models")
-                        Spacer()
-                        Text("\(appState.modelManager.localModels.count) models")
-                    }
-                    HStack {
-                        Text("Total Size")
-                        Spacer()
-                        let totalSize = appState.modelManager.localModels.reduce(0) { $0 + $1.sizeMB }
-                        Text(String(format: "%.1f GB", totalSize / 1024))
-                    }
-                    HStack {
-                        Text("Available Space")
-                        Spacer()
-                        let freeSpace = getFreeDiskSpaceGB()
-                        Text(String(format: "%.1f GB", freeSpace))
-                            .foregroundColor(freeSpace < 2 ? Color.jarvisOffline : Color.jarvisOnline)
-                    }
-                }
-                
-                Section("Cleanup Options") {
-                    Button("Remove Unused Models") {
-                        showingConfirm = true
-                    }
-                    .foregroundColor(Color.jarvisAmber)
-                    
-                    Button("Clear Download Cache") {
-                        // Clear partial downloads
-                    }
-                    
-                    Button("Compress Model Weights") {
-                        // Compress weights (future feature)
-                    }
-                    .disabled(true)
-                }
-                
-                Section("Danger Zone") {
-                    Button("Delete All Models", role: .destructive) {
-                        showingConfirm = true
-                    }
-                }
-            }
-            .navigationTitle("Storage Cleanup")
-            .navigationBarTitleDisplayMode(.inline)
+            Text("Storage Cleanup")
+                .padding()
+            .navigationTitle("Cleanup Storage")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
-            .alert("Confirm Cleanup", isPresented: $showingConfirm) {
-                Button("Cancel", role: .cancel) { }
-                Button("Delete", role: .destructive) {
-                    performCleanup()
-                }
-            } message: {
-                Text("This will remove unused models. This action cannot be undone.")
-            }
         }
-        .background(Color.jarvisBackground.ignoresSafeArea())
-    }
-    
-    private func getFreeDiskSpaceGB() -> Double {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        if let values = try? docs.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
-           let capacity = values.volumeAvailableCapacityForImportantUsage {
-            return Double(capacity) / (1024 * 1024 * 1024)
-        }
-        return 0
-    }
-    
-    private func performCleanup() {
-        // Remove models not used in any conversation
-        let usedModelIds = Set(appState.conversations.compactMap { $0.modelId })
-        let modelsToRemove = appState.modelManager.localModels.filter { !usedModelIds.contains($0.id) }
-        
-        for model in modelsToRemove {
-            try? appState.modelManager.deleteModel(model)
-        }
-        
-        cleanupResult = "Removed \(modelsToRemove.count) unused models"
     }
 }
 
 struct DownloadQueueView: View {
     @Binding var downloadQueue: [BrainView.DownloadTask]
     @Environment(\.dismiss) var dismiss
-    
+
     var body: some View {
         NavigationStack {
             List {
-                if downloadQueue.isEmpty {
-                    ContentUnavailableView(
-                        "No Downloads",
-                        systemImage: "arrow.down.circle",
-                        description: Text("Downloads will appear here")
-                    )
-                } else {
-                    ForEach(downloadQueue) { task in
-                        DownloadTaskRow(task: task)
-                    }
-                    .onDelete { indexSet in
-                        downloadQueue.remove(atOffsets: indexSet)
-                    }
+                ForEach(downloadQueue) { task in
+                    DownloadTaskRow(task: task)
                 }
             }
             .navigationTitle("Download Queue")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
                 }
-                ToolbarItem(placement: .navigationBarLeading) {
-                    if !downloadQueue.isEmpty {
-                        Button("Clear Completed") {
-                            downloadQueue.removeAll { $0.status == .completed || $0.status == .failed }
-                        }
-                    }
-                }
             }
         }
-        .background(Color.jarvisBackground.ignoresSafeArea())
     }
 }
 
+// MARK: - Preview
+
+#Preview {
+    BrainView()
+        .environmentObject(AppState.shared)
+        .preferredColorScheme(.dark)
+}

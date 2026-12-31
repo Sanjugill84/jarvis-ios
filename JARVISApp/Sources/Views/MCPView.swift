@@ -1,144 +1,96 @@
 import SwiftUI
 
-/// MCP client view: connect to servers, browse tools, and execute calls.
+/// MCP View - Model Context Protocol connection management
 struct MCPView: View {
     @EnvironmentObject var appState: AppState
-    @State private var serverURL = "https://jarvis-ec2.taildddc83.ts.net/mcp"
-    @State private var authToken = ""
-    @State private var toolArguments = ""
-    @State private var selectedTool: MCPTool?
-    @State private var toolResult: String?
-    @State private var isCalling = false
+    @State private var token = ""
+    @State private var showingTokenAlert = false
 
     var body: some View {
-        List {
-            Section("Connect to MCP Server") {
-                TextField("MCP Streamable HTTP URL",
-                          text: $serverURL)
-
-                SecureField("Auth Token (optional)", text: $authToken)
-
-                Button("Connect") {
-                    appState.mcpClient.connect(to: serverURL,
-                                                token: authToken.isEmpty ? nil : authToken)
-                }
-                .disabled(appState.mcpConnected)
-
-                Button("Connect to JARVIS MCP (EC2)") {
-                    Task {
-                        await appState.mcpClient.connectToJarvisMCP(token: authToken.isEmpty ? nil : authToken)
-                    }
-                }
-                .disabled(appState.mcpConnected)
-
-                if appState.mcpConnected {
-                    Button("Disconnect") {
-                        appState.mcpClient.disconnect()
-                    }
-                    .foregroundColor(.red)
-                }
-
-                HStack {
-                    Image(systemName: appState.mcpConnected ? "checkmark.circle.fill" : "xmark.circle")
-                        .foregroundColor(appState.mcpConnected ? .green : .red)
-                    Text(appState.mcpConnected ? "Connected" : "Disconnected")
-                        .foregroundColor(.secondary)
-                }
-
-                if let error = appState.mcpError, !error.isEmpty {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundColor(.orange)
-                }
-            }
-
-            Section("Discovered Tools") {
-                if appState.mcpClient.availableTools.isEmpty {
-                    Text("No tools discovered. Connect to a server first.")
-                        .foregroundColor(.secondary)
-                        .italic()
-                } else {
-                    ForEach(appState.mcpClient.availableTools) { tool in
-                        ToolRow(tool: tool, isSelected: selectedTool?.id == tool.id)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                selectedTool = tool
-                            }
-                    }
-                }
-            }
-
-            if let tool = selectedTool {
-                Section("Execute: \(tool.name)") {
-                    TextField("JSON arguments", text: $toolArguments, axis: .vertical)
-                        .textFieldStyle(.roundedBorder)
-                        .lineLimit(3...6)
-
-                    Button("Call Tool") {
-                        isCalling = true
-                        Task {
-                            let args = parseJSONArguments(toolArguments)
-                            let result = await appState.mcpClient.callTool(tool.name, arguments: args)
-                            toolResult = result.output ?? result.error ?? "No output"
-                            isCalling = false
+        NavigationStack {
+            List {
+                Section("Connection Status") {
+                    HStack {
+                        Circle()
+                            .fill(appState.mcpConnected ? Color.green : Color.red)
+                            .frame(width: 12, height: 12)
+                        Text(appState.mcpConnected ? "Connected" : "Disconnected")
+                            .font(.headline)
+                        Spacer()
+                        if let error = appState.mcpError {
+                            Text(error)
+                                .font(.caption)
+                                .foregroundColor(.red)
                         }
                     }
-                    .disabled(isCalling)
+                }
 
-                    if isCalling {
-                        ProgressView()
+                Section("MCP Server") {
+                    TextField("Server URL", text: Binding(
+                        get: { AppState.shared.connectionMode.label },
+                        set: { _ in }
+                    ))
+                    .disabled(true)
+
+                    SecureField("MCP Token", text: $token)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+
+                Section("Actions") {
+                    Button(appState.mcpConnected ? "Disconnect" : "Connect") {
+                        if appState.mcpConnected {
+                            appState.disconnectMCP()
+                        } else {
+                            Task {
+                                try? await appState.connectMCP(token: token)
+                            }
+                        }
                     }
+                    .disabled(token.isEmpty && !appState.mcpConnected)
 
-                    if let result = toolResult {
-                        Text(result)
-                            .font(.system(.caption, design: .monospaced))
-                            .padding(8)
-                            .background(Color.gray.opacity(0.2))
-                            .cornerRadius(8)
-                            .textSelection(.enabled)
+                    Button("Test Connection") {
+                        // Test connection
+                    }
+                    .disabled(!appState.mcpConnected)
+                }
+
+                Section("Available Tools") {
+                    if let client = appState.mcpClient, !client.availableTools.isEmpty {
+                        ForEach(client.availableTools) { tool in
+                            VStack(alignment: .leading) {
+                                Text(tool.name)
+                                    .font(.headline)
+                                Text(tool.description)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    } else {
+                        Text("No tools available")
+                            .foregroundColor(.secondary)
+                    }
+                }
+
+                Section("Server Info") {
+                    if let info = appState.mcpClient?.serverInfo {
+                        HStack { Text("Name"); Spacer(); Text(info.name) }
+                        HStack { Text("Version"); Spacer(); Text(info.version) }
+                        HStack { Text("Tools"); Spacer(); Text("\(info.tools)") }
+                        HStack { Text("Uptime"); Spacer(); Text(formatUptime(info.uptime)) }
+                    } else {
+                        Text("Not connected")
+                            .foregroundColor(.secondary)
                     }
                 }
             }
+            .navigationTitle("MCP")
         }
-        .navigationTitle("MCP Client")
-#if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-#endif
     }
 
-    private func parseJSONArguments(_ text: String) -> [String: AnyCodable] {
-        guard let data = text.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return [:]
-        }
-        var result: [String: AnyCodable] = [:]
-        for (key, value) in json {
-            result[key] = AnyCodable(value)
-        }
-        return result
-    }
-}
-
-struct ToolRow: View {
-    let tool: MCPTool
-    let isSelected: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(tool.name)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundColor(.blue)
-                }
-            }
-            Text(tool.description)
-                .font(.caption)
-                .foregroundColor(.secondary)
-        }
-        .padding(.vertical, 2)
+    private func formatUptime(_ uptime: TimeInterval) -> String {
+        let hours = Int(uptime) / 3600
+        let minutes = Int(uptime) % 3600 / 60
+        return "\(hours)h \(minutes)m"
     }
 }

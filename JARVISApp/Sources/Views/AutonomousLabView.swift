@@ -1,477 +1,203 @@
-//
-//  AutonomousLabView.swift
-//  JARVISApp
-//
-//  AUTONOMOUS LAB — Active agents, research missions, tools, automation,
-//  training jobs, fine-tuning experiments, agent task results, approval
-//  and audit history. All data from ToolRegistry and background scheduler.
-//
-
 import SwiftUI
 
+/// Autonomous Lab View - Automated research and experimentation
 struct AutonomousLabView: View {
     @EnvironmentObject var appState: AppState
-    @State private var selectedLabTab: LabTab = .agents
-
-    enum LabTab: String, CaseIterable {
-        case agents = "Agents"
-        case tools = "Tools"
-        case missions = "Missions"
-        case approvals = "Approvals"
-        case audit = "Audit"
-    }
+    @State private var researchTopic = ""
+    @State private var isRunning = false
+    @State private var progress: Double = 0
+    @State private var currentStep = ""
+    @State private var results: [ResearchResult] = []
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // MARK: - Header
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Autonomous Lab")
-                        .font(JARVISFont.display)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                    Text("Agent missions, tools, and automation")
-                        .font(JARVISFont.caption2)
-                        .foregroundColor(Color.jarvisTextSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.top, 10)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    // Header
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Autonomous Lab")
+                            .font(JARVISFont.display)
+                            .foregroundColor(Color.jarvisTextPrimary)
+                        Text("Automated research, experimentation, and analysis")
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisTextSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 24)
 
-                // MARK: - Lab Tab Selector
-                HStack(spacing: 0) {
-                    ForEach(LabTab.allCases, id: \.self) { tab in
-                        LabTabButton(tab: tab, isSelected: selectedLabTab == tab) {
-                            selectedLabTab = tab
+                    // Research Input
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Research Topic")
+                            .font(JARVISFont.headline)
+                            .foregroundColor(Color.jarvisTextPrimary)
+
+                        TextField("Enter research topic...", text: $researchTopic, axis: .vertical)
+                            .textFieldStyle(.roundedBorder)
+                            .lineLimit(3...6)
+
+                        Button(action: startResearch) {
+                            HStack {
+                                if isRunning {
+                                    ProgressView()
+                                        .scaleEffect(0.8)
+                                }
+                                Text(isRunning ? "Researching..." : "Start Research")
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
                         }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.jarvisCyan)
+                        .disabled(researchTopic.isEmpty || isRunning)
                     }
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 20)
+                    .padding(20)
+                    .glassPanel(cornerRadius: 16)
+                    .padding(.horizontal, 24)
 
-                // MARK: - Content
-                Group {
-                    switch selectedLabTab {
-                    case .agents:
-                        AgentsSection()
-                    case .tools:
-                        ToolsSection()
-                    case .missions:
-                        MissionsSection()
-                    case .approvals:
-                        ApprovalsSection()
-                    case .audit:
-                        AuditSection()
-                    }
-                }
-            }
-            .padding(.bottom, 40)
-        }
-        .background(Color.jarvisBackground.ignoresSafeArea())
-    }
-}
-
-// MARK: - Lab Tab Button
-
-struct LabTabButton: View {
-    let tab: AutonomousLabView.LabTab
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: tabIcon(tab))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundColor(isSelected ? Color.jarvisCyan : Color.jarvisTextSecondary)
-                Text(tab.rawValue)
-                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
-                    .foregroundColor(isSelected ? Color.jarvisCyan : Color.jarvisTextSecondary)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(
-                isSelected ? Color.jarvisCyan.opacity(0.08) : Color.clear
-            )
-            .cornerRadius(10)
-        }
-        .buttonStyle(PlainButtonStyle())
-    }
-
-    private func tabIcon(_ tab: AutonomousLabView.LabTab) -> String {
-        switch tab {
-        case .agents: return "person.fill"
-        case .tools: return "wrench.and.screwdriver"
-        case .missions: return "rocket"
-        case .approvals: return "checkmark.shield"
-        case .audit: return "doc.text"
-        }
-    }
-}
-
-// MARK: - Agents Section
-
-struct AgentsSection: View {
-    @EnvironmentObject var appState: AppState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "Active Agents", subtitle: "Autonomous agent instances")
-
-            let agents = [
-                AgentRow(name: "Remote MCP", status: appState.mcpConnected ? .online : .offline, role: "Tailnet tool server", lastSeen: appState.mcpConnected ? "\(appState.mcpClient.availableTools.count) tools" : "Disconnected"),
-                AgentRow(name: "On-Device LLM", status: appState.inferenceManager.isModelLoaded ? .online : .offline, role: "Local GGUF inference", lastSeen: appState.inferenceManager.isModelLoaded ? "Model loaded" : "No model loaded"),
-                AgentRow(name: "Network", status: appState.isOnline ? .online : .offline, role: "Connectivity monitor", lastSeen: appState.isOnline ? "Reachable" : "Offline"),
-                AgentRow(name: "Voice Engine", status: appState.voiceManager.isListening ? .busy : .online, role: "Speech input/output", lastSeen: appState.voiceManager.isListening ? "Listening" : "Idle"),
-                AgentRow(name: "Persistent Memory", status: appState.isInitialized ? .online : .offline, role: "Conversation storage", lastSeen: "\(appState.memoryManager.allConversations.count) conversations"),
-                AgentRow(name: "iOS Background Queue", status: JARVISBackgroundScheduler.shared.isProcessing ? .busy : .online, role: "BGTaskScheduler opportunities", lastSeen: "\(JARVISBackgroundScheduler.shared.tasks.filter { $0.status == .pending || $0.status == .retrying }.count) queued")
-            ]
-
-            LazyVStack(spacing: 10) {
-                ForEach(agents) { agent in
-                    AgentRowView(agent: agent)
-                }
-            }
-        }
-        .padding(.horizontal, 24)
-    }
-}
-
-// MARK: - Tools Section
-
-struct ToolsSection: View {
-    @EnvironmentObject var appState: AppState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "Registered Tools", subtitle: "Tool SDK capabilities")
-
-            let tools = JARVISToolRegistry.shared.entries
-
-            if tools.isEmpty {
-                EmptyStateView(
-                    icon: "wrench.and.screwdriver",
-                    title: "No tools registered",
-                    subtitle: "Tools will appear after app launch registration"
-                )
-                .padding(.horizontal, 24)
-            } else {
-                LazyVStack(spacing: 10) {
-                    ForEach(tools) { entry in
-                        LabToolRow(entry: entry)
-                    }
-                }
-                .padding(.horizontal, 24)
-            }
-        }
-    }
-}
-
-// MARK: - Missions Section
-
-struct MissionsSection: View {
-    @EnvironmentObject var appState: AppState
-    @State private var missionTopic = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "Research Missions", subtitle: "Autonomous research tasks")
-
-            let scheduledTasks = JARVISBackgroundScheduler.shared.tasks
-            let pending: [BackgroundTask] = scheduledTasks.filter { (task: BackgroundTask) -> Bool in
-                let isPending = task.status == .pending
-                let isRunning = task.status == .running
-                let isRetrying = task.status == .retrying
-                return isPending || isRunning || isRetrying
-            }
-
-            if pending.isEmpty {
-                EmptyStateView(
-                    icon: "rocket",
-                    title: "No active missions",
-                    subtitle: "Research missions will appear here"
-                )
-                .padding(.horizontal, 24)
-            } else {
-                LazyVStack(spacing: 10) {
-                    ForEach(pending) { task in
-                        MissionRow(task: task)
-                    }
-                }
-                .padding(.horizontal, 24)
-            }
-
-            TextField("Research topic for the mission", text: $missionTopic)
-                .textFieldStyle(.roundedBorder)
-                .padding(.horizontal, 24)
-
-            Button(action: {
-                JARVISBackgroundScheduler.shared.schedule(
-                    .remoteTask,
-                    payload: [
-                        "topic": AnyCodable(missionTopic.trimmingCharacters(in: .whitespacesAndNewlines)),
-                        "priority": AnyCodable("P2"),
-                        "maxAgents": AnyCodable(3)
-                    ],
-                    scheduledAt: Date()
-                )
-                missionTopic = ""
-            }) {
-                HStack {
-                    Image(systemName: "plus")
-                    Text("Schedule New Mission")
-                }
-                .font(JARVISFont.body)
-                .foregroundColor(Color.jarvisCyan)
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .glassPanel(cornerRadius: 14)
-            }
-            .buttonStyle(PlainButtonStyle())
-            .disabled(missionTopic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(missionTopic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
-            .padding(.horizontal, 24)
-        }
-    }
-}
-
-// MARK: - Approvals Section
-
-struct ApprovalsSection: View {
-    @StateObject private var manager = ToolCallManager.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "Pending Approvals", subtitle: "Review side effects before JARVIS executes them")
-
-            if manager.pendingApprovals.isEmpty {
-                EmptyStateView(
-                    icon: "checkmark.shield",
-                    title: "No pending approvals",
-                    subtitle: "Read-only tools can run autonomously. Writes and high-impact actions wait here."
-                )
-                .padding(.horizontal, 24)
-            } else {
-                LazyVStack(spacing: 12) {
-                    ForEach(manager.pendingApprovals) { call in
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(call.toolName)
-                                .font(JARVISFont.headline)
-                                .foregroundColor(Color.jarvisTextPrimary)
-                            Text("Argument keys: " + call.arguments.keys.sorted().joined(separator: ", "))
+                    // Progress
+                    if isRunning || progress > 0 {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Progress")
+                                    .font(JARVISFont.headline)
+                                Spacer()
+                                Text("\(Int(progress * 100))%")
+                                    .font(JARVISFont.caption)
+                            }
+                            ProgressView(value: progress)
+                                .tint(Color.jarvisCyan)
+                            Text(currentStep)
                                 .font(JARVISFont.caption2)
                                 .foregroundColor(Color.jarvisTextSecondary)
-                            HStack(spacing: 12) {
-                                Button("Reject") {
-                                    _ = manager.rejectToolCall(id: call.id)
-                                }
-                                .foregroundColor(Color.jarvisOffline)
-                                Spacer()
-                                Button("Approve & Run") {
-                                    Task { _ = await manager.approveToolCall(id: call.id) }
-                                }
-                                .foregroundColor(Color.jarvisCyan)
+                        }
+                        .padding(20)
+                        .glassPanel(cornerRadius: 16)
+                        .padding(.horizontal, 24)
+                    }
+
+                    // Results
+                    if !results.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Results")
+                                .font(JARVISFont.headline)
+                                .foregroundColor(Color.jarvisTextPrimary)
+
+                            ForEach(results) { result in
+                                ResearchResultCard(result: result)
                             }
                         }
-                        .padding(14)
-                        .glassPanel(cornerRadius: 14)
+                        .padding(.horizontal, 24)
                     }
                 }
-                .padding(.horizontal, 24)
+            }
+            .background(Color.jarvisBackground.ignoresSafeArea())
+            .navigationTitle("Autonomous Lab")
+        }
+    }
+
+    private func startResearch() {
+        isRunning = true
+        progress = 0
+        currentStep = "Initializing..."
+        results.removeAll()
+
+        Task {
+            let steps = [
+                "Planning research approach",
+                "Gathering sources",
+                "Analyzing content",
+                "Synthesizing findings",
+                "Generating report"
+            ]
+
+            for (index, step) in steps.enumerated() {
+                await MainActor.run {
+                    currentStep = step
+                    progress = Double(index) / Double(steps.count)
+                }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+            }
+
+            // Simulate results
+            await MainActor.run {
+                results = [
+                    ResearchResult(
+                        title: "Key Finding 1",
+                        summary: "Research indicates significant correlation...",
+                        sources: ["source1.com", "source2.com"],
+                        confidence: 0.85
+                    ),
+                    ResearchResult(
+                        title: "Key Finding 2",
+                        summary: "Alternative approach shows promise...",
+                        sources: ["source3.com"],
+                        confidence: 0.72
+                    )
+                ]
+                progress = 1.0
+                currentStep = "Complete"
+                isRunning = false
             }
         }
     }
 }
 
-// MARK: - Audit Section
-
-struct AuditSection: View {
-    @EnvironmentObject var appState: AppState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "Execution Audit", subtitle: "Tool call history & approvals")
-
-            let log = JARVISToolRegistry.shared.executionLog.reversed()
-
-            if log.isEmpty {
-                EmptyStateView(
-                    icon: "doc.text",
-                    title: "No audit entries",
-                    subtitle: "Tool executions will be logged here"
-                )
-                .padding(.horizontal, 24)
-            } else {
-                LazyVStack(spacing: 8) {
-                    ForEach(Array(log.prefix(20))) { record in
-                        AuditRow(record: record)
-                    }
-                }
-                .padding(.horizontal, 24)
-            }
-        }
-    }
-}
-
-// MARK: - Supporting Types
-
-struct AgentRow: Identifiable {
+struct ResearchResult: Identifiable {
     let id = UUID()
-    let name: String
-    let status: AgentStatus
-    let role: String
-    let lastSeen: String
+    let title: String
+    let summary: String
+    let sources: [String]
+    let confidence: Double
 }
 
-enum AgentStatus {
-    case online, offline, busy
-}
-
-struct AgentRowView: View {
-    let agent: AgentRow
+struct ResearchResultCard: View {
+    let result: ResearchResult
 
     var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(statusColor(agent.status).opacity(0.15))
-                .frame(width: 40, height: 40)
-                .overlay(
-                    Image(systemName: statusIcon(agent.status))
-                        .font(.system(size: 16))
-                        .foregroundColor(statusColor(agent.status))
-                )
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(agent.name)
-                    .font(JARVISFont.body)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                Text(agent.role)
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextSecondary)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(result.title)
+                    .font(JARVISFont.headline)
+                Spacer()
+                ConfidenceBadge(confidence: result.confidence)
             }
-
-            Spacer()
-
-            Text(agent.lastSeen)
+            Text(result.summary)
                 .font(JARVISFont.caption2)
-                .foregroundColor(Color.jarvisTextTertiary)
-        }
-        .padding(12)
-        .glassPanel(cornerRadius: 12)
-    }
-
-    private func statusColor(_ s: AgentStatus) -> Color {
-        switch s {
-        case .online: return Color.jarvisOnline
-        case .offline: return Color.jarvisOffline
-        case .busy: return Color.jarvisPending
-        }
-    }
-
-    private func statusIcon(_ s: AgentStatus) -> String {
-        switch s {
-        case .online: return "checkmark.fill"
-        case .offline: return "xmark"
-        case .busy: return "clock.fill"
-        }
-    }
-}
-
-struct LabToolRow: View {
-    let entry: ToolRegistryEntry
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "wand.and.stars")
-                .font(.system(size: 16))
-                .foregroundColor(Color.jarvisCyan)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.name)
-                    .font(JARVISFont.body)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                Text(entry.version)
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextSecondary)
-            }
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12))
-                .foregroundColor(Color.jarvisTextTertiary)
-        }
-        .padding(12)
-        .glassPanel(cornerRadius: 12)
-    }
-}
-
-struct MissionRow: View {
-    let task: BackgroundTask
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "rocket.fill")
-                .font(.system(size: 16))
-                .foregroundColor(Color.jarvisTeal)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.title)
-                    .font(JARVISFont.body)
-                    .foregroundColor(Color.jarvisTextPrimary)
-                Text(task.type.rawValue.capitalized)
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextSecondary)
-            }
-
-            Spacer()
-
-            StatusPill(
-                label: task.status.rawValue.capitalized,
-                status: task.status == .running,
-                detail: nil
-            )
-        }
-        .padding(12)
-        .glassPanel(cornerRadius: 12)
-    }
-}
-
-struct AuditRow: View {
-    let record: ToolAuditRecord
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(record.success ? Color.jarvisOnline.opacity(0.15) : Color.jarvisOffline.opacity(0.15))
-                .frame(width: 36, height: 36)
-                .overlay(
-                    Image(systemName: record.success ? "checkmark.fill" : "xmark")
-                        .font(.system(size: 14))
-                        .foregroundColor(record.success ? Color.jarvisOnline : Color.jarvisOffline)
-                )
-
-            VStack(alignment: .leading, spacing: 2) {
+                .foregroundColor(Color.jarvisTextSecondary)
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
-                    Text(record.toolName)
-                        .font(JARVISFont.body)
-                        .foregroundColor(Color.jarvisTextPrimary)
-                    Spacer()
-                    Text(record.success ? "OK" : "FAILED")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(record.success ? Color.jarvisOnline : Color.jarvisOffline)
+                    ForEach(result.sources, id: \.self) { source in
+                        Text(source)
+                            .font(.caption2)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.jarvisSurfaceElevated)
+                            .cornerRadius(8)
+                    }
                 }
-                if let error = record.error, !error.isEmpty {
-                    Text(error)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
-                        .foregroundColor(Color.jarvisOffline)
-                        .lineLimit(2)
-                }
-                Text("\(Int(record.durationMs))ms • \(record.timestamp, style: .time)")
-                    .font(JARVISFont.caption2)
-                    .foregroundColor(Color.jarvisTextTertiary)
             }
         }
-        .padding(10)
-        .glassPanel(cornerRadius: 12)
+        .padding(14)
+        .glassPanel(cornerRadius: 14)
+    }
+}
+
+struct ConfidenceBadge: View {
+    let confidence: Double
+
+    var body: some View {
+        Text("\(Int(confidence * 100))%")
+            .font(.caption.weight(.bold))
+            .foregroundColor(Color.jarvisBackground)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(confidenceColor)
+            .cornerRadius(8)
+    }
+
+    private var confidenceColor: Color {
+        if confidence >= 0.8 { return Color.jarvisOnline }
+        else if confidence >= 0.6 { return Color.jarvisAmber }
+        else { return Color.jarvisOffline }
     }
 }

@@ -1,132 +1,70 @@
-//
-//  CommandCenterNavigation.swift
-//  JARVISApp
-//
-//  Premium bottom navigation shell replacing the basic five-tab TabView.
-//
-
 import SwiftUI
 
-enum JARVISTab: String, CaseIterable, Identifiable {
-    case home = "home"
-    case chat = "chat"
-    case brain = "brain"
-    case lab = "lab"
-    case system = "system"
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .home: return "Command"
-        case .chat: return "Chat"
-        case .brain: return "Brain"
-        case .lab: return "Lab"
-        case .system: return "System"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .home: return "circle.grid.3x3.fill"
-        case .chat: return "bubble.fill"
-        case .brain: return "brain.fill"
-        case .lab: return "atom"
-        case .system: return "gearshape.fill"
-        }
-    }
-
-    var activeIcon: String {
-        switch self {
-        case .home: return "circle.grid.3x3.fill"
-        case .chat: return "bubble.fill"
-        case .brain: return "brain.head.profile"
-        case .lab: return "atom"
-        case .system: return "gearshape.fill"
-        }
-    }
-}
-
+/// Navigation wrapper for Command Center with proper tab handling
 struct CommandCenterNavigation: View {
     @EnvironmentObject var appState: AppState
-    @State private var selectedTab: JARVISTab = .home
+    @State private var selectedTab: ContentView.Tab = .chat
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            // Content area
-            Group {
-                switch selectedTab {
-                case .home:
-                    CommandCenterView()
-                case .chat:
-                    PremiumChatView()
-                case .brain:
-                    BrainView()
-                case .lab:
-                    AutonomousLabView()
-                case .system:
-                    SystemControlView()
-                }
+        TabView(selection: $selectedTab) {
+            // Brain Tab
+            NavigationStack {
+                BrainView()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.jarvisBackground.ignoresSafeArea())
-
-            // Bottom navigation bar
-            VStack(spacing: 0) {
-                Divider()
-                    .background(Color.jarvisGlassBorder)
-
-                HStack(spacing: 0) {
-                    ForEach(JARVISTab.allCases) { tab in
-                        BottomNavItem(
-                            tab: tab,
-                            isSelected: selectedTab == tab
-                        )
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                                selectedTab = tab
-                            }
-                        }
-                    }
-                }
-                .frame(height: 86)
-                .background(
-                    Color.jarvisSurface
-                        .overlay(alignment: .top) {
-                            Color.jarvisGlassBorder.frame(height: 0.5)
-                        }
-                )
-                .safeAreaPadding(.horizontal, 20)
+            .tabItem {
+                Label("Brain", systemImage: "brain.head.profile")
             }
+            .tag(ContentView.Tab.brain)
+
+            // Chat Tab
+            NavigationStack {
+                ChatView()
+            }
+            .tabItem {
+                Label("Chat", systemImage: "bubble.left.and.bubble.right.fill")
+            }
+            .tag(ContentView.Tab.chat)
+
+            // Voice Tab
+            NavigationStack {
+                VoiceView()
+            }
+            .tabItem {
+                Label("Voice", systemImage: "waveform")
+            }
+            .tag(ContentView.Tab.voice)
+
+            // Command Center Tab
+            NavigationStack {
+                CommandCenterView()
+            }
+            .tabItem {
+                Label("Command Center", systemImage: "rectangle.3.group")
+            }
+            .tag(ContentView.Tab.commandCenter)
+
+            // Settings Tab
+            NavigationStack {
+                SettingsView()
+            }
+            .tabItem {
+                Label("Settings", systemImage: "gearshape.fill")
+            }
+            .tag(ContentView.Tab.settings)
         }
-        .ignoresSafeArea(.container, edges: .bottom)
+        .tint(Color.jarvisCyan)
     }
 }
 
-struct BottomNavItem: View {
-    let tab: JARVISTab
-    let isSelected: Bool
+// Re-export ContentView.Tab for use here
+extension ContentView {
+    enum Tab: String, CaseIterable, Identifiable {
+        case brain = "Brain"
+        case chat = "Chat"
+        case voice = "Voice"
+        case commandCenter = "Command Center"
+        case settings = "Settings"
 
-    var body: some View {
-        VStack(spacing: 4) {
-            Image(systemName: isSelected ? tab.activeIcon : tab.icon)
-                .font(.system(size: 22, weight: isSelected ? .semibold : .regular))
-                .foregroundColor(isSelected ? Color.jarvisCyan : Color.jarvisTextSecondary)
-                .scaleEffect(isSelected ? 1.1 : 1.0)
-                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isSelected)
-
-            Text(tab.title)
-                .font(.system(size: 10, weight: isSelected ? .semibold : .regular))
-                .foregroundColor(isSelected ? Color.jarvisCyan : Color.jarvisTextTertiary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(
-            isSelected
-            ? Color.jarvisCyan.opacity(0.08)
-            : Color.clear
-        )
-        .cornerRadius(12)
+        var id: String { rawValue }
     }
 }

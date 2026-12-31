@@ -1,121 +1,122 @@
-//
-//  ToolRegistry.swift
-//  JARVISApp
-//
-//  JARVIS Tool SDK — Tool Registry
-//  Central registry for all JARVIS tools with auto-registration.
-//  Tools register themselves via static `registerAll` calls.
-//  The Tool Manager provides execution, audit logging, and self-testing.
-//
-
 import Foundation
 
-// MARK: - Tool Registry
-
-/// Central registry for all JARVIS tools.
-/// Tools call `JARVISToolRegistry.register(_:)` in their `init()` or via a static initializer.
+/// Tool registry for JARVIS tool management
 @MainActor
-public final class JARVISToolRegistry: ObservableObject, Sendable {
-    public static let shared = JARVISToolRegistry()
+final class JARVISToolManager: ObservableObject {
+    static let shared = JARVISToolManager()
 
-    @Published public var entries: [ToolRegistryEntry] = []
-    @Published public var executionLog: [ToolAuditRecord] = []
+    @Published var registeredTools: [String: any ToolProtocol] = [:]
+    @Published var toolCategories: [ToolCategory] = []
 
-    private var tools: [String: any JARVISTool] = [:]
-    private var lock = NSLock()
-
-    private init() {}
-
-    /// Register a tool type. Instantiates it and records its metadata.
-    public func register<T: JARVISTool>(_ type: T.Type) {
-        let id = type.toolId
-        lock.lock()
-        defer { lock.unlock() }
-        guard tools[id] == nil else { return }
-        let instance = type.init()
-        tools[id] = instance
-        entries.append(ToolRegistryEntry(tool: instance))
-        entries.sort { $0.name < $1.name }
+    private init() {
+        registerDefaultCategories()
     }
 
-    /// Register multiple tool types.
-    public func registerAll<T: JARVISTool>(_ types: [T.Type]) {
-        for type in types { register(type) }
-    }
-
-    /// Get a tool instance by ID.
-    public func tool(for id: String) -> (any JARVISTool)? {
-        lock.lock()
-        defer { lock.unlock() }
-        return tools[id]
-    }
-
-    /// Get all registered tool entries (for UI display).
-    public var allEntries: [ToolRegistryEntry] {
-        lock.lock()
-        defer { lock.unlock() }
-        return entries
-    }
-
-    /// Get audit log entries for a specific tool.
-    public func auditLog(for toolId: String) -> [ToolAuditRecord] {
-        lock.lock()
-        defer { lock.unlock() }
-        return executionLog.filter { $0.toolId == toolId }
-    }
-
-    /// Clear audit log.
-    public func clearAuditLog() {
-        lock.lock()
-        defer { lock.unlock() }
-        executionLog.removeAll()
-    }
-
-    /// Record an execution result (called by JARVISToolManager).
-    public func recordExecution(_ result: ToolExecutionResult) {
-        lock.lock()
-        defer { lock.unlock() }
-        let toolName = tools[result.toolId].map { type(of: $0).toolName } ?? result.toolId
-        let record = ToolAuditRecord(
-            toolId: result.toolId,
-            toolName: toolName,
-            invocationId: result.invocationId,
-            success: result.success,
-            error: result.error,
-            durationMs: result.durationMs,
-            timestamp: result.completedAt,
-            capabilitiesRequired: result.capabilitiesRequired,
-            permissionsGranted: result.permissionsGranted
-        )
-        executionLog.append(record)
-        if executionLog.count > 1000 {
-            executionLog = Array(executionLog.suffix(1000))
+    func register(_ tool: any ToolProtocol) {
+        registeredTools[tool.name] = tool
+        
+        // Update category
+        if let index = toolCategories.firstIndex(where: { $0.id == tool.category }) {
+            toolCategories[index].tools.append(tool.name)
         }
     }
-}
 
-// MARK: - Convenience registration helper
+    func unregister(_ name: String) {
+        registeredTools.removeValue(forKey: name)
+        
+        for index in toolCategories.indices {
+            toolCategories[index].tools.removeAll { $0 == name }
+        }
+    }
 
-extension JARVISTool {
-    /// Register this tool type with the shared registry.
-    @MainActor
-    public static func registerWithRegistry() {
-        JARVISToolRegistry.shared.register(Self.self)
+    func tool(named name: String) -> (any ToolProtocol)? {
+        registeredTools[name]
+    }
+
+    func tools(in category: ToolCategory.ID) -> [any ToolProtocol] {
+        guard let cat = toolCategories.first(where: { $0.id == category }) else { return [] }
+        return cat.tools.compactMap { registeredTools[$0] }
+    }
+
+    func executeTool(_ name: String, parameters: [String: Any]) async throws -> ToolResult {
+        guard let tool = registeredTools[name] else {
+            throw ToolError.toolNotFound(name)
+        }
+        
+        return try await tool.execute(parameters: parameters)
+    }
+
+    private func registerDefaultCategories() {
+        toolCategories = [
+            ToolCategory(id: "research", name: "Research & Intelligence", icon: "magnifyingglass", color: .jarvisCyan),
+            ToolCategory(id: "voice", name: "Voice", icon: "waveform", color: .jarvisTeal),
+            ToolCategory(id: "model", name: "Model Management", icon: "brain.head.profile", color: .jarvisAmber),
+            ToolCategory(id: "memory", name: "Memory", icon: "memorychip", color: .green),
+            ToolCategory(id: "mcp", name: "MCP", icon: "network", color: .blue),
+            ToolCategory(id: "system", name: "System", icon: "gearshape", color: .orange),
+            ToolCategory(id: "settings", name: "Settings", icon: "slider.horizontal.3", color: .purple),
+            ToolCategory(id: "diagnostics", name: "Diagnostics", icon: "stethoscope", color: .red)
+        ]
     }
 }
 
-// MARK: - Pre-registered tool list
+// MARK: - Tool Types
 
-/// Call this once at app launch to register all JARVIS tools.
-@MainActor
-public func registerAllJARVISTools() {
-    // Registry powers tool discovery and audit views.
-    JARVISToolRegistry.shared.register(CaptureThoughtTool.self)
-    JARVISToolRegistry.shared.register(DeviceDiagnosticsTool.self)
-    JARVISToolRegistry.shared.register(StartResearchMissionTool.self)
+protocol ToolProtocol {
+    var name: String { get }
+    var description: String { get }
+    var category: ToolCategory.ID { get }
+    var parameters: [ToolParameter] { get }
+    var requiredPermissions: [String] { get }
 
-    // Manager powers execution from App Intents and native tool calls.
-    JARVISToolManager.shared.register(CaptureThoughtTool.self)
-    JARVISToolManager.shared.register(DeviceDiagnosticsTool.self)
-    JARVISToolManager.shared.register(StartResearchMissionTool.self)
+    func execute(parameters: [String: Any]) async throws -> ToolResult
+}
+
+struct ToolParameter {
+    let name: String
+    let type: ParameterType
+    let description: String
+    let required: Bool
+    let defaultValue: Any?
+}
+
+enum ParameterType: String {
+    case string = "string"
+    case integer = "integer"
+    case number = "number"
+    case boolean = "boolean"
+    case array = "array"
+    case object = "object"
+}
+
+struct ToolResult {
+    let success: Bool
+    let output: Any?
+    let error: String?
+    let metadata: [String: Any]?
+}
+
+struct ToolCategory {
+    typealias ID = String
+    let id: ID
+    let name: String
+    let icon: String
+    let color: Color
+    var tools: [String] = []
+}
+
+enum ToolError: LocalizedError {
+    case toolNotFound(String)
+    case invalidParameters(String)
+    case executionFailed(String)
+    case permissionDenied(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .toolNotFound(let name): return "Tool not found: \(name)"
+        case .invalidParameters(let msg): return "Invalid parameters: \(msg)"
+        case .executionFailed(let msg): return "Execution failed: \(msg)"
+        case .permissionDenied(let msg): return "Permission denied: \(msg)"
+        }
+    }
 }

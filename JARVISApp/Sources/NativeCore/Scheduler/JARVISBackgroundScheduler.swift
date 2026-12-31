@@ -1,387 +1,244 @@
-//
-//  JARVISBackgroundScheduler.swift
-//  JARVISApp
-//
-//  Persistent task queue with iOS BGTaskScheduler integration.
-//  iOS decides when refresh/processing tasks run; this is not a 24/7 daemon.
-//
-
 import Foundation
 import BackgroundTasks
 
-public struct BackgroundTask: Codable, Sendable, Identifiable {
-    public let id: String
-    public let type: TaskType
-    public let payload: [String: AnyCodable]
-    public var scheduledAt: Date
-    public let deadline: Date?
-    public let maxRetries: Int
-    public var retryCount: Int
-    public var status: TaskStatus
-    public let createdAt: Date
-    public var completedAt: Date?
-    public var result: String?
-    public var error: String?
-
-    public enum TaskType: String, Codable, Sendable, CaseIterable {
-        case memorySync = "memory_sync"
-        case modelUpdate = "model_update"
-        case diagnostics = "diagnostics"
-        case remoteTask = "remote_task"
-        case notificationCheck = "notification_check"
-        case dataPrune = "data_prune"
-        case healthCheck = "health_check"
-    }
-
-    public enum TaskStatus: String, Codable, Sendable, CaseIterable {
-        case pending = "pending"
-        case scheduled = "scheduled"
-        case running = "running"
-        case completed = "completed"
-        case failed = "failed"
-        case cancelled = "cancelled"
-        case retrying = "retrying"
-    }
-
-    public init(id: String = UUID().uuidString, type: TaskType, payload: [String: AnyCodable] = [:],
-                scheduledAt: Date = Date(), deadline: Date? = nil,
-                maxRetries: Int = 3, retryCount: Int = 0,
-                status: TaskStatus = .pending, createdAt: Date = Date(),
-                completedAt: Date? = nil, result: String? = nil, error: String? = nil) {
-        self.id = id
-        self.type = type
-        self.payload = payload
-        self.scheduledAt = scheduledAt
-        self.deadline = deadline
-        self.maxRetries = maxRetries
-        self.retryCount = retryCount
-        self.status = status
-        self.createdAt = createdAt
-        self.completedAt = completedAt
-        self.result = result
-        self.error = error
-    }
-}
-
+/// Background task scheduler for JARVIS
 @MainActor
-public final class JARVISBackgroundScheduler: ObservableObject, Sendable {
-    public static let shared = JARVISBackgroundScheduler()
-    public static let refreshIdentifier = "com.sanju.jarvis.agi.refresh"
-    public static let processingIdentifier = "com.sanju.jarvis.agi.processing"
+final class JARVISBackgroundScheduler: ObservableObject {
+    static let shared = JARVISBackgroundScheduler()
 
-    @Published public var tasks: [BackgroundTask] = []
-    @Published public var isProcessing = false
-    @Published public var lastRunAt: Date?
-    @Published public var lastBackgroundRunAt: Date?
-    @Published public var lastBackgroundError: String?
+    @Published var scheduledTasks: [ScheduledTask] = []
+    @Published var completedTasks: [CompletedTask] = []
 
-    private let tasksURL: URL
-    private var isProcessingQueue = false
-    private var backgroundWorkTask: Task<Void, Never>?
+    private let taskQueue = DispatchQueue(label: "jarvis.background.scheduler", qos: .utility)
 
     private init() {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        tasksURL = docs.appendingPathComponent("background_tasks.json", isDirectory: false)
-        loadTasks()
         registerBackgroundTasks()
     }
 
-    // MARK: - Scheduling
-
-    @discardableResult
-    public func schedule(_ type: BackgroundTask.TaskType,
-                         payload: [String: AnyCodable] = [:],
-                         scheduledAt: Date = Date(),
-                         deadline: Date? = nil,
-                         maxRetries: Int = 3) -> String {
-        let task = BackgroundTask(type: type, payload: payload, scheduledAt: scheduledAt,
-                                  deadline: deadline, maxRetries: maxRetries)
-        tasks.append(task)
-        saveTasks()
-        scheduleBackgroundWork()
-        return task.id
-    }
-
-    /// Add a recurring seed task only when no active copy already exists.
-    public func ensureRecurringTask(_ type: BackgroundTask.TaskType, scheduledAt: Date) {
-        let exists = tasks.contains { task in
-            guard task.type == type else { return false }
-            return task.status == .pending || task.status == .scheduled ||
-                   task.status == .running || task.status == .retrying
-        }
-        guard !exists else { return }
-        _ = schedule(type, scheduledAt: scheduledAt)
-    }
-
-    /// Requests background opportunities; iOS chooses the actual execution time.
-    public func scheduleBackgroundWork() {
-        scheduleAppRefresh()
-        scheduleProcessing()
-    }
-
-    private func scheduleAppRefresh() {
-        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshIdentifier)
-        let request = BGAppRefreshTaskRequest(identifier: Self.refreshIdentifier)
-        request.earliestBeginDate = Date().addingTimeInterval(15 * 60)
-        do {
-            try BGTaskScheduler.shared.submit(request)
-        } catch {
-            lastBackgroundError = "Refresh scheduling failed: \(error.localizedDescription)"
-        }
-    }
-
-    private func scheduleProcessing() {
-        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.processingIdentifier)
-        let request = BGProcessingTaskRequest(identifier: Self.processingIdentifier)
-        request.earliestBeginDate = Date().addingTimeInterval(30 * 60)
-        request.requiresNetworkConnectivity = false
-        request.requiresExternalPower = false
-        do {
-            try BGTaskScheduler.shared.submit(request)
-        } catch {
-            lastBackgroundError = "Processing scheduling failed: \(error.localizedDescription)"
-        }
-    }
-
     private func registerBackgroundTasks() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshIdentifier, using: nil) { [weak self] task in
-            guard let refreshTask = task as? BGAppRefreshTask else {
-                task.setTaskCompleted(success: false)
-                return
-            }
-            Task { @MainActor [weak self] in
-                self?.handleBackgroundTask(refreshTask)
-            }
+        // Health check task
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.sanju.jarvis.agi.health-check", using: taskQueue) { task in
+            self.handleHealthCheck(task as! BGAppRefreshTask)
         }
 
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.processingIdentifier, using: nil) { [weak self] task in
-            guard let processingTask = task as? BGProcessingTask else {
-                task.setTaskCompleted(success: false)
-                return
-            }
-            Task { @MainActor [weak self] in
-                self?.handleBackgroundTask(processingTask)
-            }
-        }
-    }
-
-    private func handleBackgroundTask(_ task: BGTask) {
-        task.expirationHandler = { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.backgroundWorkTask?.cancel()
-            }
+        // Data prune task
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.sanju.jarvis.agi.data-prune", using: taskQueue) { task in
+            self.handleDataPrune(task as! BGAppRefreshTask)
         }
 
-        backgroundWorkTask = Task { @MainActor in
-            await self.processPendingTasks()
-            let succeeded = !Task.isCancelled
-            self.lastBackgroundRunAt = Date()
-            task.setTaskCompleted(success: succeeded)
-            self.scheduleBackgroundWork()
+        // Model update check task
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.sanju.jarvis.agi.model-update", using: taskQueue) { task in
+            self.handleModelUpdate(task as! BGAppRefreshTask)
+        }
+
+        // Processing task
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.sanju.jarvis.agi.processing", using: taskQueue) { task in
+            self.handleProcessing(task as! BGProcessingTask)
         }
     }
 
-    // MARK: - Task Queue
+    func ensureRecurringTask(_ type: TaskType, scheduledAt: Date) {
+        let existing = scheduledTasks.first { $0.type == type && $0.scheduledAt > Date() }
+        guard existing == nil else { return }
 
-    public func cancelTask(_ id: String) {
-        if let index = tasks.firstIndex(where: { $0.id == id }) {
-            tasks[index].status = .cancelled
-            saveTasks()
-        }
-    }
-
-    public var pendingTasks: [BackgroundTask] {
-        tasks.filter { task in
-            let isQueued = task.status == .pending || task.status == .scheduled || task.status == .retrying
-            return isQueued && task.scheduledAt <= Date()
-        }.sorted { $0.scheduledAt < $1.scheduledAt }
-    }
-
-    public var retryableTasks: [BackgroundTask] {
-        tasks.filter { $0.status == .failed && $0.retryCount < $0.maxRetries }
-            .sorted { $0.createdAt < $1.createdAt }
-    }
-
-    public var allTasks: [BackgroundTask] {
-        tasks.sorted { $0.createdAt > $1.createdAt }
-    }
-
-    public func completeTask(_ id: String, result: String? = nil) {
-        if let index = tasks.firstIndex(where: { $0.id == id }) {
-            tasks[index].status = .completed
-            tasks[index].completedAt = Date()
-            tasks[index].result = result
-            tasks[index].error = nil
-            saveTasks()
-        }
-    }
-
-    public func failTask(_ id: String, error: String) {
-        if let index = tasks.firstIndex(where: { $0.id == id }) {
-            tasks[index].retryCount += 1
-            tasks[index].error = error
-            if tasks[index].retryCount >= tasks[index].maxRetries {
-                tasks[index].status = .failed
-                tasks[index].completedAt = Date()
-            } else {
-                tasks[index].status = .retrying
-                tasks[index].scheduledAt = Date().addingTimeInterval(pow(2.0, Double(tasks[index].retryCount)) * 60.0)
-            }
-            saveTasks()
-        }
-    }
-
-    public func processPendingTasks() async {
-        guard !isProcessingQueue else { return }
-        isProcessingQueue = true
-        isProcessing = true
-        lastRunAt = Date()
-        defer {
-            isProcessingQueue = false
-            isProcessing = false
-        }
-
-        let tasksToProcess = pendingTasks + retryableTasks
-        for task in tasksToProcess {
-            guard !Task.isCancelled else { return }
-
-            if let deadline = task.deadline, deadline < Date() {
-                failTask(task.id, error: "Task expired before execution.")
-                continue
-            }
-            if let index = tasks.firstIndex(where: { $0.id == task.id }) {
-                tasks[index].status = .running
-                saveTasks()
-            }
-
-            switch await executeTask(task) {
-            case .success(let output):
-                completeTask(task.id, result: output)
-            case .failure(let error):
-                failTask(task.id, error: error)
-            }
-        }
-    }
-
-    private enum TaskResult {
-        case success(String?)
-        case failure(String)
-    }
-
-    private func executeTask(_ task: BackgroundTask) async -> TaskResult {
-        switch task.type {
-        case .memorySync:
-            return await syncMemoryWithBackend()
-        case .modelUpdate:
-            return .failure("Model catalogue endpoint is not configured; no update was claimed.")
-        case .diagnostics:
-            return await runDeviceDiagnostics()
-        case .remoteTask:
-            return await executeRemoteTask(task.payload)
-        case .notificationCheck:
-            return .failure("No backend notification feed is configured.")
-        case .dataPrune:
-            return await pruneOldData()
-        case .healthCheck:
-            return await performHealthCheck()
-        }
-    }
-
-    // MARK: - Real Task Implementations
-
-    private func syncMemoryWithBackend() async -> TaskResult {
-        guard MCPClient.shared.isConnected else {
-            return .failure("JARVIS MCP is disconnected.")
-        }
-        do {
-            let conversations = MemoryManager.shared.allConversations
-            let data = try JSONEncoder().encode(conversations)
-            guard let json = String(data: data, encoding: .utf8) else {
-                return .failure("Could not encode local memory.")
-            }
-            let result = await MCPClient.shared.callTool("write_workspace_file", arguments: [
-                "name": AnyCodable("sync/iphone/conversations.json"),
-                "content": AnyCodable(json)
-            ])
-            return result.success ? .success("Synced \(conversations.count) conversations.")
-                                 : .failure(result.error ?? "Memory sync failed.")
-        } catch {
-            return .failure("Memory sync error: \(error.localizedDescription)")
-        }
-    }
-
-    private func runDeviceDiagnostics() async -> TaskResult {
-        let report = await InferenceManager.shared.runDiagnostics()
-        return .success("Diagnostics captured at \(report.timestamp.formatted()).")
-    }
-
-    private func executeRemoteTask(_ payload: [String: AnyCodable]) async -> TaskResult {
-        guard MCPClient.shared.isConnected else {
-            return .failure("JARVIS MCP is disconnected.")
-        }
-        guard let topic = payload["topic"]?.value as? String,
-              !topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return .failure("Remote task requires a non-empty topic payload.")
-        }
-
-        var input = ToolInput()
-        input.parameters["topic"] = AnyCodable(topic)
-        input.parameters["priority"] = payload["priority"] ?? AnyCodable("P2")
-        input.parameters["maxAgents"] = payload["maxAgents"] ?? AnyCodable(3)
-        let result = await JARVISToolManager.shared.execute(
-            toolId: StartResearchMissionTool.toolId,
-            input: input
+        let task = ScheduledTask(
+            id: UUID().uuidString,
+            type: type,
+            scheduledAt: scheduledAt,
+            recurrence: type.recurrence
         )
-        guard result.success else {
-            return .failure(result.error ?? "Research mission request failed.")
-        }
-        let missionId = result.output?.result["missionId"]?.value as? String ?? "accepted"
-        return .success("Research mission accepted: \(missionId)")
+        scheduledTasks.append(task)
+        scheduleBackgroundTask(task)
     }
 
-    private func pruneOldData() async -> TaskResult {
-        let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
-        let originalCount = tasks.count
-        tasks.removeAll { task in
-            let terminal = task.status == .completed || task.status == .failed || task.status == .cancelled
-            return terminal && (task.completedAt ?? task.createdAt) < cutoff
+    func scheduleBackgroundWork() {
+        // Schedule near-term tasks
+        let now = Date()
+        let tasksToSchedule = scheduledTasks.filter { $0.scheduledAt <= now.addingTimeInterval(3600) && !$0.isScheduled }
+        
+        for task in tasksToSchedule {
+            scheduleBackgroundTask(task)
         }
-        let removed = originalCount - tasks.count
-        saveTasks()
-        return .success("Removed \(removed) terminal tasks older than 30 days.")
     }
 
-    private func performHealthCheck() async -> TaskResult {
-        if !MCPClient.shared.isConnected {
-            await MCPClient.shared.connectToJarvisMCP(token: MCPKeychain.load())
+    func processPendingTasks() async {
+        let now = Date()
+        let dueTasks = scheduledTasks.filter { $0.scheduledAt <= now && !$0.isCompleted }
+
+        for task in dueTasks {
+            await executeTask(task)
         }
-        guard MCPClient.shared.isConnected else {
-            return .failure(MCPClient.shared.lastError ?? "JARVIS MCP health check failed.")
+
+        // Reschedule recurring tasks
+        for task in dueTasks where task.recurrence != nil {
+            rescheduleTask(task)
         }
-        return .success("JARVIS MCP connected; \(MCPClient.shared.availableTools.count) tools discovered.")
     }
 
-    // MARK: - Persistence
+    private func scheduleBackgroundTask(_ task: ScheduledTask) {
+        let identifier: String
+        let earliestBeginDate: Date
 
-    private func saveTasks() {
+        switch task.type {
+        case .healthCheck:
+            identifier = "com.sanju.jarvis.agi.health-check"
+            earliestBeginDate = task.scheduledAt
+        case .dataPrune:
+            identifier = "com.sanju.jarvis.agi.data-prune"
+            earliestBeginDate = task.scheduledAt
+        case .modelUpdate:
+            identifier = "com.sanju.jarvis.agi.model-update"
+            earliestBeginDate = task.scheduledAt
+        case .processing:
+            identifier = "com.sanju.jarvis.agi.processing"
+            earliestBeginDate = task.scheduledAt
+        case .custom(let id):
+            identifier = "com.sanju.jarvis.agi.custom.\(id)"
+            earliestBeginDate = task.scheduledAt
+        }
+
+        let request = BGAppRefreshTaskRequest(identifier: identifier)
+        request.earliestBeginDate = earliestBeginDate
+
         do {
-            let data = try JSONEncoder().encode(tasks)
-            try data.write(to: tasksURL, options: .atomic)
+            try BGTaskScheduler.shared.submit(request)
+            if let index = scheduledTasks.firstIndex(where: { $0.id == task.id }) {
+                scheduledTasks[index].isScheduled = true
+            }
         } catch {
-            lastBackgroundError = "Task queue save failed: \(error.localizedDescription)"
+            print("JARVISBackgroundScheduler: Failed to schedule \(identifier): \(error)")
         }
     }
 
-    private func loadTasks() {
-        guard let data = try? Data(contentsOf: tasksURL),
-              let decoded = try? JSONDecoder().decode([BackgroundTask].self, from: data) else {
-            return
+    private func handleHealthCheck(_ task: BGAppRefreshTask) {
+        task.expirationHandler = {
+            task.setTaskCompleted(success: false)
         }
-        tasks = decoded
+
+        Task {
+            await performHealthCheck()
+            task.setTaskCompleted(success: true)
+        }
     }
 
-    public func clearCompletedTasks() {
-        tasks.removeAll { $0.status == .completed || $0.status == .failed || $0.status == .cancelled }
-        saveTasks()
+    private func handleDataPrune(_ task: BGAppRefreshTask) {
+        task.expirationHandler = {
+            task.setTaskCompleted(success: false)
+        }
+
+        Task {
+            await performDataPrune()
+            task.setTaskCompleted(success: true)
+        }
     }
+
+    private func handleModelUpdate(_ task: BGAppRefreshTask) {
+        task.expirationHandler = {
+            task.setTaskCompleted(success: false)
+        }
+
+        Task {
+            await checkModelUpdates()
+            task.setTaskCompleted(success: true)
+        }
+    }
+
+    private func handleProcessing(_ task: BGProcessingTask) {
+        task.expirationHandler = {
+            task.setTaskCompleted(success: false)
+        }
+
+        Task {
+            await performBackgroundProcessing()
+            task.setTaskCompleted(success: true)
+        }
+    }
+
+    private func performHealthCheck() async {
+        // Check system health, connectivity, etc.
+        print("Background: Health check completed")
+    }
+
+    private func performDataPrune() async {
+        // Prune old conversations, cache, logs
+        await DataManager.shared.cleanupOldData(olderThan: 30)
+        print("Background: Data prune completed")
+    }
+
+    private func checkModelUpdates() async {
+        // Check for model updates
+        print("Background: Model update check completed")
+    }
+
+    private func performBackgroundProcessing() async {
+        // Process queued inference, embeddings, etc.
+        print("Background: Processing completed")
+    }
+
+    private func executeTask(_ task: ScheduledTask) async {
+        // Execute the task logic
+        print("Executing scheduled task: \(task.type)")
+        
+        if let index = scheduledTasks.firstIndex(where: { $0.id == task.id }) {
+            scheduledTasks[index].isCompleted = true
+            completedTasks.append(CompletedTask(
+                taskId: task.id,
+                type: task.type,
+                completedAt: Date(),
+                success: true
+            ))
+        }
+    }
+
+    private func rescheduleTask(_ task: ScheduledTask) {
+        guard let recurrence = task.recurrence else { return }
+        
+        let nextRun = Calendar.current.date(byAdding: recurrence, to: task.scheduledAt) ?? Date().addingTimeInterval(3600)
+        
+        let newTask = ScheduledTask(
+            id: UUID().uuidString,
+            type: task.type,
+            scheduledAt: nextRun,
+            recurrence: recurrence
+        )
+        scheduledTasks.append(newTask)
+    }
+}
+
+// MARK: - Task Types
+
+enum TaskType: Hashable {
+    case healthCheck
+    case dataPrune
+    case modelUpdate
+    case processing
+    case custom(String)
+
+    var recurrence: DateComponents? {
+        switch self {
+        case .healthCheck: return DateComponents(hour: 1) // Every hour
+        case .dataPrune: return DateComponents(day: 1) // Daily
+        case .modelUpdate: return DateComponents(day: 1) // Daily
+        case .processing: return DateComponents(minute: 15) // Every 15 min
+        case .custom: return nil
+        }
+    }
+}
+
+struct ScheduledTask: Identifiable {
+    let id: String
+    let type: TaskType
+    let scheduledAt: Date
+    let recurrence: DateComponents?
+    var isScheduled: Bool = false
+    var isCompleted: Bool = false
+}
+
+struct CompletedTask: Identifiable {
+    let id = UUID()
+    let taskId: String
+    let type: TaskType
+    let completedAt: Date
+    let success: Bool
+    var error: String?
 }

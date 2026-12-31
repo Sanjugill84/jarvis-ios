@@ -1,386 +1,171 @@
 import Foundation
-import Combine
 
-/// Streamable HTTP MCP client for the JARVIS iPhone app.
-/// Connects directly to FastMCP's /mcp endpoint (not the old custom REST bridge).
+/// MCP (Model Context Protocol) client for JARVIS VM communication
 @MainActor
 final class MCPClient: ObservableObject {
     static let shared = MCPClient()
 
     @Published var isConnected = false
     @Published var availableTools: [MCPTool] = []
-    @Published var lastError: String?
-    @Published var serverURL: String?
+    @Published var serverInfo: MCPServerInfo?
 
-    private var endpointURL: URL?
-    private var sessionID: String?
-    private var protocolVersion = "2025-03-26"
-    private var nextRequestID = 1
-    private let requestTimeout: TimeInterval = 30
-    private let clientName = "JARVIS iOS"
-    private let clientVersion = "2.0.0"
+    private var webSocketTask: URLSessionWebSocketTask?
+    private var session: URLSession?
+    private var authToken: String?
+    private var reconnectTimer: Timer?
+    private let baseURL = "https://jarvis-ec2.taildddc83.ts.net:8766"
 
-    private init() {}
-
-    /// Connect to an MCP Streamable HTTP endpoint. A host URL is normalized to /mcp.
-    func connect(to urlString: String, token: String? = nil) {
-        guard let endpoint = Self.normalizedEndpoint(urlString) else {
-            lastError = "Invalid MCP server URL"
-            isConnected = false
-            return
-        }
-
-        if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
-            _ = MCPKeychain.store(token)
-        }
-
-        Task {
-            do {
-                try await establishConnection(endpoint: endpoint)
-                serverURL = endpoint.absoluteString
-                isConnected = true
-                lastError = nil
-            } catch {
-                isConnected = false
-                availableTools = []
-                lastError = error.localizedDescription
-            }
-        }
+    private init() {
+        session = URLSession(configuration: .default)
     }
 
-    /// Connect to the user's EC2 FastMCP endpoint through Tailscale Serve.
-    func connectToJarvisMCP(token: String? = nil) async {
-        if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
-            _ = MCPKeychain.store(token)
-        }
+    func connectToJarvisMCP(token: String) async throws {
+        authToken = token
+        isConnected = false
 
-        guard let endpoint = Self.normalizedEndpoint("https://jarvis-ec2.taildddc83.ts.net/mcp") else {
-            lastError = "Invalid JARVIS MCP endpoint"
-            isConnected = false
-            return
-        }
-
-        do {
-            try await establishConnection(endpoint: endpoint)
-            serverURL = endpoint.absoluteString
-            isConnected = true
-            lastError = nil
-        } catch {
-            isConnected = false
-            availableTools = []
-            lastError = error.localizedDescription
-        }
+        // For REST API, we don't need persistent WebSocket
+        // Just verify connection and fetch tools
+        try await fetchServerInfo()
+        try await fetchTools()
+        
+        isConnected = true
     }
 
     func disconnect() {
+        webSocketTask?.cancel(with: .goingAway, reason: nil)
+        webSocketTask = nil
+        reconnectTimer?.invalidate()
+        reconnectTimer = nil
         isConnected = false
         availableTools = []
-        serverURL = nil
-        endpointURL = nil
-        sessionID = nil
-        nextRequestID = 1
+        serverInfo = nil
     }
 
-    // MARK: - MCP handshake
+    func executeTool(_ tool: String, parameters: [String: Any]) async throws -> MCPToolResult {
+        guard isConnected else { throw MCPError.notConnected }
 
-    private func establishConnection(endpoint: URL) async throws {
-        endpointURL = endpoint
-        sessionID = nil
-        nextRequestID = 1
-        protocolVersion = "2025-03-26"
-
-        let initializeParams: [String: Any] = [
-            "protocolVersion": protocolVersion,
-            "capabilities": [String: Any](),
-            "clientInfo": [
-                "name": clientName,
-                "version": clientVersion
-            ]
-        ]
-
-        let response = try await sendRPC(
-            endpoint: endpoint,
-            method: "initialize",
-            params: initializeParams,
-            includeID: true
-        )
-
-        if let error = response["error"] as? [String: Any] {
-            throw MCPError.serverMessage(error["message"] as? String ?? "MCP initialization failed")
-        }
-
-        let result = response["result"] as? [String: Any] ?? [:]
-        if let version = result["protocolVersion"] as? String, !version.isEmpty {
-            protocolVersion = version
-        }
-
-        _ = try await sendRPC(
-            endpoint: endpoint,
-            method: "notifications/initialized",
-            params: nil,
-            includeID: false
-        )
-
-        try await refreshTools(endpoint: endpoint)
-    }
-
-    private func refreshTools(endpoint: URL) async throws {
-        let response = try await sendRPC(
-            endpoint: endpoint,
-            method: "tools/list",
-            params: nil,
-            includeID: true
-        )
-
-        if let error = response["error"] as? [String: Any] {
-            throw MCPError.serverMessage(error["message"] as? String ?? "MCP tools/list failed")
-        }
-
-        let result = response["result"] as? [String: Any] ?? [:]
-        guard let items = result["tools"] as? [[String: Any]] else {
-            throw MCPError.toolsListFailed
-        }
-
-        availableTools = items.compactMap { item in
-            guard let name = item["name"] as? String, !name.isEmpty else { return nil }
-            let schema = item["inputSchema"] as? [String: Any] ?? [:]
-            return MCPTool(
-                id: name,
-                name: name,
-                description: item["description"] as? String ?? "",
-                inputSchema: schema.mapValues { AnyCodable($0) }
-            )
-        }
-    }
-
-    // MARK: - Tool execution
-
-    func callTool(_ toolName: String, arguments: [String: AnyCodable]) async -> MCPToolResult {
-        guard let endpoint = endpointURL, isConnected else {
-            return MCPToolResult(
-                toolName: toolName,
-                success: false,
-                output: nil,
-                error: "Not connected to JARVIS MCP server"
-            )
-        }
-
-        do {
-            let response = try await sendRPC(
-                endpoint: endpoint,
-                method: "tools/call",
-                params: [
-                    "name": toolName,
-                    "arguments": arguments.mapValues { $0.value }
-                ],
-                includeID: true
-            )
-
-            if let error = response["error"] as? [String: Any] {
-                return MCPToolResult(
-                    toolName: toolName,
-                    success: false,
-                    output: nil,
-                    error: error["message"] as? String ?? "MCP tool call failed"
-                )
-            }
-
-            let result = response["result"] as? [String: Any] ?? [:]
-            let output = Self.extractText(from: result)
-            let isError = result["isError"] as? Bool ?? false
-            return MCPToolResult(
-                toolName: toolName,
-                success: !isError,
-                output: output,
-                error: isError ? (output ?? "MCP tool returned an error") : nil
-            )
-        } catch {
-            return MCPToolResult(
-                toolName: toolName,
-                success: false,
-                output: nil,
-                error: error.localizedDescription
-            )
-        }
-    }
-
-    // MARK: - Streamable HTTP transport
-
-    private func sendRPC(
-        endpoint: URL,
-        method: String,
-        params: [String: Any]?,
-        includeID: Bool
-    ) async throws -> [String: Any] {
-        var message: [String: Any] = [
-            "jsonrpc": "2.0",
-            "method": method
-        ]
-
-        if includeID {
-            message["id"] = nextRequestID
-            nextRequestID += 1
-        }
-        if let params {
-            message["params"] = params
-        }
-
-        let body: Data
-        do {
-            body = try JSONSerialization.data(withJSONObject: message, options: [.sortedKeys])
-        } catch {
-            throw MCPError.encodingFailed
-        }
-
-        var request = URLRequest(url: endpoint)
+        let url = URL(string: "\(baseURL)/tools/\(tool)/execute")!
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.httpBody = body
-        request.timeoutInterval = requestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        if let token = authToken {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: parameters)
 
-        if method != "initialize" {
-            request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
-            if let sessionID, !sessionID.isEmpty {
-                request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id")
-            }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw MCPError.invalidResponse
         }
 
-        if let token = MCPKeychain.load(), !token.isEmpty {
+        if httpResponse.statusCode == 401 {
+            isConnected = false
+            throw MCPError.unauthorized
+        }
+
+        guard httpResponse.statusCode == 200 else {
+            throw MCPError.serverError(httpResponse.statusCode)
+        }
+
+        return try JSONDecoder().decode(MCPToolResult.self, from: data)
+    }
+
+    private func fetchServerInfo() async throws {
+        let url = URL(string: "\(baseURL)/health")!
+        var request = URLRequest(url: url)
+        if let token = authToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await URLSession.shared.data(for: request)
-        } catch {
-            throw MCPError.transport(error.localizedDescription)
-        }
-
-        guard let http = response as? HTTPURLResponse else {
-            throw MCPError.invalidResponse
-        }
-
-        if let receivedSession = http.value(forHTTPHeaderField: "Mcp-Session-Id"),
-           !receivedSession.isEmpty {
-            sessionID = receivedSession
-        }
-
-        // Streamable HTTP servers normally acknowledge notifications with 202.
-        if !includeID && http.statusCode == 202 {
-            return [:]
-        }
-
-        guard (200...299).contains(http.statusCode) else {
-            let bodyText = String(data: data, encoding: .utf8) ?? ""
-            throw MCPError.httpError(http.statusCode, bodyText.isEmpty ? nil : bodyText)
-        }
-
-        guard !data.isEmpty else {
-            return [:]
-        }
-
-        let contentType = http.value(forHTTPHeaderField: "Content-Type") ?? "application/json"
-        return try Self.decodeRPCResponse(data: data, contentType: contentType)
+        let (data, _) = try await URLSession.shared.data(for: request)
+        serverInfo = try JSONDecoder().decode(MCPServerInfo.self, from: data)
     }
 
-    // MARK: - Helpers
-
-    private static func normalizedEndpoint(_ value: String) -> URL? {
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard var components = URLComponents(string: trimmed),
-              let scheme = components.scheme?.lowercased(),
-              scheme == "https" || scheme == "http",
-              components.host != nil else {
-            return nil
+    private func fetchTools() async throws {
+        let url = URL(string: "\(baseURL)/tools")!
+        var request = URLRequest(url: url)
+        if let token = authToken {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
-        if components.path.isEmpty || components.path == "/" {
-            components.path = "/mcp"
-        }
-        return components.url
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let response = try JSONDecoder().decode(MCPToolsResponse.self, from: data)
+        availableTools = response.tools
     }
 
-    private static func decodeRPCResponse(data: Data, contentType: String) throws -> [String: Any] {
-        if contentType.lowercased().contains("text/event-stream"),
-           let stream = String(data: data, encoding: .utf8) {
-            for event in stream.components(separatedBy: "\n\n").reversed() {
-                let lines = event
-                    .split(whereSeparator: \.isNewline)
-                    .map(String.init)
-                    .filter { $0.hasPrefix("data:") }
-                guard !lines.isEmpty else { continue }
+    func sendMessage(_ message: String) async throws -> String {
+        let url = URL(string: "\(baseURL)/chat")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let token = authToken {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["message": message])
 
-                let payload = lines
-                    .map { String($0.dropFirst(5)).trimmingCharacters(in: .whitespaces) }
-                    .joined(separator: "\n")
-
-                guard let payloadData = payload.data(using: .utf8),
-                      let object = try? JSONSerialization.jsonObject(with: payloadData) as? [String: Any],
-                      object["jsonrpc"] != nil else {
-                    continue
-                }
-                return object
-            }
-            throw MCPError.emptyStreamResponse
+        let (data, response) = try await URLSession.shared.data(for: request)
+        
+        guard let httpResponse = response as? HTTPURLResponse,
+              httpResponse.statusCode == 200 else {
+            throw MCPError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
         }
 
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw MCPError.invalidResponse
-        }
-        return object
-    }
-
-    private static func extractText(from result: [String: Any]) -> String? {
-        if let content = result["content"] as? [[String: Any]] {
-            let texts = content.compactMap { item -> String? in
-                guard (item["type"] as? String ?? "text") == "text" else { return nil }
-                return item["text"] as? String
-            }
-            if !texts.isEmpty {
-                return texts.joined(separator: "\n")
-            }
-        }
-
-        if let structured = result["structuredContent"],
-           JSONSerialization.isValidJSONObject(structured),
-           let data = try? JSONSerialization.data(withJSONObject: structured, options: [.prettyPrinted, .sortedKeys]),
-           let text = String(data: data, encoding: .utf8) {
-            return text
-        }
-        return nil
+        let result = try JSONDecoder().decode(MCPChatResponse.self, from: data)
+        return result.response
     }
 }
 
-enum MCPError: Error, LocalizedError {
-    case toolsListFailed
+// MARK: - MCP Types
+
+struct MCPTool: Identifiable, Codable {
+    let id = UUID()
+    let name: String
+    let description: String
+    let parameters: [String: MCPParameter]
+}
+
+struct MCPParameter: Codable {
+    let type: String
+    let description: String
+    let required: Bool
+}
+
+struct MCPServerInfo: Codable {
+    let name: String
+    let version: String
+    let tools: Int
+    let uptime: TimeInterval
+}
+
+struct MCPToolsResponse: Codable {
+    let tools: [MCPTool]
+}
+
+struct MCPToolResult: Codable {
+    let success: Bool
+    let result: AnyCodable?
+    let error: String?
+}
+
+struct MCPChatResponse: Codable {
+    let response: String
+    let model: String?
+    let tokensUsed: Int?
+}
+
+enum MCPError: LocalizedError {
+    case notConnected
+    case unauthorized
     case invalidResponse
-    case emptyStreamResponse
-    case encodingFailed
-    case httpError(Int, String?)
-    case serverMessage(String)
-    case transport(String)
+    case serverError(Int)
 
     var errorDescription: String? {
         switch self {
-        case .toolsListFailed:
-            return "MCP server returned no valid tools list"
-        case .invalidResponse:
-            return "MCP server returned an invalid response"
-        case .emptyStreamResponse:
-            return "MCP server returned an empty event stream"
-        case .encodingFailed:
-            return "Could not encode the MCP request"
-        case .httpError(let status, let body):
-            if let body, !body.isEmpty {
-                return "MCP HTTP \(status): \(body)"
-            }
-            return "MCP HTTP error \(status)"
-        case .serverMessage(let message):
-            return "MCP server: \(message)"
-        case .transport(let message):
-            return "MCP connection failed: \(message)"
+        case .notConnected: return "Not connected to MCP server"
+        case .unauthorized: return "Authentication failed"
+        case .invalidResponse: return "Invalid server response"
+        case .serverError(let code): return "Server error: \(code)"
         }
     }
 }

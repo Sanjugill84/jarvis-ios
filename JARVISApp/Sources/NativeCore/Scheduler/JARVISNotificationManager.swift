@@ -1,220 +1,249 @@
-//
-//  JARVISNotificationManager.swift
-//  JARVISApp
-//
-//  JARVIS Native Core — Notification and Event Manager
-//  Manages local notifications, remote push (when available), and event-driven alerts.
-//  Respects user notification settings and iOS background limits.
-//
-
 import Foundation
 import UserNotifications
 
-/// A JARVIS notification.
-public struct JARVISNotification: Codable, Sendable, Identifiable {
-    public let id: String
-    public let title: String
-    public let body: String
-    public let category: NotificationCategory
-    public let scheduledAt: Date?
-    public let triggerInterval: TimeInterval?  // For repeating notifications
-    public let userInfo: [String: AnyCodable]
-    public var isDelivered: Bool
-    public var deliveredAt: Date?
-
-    public enum NotificationCategory: String, Codable, Sendable, CaseIterable {
-        case taskComplete      = "task_complete"      // Remote task completed
-        case missionUpdate     = "mission_update"     // Research mission progress
-        case memorySynced      = "memory_synced"      // Memory synchronized
-        case modelUpdate       = "model_update"       // New model available
-        case systemAlert       = "system_alert"       // System health/issue
-        case reminder          = "reminder"           // User reminder
-        case connectionLost    = "connection_lost"    // Backend disconnected
-        case connectionRestored = "connection_restored" // Backend reconnected
-    }
-
-    public init(id: String = UUID().uuidString, title: String, body: String,
-                category: NotificationCategory, scheduledAt: Date? = nil,
-                triggerInterval: TimeInterval? = nil,
-                userInfo: [String: AnyCodable] = [:],
-                isDelivered: Bool = false, deliveredAt: Date? = nil) {
-        self.id = id
-        self.title = title
-        self.body = body
-        self.category = category
-        self.scheduledAt = scheduledAt
-        self.triggerInterval = triggerInterval
-        self.userInfo = userInfo
-        self.isDelivered = isDelivered
-        self.deliveredAt = deliveredAt
-    }
-}
-
-/// Notification Manager — manages local and remote notifications.
+/// Notification manager for JARVIS
 @MainActor
-public final class JARVISNotificationManager: ObservableObject, Sendable {
-    public static let shared = JARVISNotificationManager()
+final class JARVISNotificationManager: ObservableObject {
+    static let shared = JARVISNotificationManager()
 
-    @Published public var isAuthorized = false
-    @Published public var notificationSettings: UNAuthorizationStatus = .notDetermined
-    @Published public var recentNotifications: [JARVISNotification] = []
+    @Published var authorizationStatus: UNAuthorizationStatus = .notDetermined
+    @Published var pendingNotifications: [UNNotificationRequest] = []
 
-    private let notificationCenter = UNUserNotificationCenter.current()
-    private let maxRecentNotifications = 50
+    private init() {
+        updateAuthorizationStatus()
+    }
 
-    private init() {}
-
-    /// Request notification authorization from the user.
-    public func requestAuthorization(options: UNAuthorizationOptions = [.alert, .sound, .badge]) async -> Bool {
+    func requestAuthorization(options: UNAuthorizationOptions = [.alert, .sound, .badge]) async -> Bool {
         do {
-            let granted = try await notificationCenter.requestAuthorization(options: options)
-            await MainActor.run {
-                self.isAuthorized = granted
-                self.notificationSettings = granted ? .authorized : .denied
-            }
+            let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: options)
+            await updateAuthorizationStatus()
             return granted
         } catch {
-            await MainActor.run {
-                self.isAuthorized = false
-                self.notificationSettings = .denied
-            }
+            print("JARVISNotificationManager: Authorization failed: \(error)")
             return false
         }
     }
 
-    /// Check current authorization status.
-    public func checkAuthorizationStatus() async {
-        let settings = await notificationCenter.notificationSettings()
-        await MainActor.run {
-            self.notificationSettings = settings.authorizationStatus
-            self.isAuthorized = settings.authorizationStatus == .authorized
-        }
-    }
-
-    /// Schedule a local notification.
-    public func schedule(_ notification: JARVISNotification) async {
-        guard isAuthorized else {
-            print("JARVISNotificationManager: Not authorized to send notifications")
-            return
-        }
-
+    func scheduleNotification(
+        title: String,
+        body: String,
+        identifier: String,
+        trigger: UNNotificationTrigger? = nil,
+        category: String = "default",
+        userInfo: [AnyHashable: Any] = [:]
+    ) {
         let content = UNMutableNotificationContent()
-        content.title = notification.title
-        content.body = notification.body
-        content.sound = .default
-        content.categoryIdentifier = notification.category.rawValue
-        var userInfo: [AnyHashable: Any] = [:]
-        for (key, value) in notification.userInfo {
-            userInfo[key] = value.value
-        }
+        content.title = title
+        content.body = body
+        content.categoryIdentifier = category
         content.userInfo = userInfo
+        content.sound = .default
 
-        var trigger: UNNotificationTrigger?
-        if let scheduledAt = notification.scheduledAt {
-            let triggerDate = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: scheduledAt)
-            trigger = UNCalendarNotificationTrigger(dateMatching: triggerDate, repeats: false)
-        } else if let interval = notification.triggerInterval {
-            trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
-        } else {
-            trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
-        }
-
-        let request = UNNotificationRequest(identifier: notification.id, content: content, trigger: trigger)
-
-        do {
-            try await notificationCenter.add(request)
-            await MainActor.run {
-                var notif = notification
-                notif.isDelivered = true
-                notif.deliveredAt = Date()
-                recentNotifications.insert(notif, at: 0)
-                if recentNotifications.count > maxRecentNotifications {
-                    recentNotifications = Array(recentNotifications.prefix(maxRecentNotifications))
-                }
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error {
+                print("JARVISNotificationManager: Failed to schedule notification: \(error)")
             }
-        } catch {
-            print("JARVISNotificationManager: Failed to schedule notification: \(error)")
+        }
+        
+        Task {
+            await refreshPendingNotifications()
         }
     }
 
-    /// Send an immediate notification.
-    public func send(title: String, body: String, category: JARVISNotification.NotificationCategory = .systemAlert,
-                     userInfo: [String: AnyCodable] = [:]) async {
-        let notification = JARVISNotification(
-            title: title, body: body, category: category, userInfo: userInfo
-        )
-        await schedule(notification)
+    func scheduleLocalNotification(
+        title: String,
+        body: String,
+        after timeInterval: TimeInterval,
+        identifier: String? = nil,
+        repeats: Bool = false
+    ) {
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: timeInterval, repeats: repeats)
+        let id = identifier ?? UUID().uuidString
+        scheduleNotification(title: title, body: body, identifier: id, trigger: trigger)
     }
 
-    /// Cancel a notification by ID.
-    public func cancel(_ id: String) async {
-        notificationCenter.removePendingNotificationRequests(withIdentifiers: [id])
-        await MainActor.run {
-            recentNotifications.removeAll { $0.id == id }
+    func scheduleDailyNotification(
+        title: String,
+        body: String,
+        at hour: Int,
+        minute: Int,
+        identifier: String
+    ) {
+        var dateComponents = DateComponents()
+        dateComponents.hour = hour
+        dateComponents.minute = minute
+        
+        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: true)
+        scheduleNotification(title: title, body: body, identifier: identifier, trigger: trigger)
+    }
+
+    func cancelNotification(_ identifier: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+        Task {
+            await refreshPendingNotifications()
         }
     }
 
-    /// Cancel all pending notifications.
-    public func cancelAll() async {
-        notificationCenter.removeAllPendingNotificationRequests()
-        await MainActor.run {
-            recentNotifications.removeAll()
+    func cancelAllNotifications() {
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        Task {
+            await refreshPendingNotifications()
         }
     }
 
-    /// Get pending notification requests.
-    public func getPendingRequests() async -> [UNNotificationRequest] {
-        return await notificationCenter.pendingNotificationRequests()
-    }
-
-    /// Register notification categories for interactive actions.
-    public func registerCategories() {
-        let taskCompleteCategory = UNNotificationCategory(
-            identifier: JARVISNotification.NotificationCategory.taskComplete.rawValue,
+    func registerCategories() {
+        let voiceCategory = UNNotificationCategory(
+            identifier: "voice",
             actions: [
-                UNNotificationAction(identifier: "VIEW_TASK", title: "View Task", options: .foreground),
-                UNNotificationAction(identifier: "DISMISS", title: "Dismiss", options: .destructive)
+                UNNotificationAction(identifier: "reply", title: "Reply", options: [.foreground]),
+                UNNotificationAction(identifier: "dismiss", title: "Dismiss", options: [.destructive])
             ],
             intentIdentifiers: [],
-            options: .customDismissAction
+            options: []
         )
 
-        let missionUpdateCategory = UNNotificationCategory(
-            identifier: JARVISNotification.NotificationCategory.missionUpdate.rawValue,
+        let inferenceCategory = UNNotificationCategory(
+            identifier: "inference",
             actions: [
-                UNNotificationAction(identifier: "VIEW_MISSION", title: "View Mission", options: .foreground),
-                UNNotificationAction(identifier: "DISMISS", title: "Dismiss", options: .destructive)
+                UNNotificationAction(identifier: "view", title: "View Result", options: [.foreground]),
+                UNNotificationAction(identifier: "dismiss", title: "Dismiss", options: [])
             ],
             intentIdentifiers: [],
-            options: .customDismissAction
+            options: []
         )
 
-        notificationCenter.setNotificationCategories([taskCompleteCategory, missionUpdateCategory])
+        let systemCategory = UNNotificationCategory(
+            identifier: "system",
+            actions: [
+                UNNotificationAction(identifier: "open", title: "Open App", options: [.foreground]),
+                UNNotificationAction(identifier: "dismiss", title: "Dismiss", options: [])
+            ],
+            intentIdentifiers: [],
+            options: []
+        )
+
+        UNUserNotificationCenter.current().setNotificationCategories([voiceCategory, inferenceCategory, systemCategory])
     }
 
-    /// Handle notification response (user tapped action).
-    public func handleNotificationResponse(_ response: UNNotificationResponse) async {
+    func handleNotificationResponse(_ response: UNNotificationResponse) {
         let category = response.notification.request.content.categoryIdentifier
         let action = response.actionIdentifier
-        let userInfo = response.notification.request.content.userInfo
 
-        await MainActor.run {
-            // Post notification internally for observers
-            NotificationCenter.default.post(
-                name: .jarvisNotificationAction,
-                object: nil,
-                userInfo: [
-                    "category": category,
-                    "action": action,
-                    "userInfo": userInfo
-                ]
-            )
+        switch category {
+        case "voice":
+            handleVoiceNotification(action: action, userInfo: response.notification.request.content.userInfo)
+        case "inference":
+            handleInferenceNotification(action: action, userInfo: response.notification.request.content.userInfo)
+        case "system":
+            handleSystemNotification(action: action, userInfo: response.notification.request.content.userInfo)
+        default:
+            break
         }
+    }
+
+    private func handleVoiceNotification(action: String, userInfo: [AnyHashable: Any]) {
+        switch action {
+        case "reply":
+            // Open app to voice view
+            break
+        case "dismiss":
+            break
+        default:
+            break
+        }
+    }
+
+    private func handleInferenceNotification(action: String, userInfo: [AnyHashable: Any]) {
+        switch action {
+        case "view":
+            // Open app to chat view
+            break
+        case "dismiss":
+            break
+        default:
+            break
+        }
+    }
+
+    private func handleSystemNotification(action: String, userInfo: [AnyHashable: Any]) {
+        switch action {
+        case "open":
+            // Open app
+            break
+        case "dismiss":
+            break
+        default:
+            break
+        }
+    }
+
+    private func updateAuthorizationStatus() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        authorizationStatus = settings.authorizationStatus
+    }
+
+    private func refreshPendingNotifications() async {
+        let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
+        pendingNotifications = requests
     }
 }
 
-// MARK: - Notification Name Extension
+// MARK: - Notification Helpers
 
-extension Notification.Name {
-    public static let jarvisNotificationAction = Notification.Name("com.jarvis.notification.action")
+extension JARVISNotificationManager {
+    func notifyInferenceComplete(model: String, tokensPerSecond: Double) {
+        scheduleNotification(
+            title: "Inference Complete",
+            body: "\(model) generated at \(String(format: "%.1f", tokensPerSecond)) tok/s",
+            identifier: "inference-\(Date().timeIntervalSince1970)",
+            category: "inference"
+        )
+    }
+
+    func notifyModelDownloadComplete(modelName: String) {
+        scheduleNotification(
+            title: "Model Ready",
+            body: "\(modelName) has been downloaded and is ready to use",
+            identifier: "model-download-\(modelName)",
+            category: "system"
+        )
+    }
+
+    func notifyModelDownloadFailed(modelName: String, error: String) {
+        scheduleNotification(
+            title: "Download Failed",
+            body: "Failed to download \(modelName): \(error)",
+            identifier: "model-download-failed-\(modelName)",
+            category: "system"
+        )
+    }
+
+    func notifyMCPConnected() {
+        scheduleNotification(
+            title: "JARVIS Connected",
+            body: "Successfully connected to JARVIS MCP server",
+            identifier: "mcp-connected",
+            category: "system"
+        )
+    }
+
+    func notifyMCPDisconnected() {
+        scheduleNotification(
+            title: "JARVIS Disconnected",
+            body: "Lost connection to JARVIS MCP server",
+            identifier: "mcp-disconnected",
+            category: "system"
+        )
+    }
+
+    func notifyBackgroundTaskComplete(taskName: String) {
+        scheduleNotification(
+            title: "Background Task Complete",
+            body: "\(taskName) completed successfully",
+            identifier: "bg-task-\(taskName)",
+            category: "system"
+        )
+    }
 }
