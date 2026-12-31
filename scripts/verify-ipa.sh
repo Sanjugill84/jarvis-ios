@@ -60,7 +60,20 @@ echo "Size:     $(stat -c '%s' "$IPA_PATH" 2>/dev/null || stat -f '%z' "$IPA_PAT
 echo "SHA-256:  $(sha256sum "$IPA_PATH" 2>/dev/null | cut -d' ' -f1 || shasum -a 256 "$IPA_PATH" | cut -d' ' -f1)"
 echo ""
 
-WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-ipa-verify.XXXXXX")"
+# Extracting the IPA needs room for the uncompressed app bundle (~20 MB for
+# the current build). On this VM /tmp is a small tmpfs that other work can
+# fill, so TMPDIR is honoured only when it actually has space; otherwise fall
+# back to a roomier filesystem instead of failing mid-extract.
+pick_tmpbase() {
+  local need_kb=65536 cand avail
+  for cand in "${TMPDIR:-}" /var/tmp "${HOME:-/tmp}/.cache" /tmp; do
+    [[ -n "$cand" && -d "$cand" && -w "$cand" ]] || continue
+    avail="$(df -Pk "$cand" 2>/dev/null | awk 'NR==2 {print $4}')"
+    [[ -n "$avail" && "$avail" -ge "$need_kb" ]] && { printf '%s\n' "$cand"; return 0; }
+  done
+  printf '%s\n' "${TMPDIR:-/tmp}"
+}
+WORKDIR="$(mktemp -d "$(pick_tmpbase)/jarvis-ipa-verify.XXXXXX")"
 if [[ $KEEP -eq 1 ]]; then echo "(keeping workdir $WORKDIR)"; else trap 'rm -rf "$WORKDIR"' EXIT; fi
 
 # ---------------------------------------------------------------- 1. ZIP ----
