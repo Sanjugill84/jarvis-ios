@@ -11,11 +11,6 @@ import Foundation
 import Combine
 import os.log
 
-// Disambiguate ModelLoadConfig - use ModelLoadConfig from same target
-typealias BenchmarkModelLoadConfig = ModelLoadConfig
-// Disambiguate DeviceInfo - use BenchmarkEngine.DeviceInfo
-typealias BenchmarkDeviceInfo = DeviceInfo
-
 // MARK: - Benchmark Types
 
 /// Type of benchmark to run.
@@ -112,7 +107,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
     public let modelId: String
     public let modelName: String
     public let quantization: String?
-    public let config: BenchmarkModelLoadConfig
+    public let config: ModelLoadConfig
     public let enableThinking: Bool
     public let promptTemplate: String
     public let warmupRuns: Int
@@ -126,7 +121,7 @@ public struct BenchmarkConfig: Sendable, Codable, Equatable {
         modelId: String,
         modelName: String,
         quantization: String? = nil,
-        config: BenchmarkModelLoadConfig = .default,
+        config: ModelLoadConfig = .default,
         enableThinking: Bool = false,
         promptTemplate: String = "Write a detailed explanation of {topic} in simple terms.",
         warmupRuns: Int = 1,
@@ -213,7 +208,7 @@ public struct BenchmarkResult: Identifiable, Sendable, Codable, Equatable {
     public let id: UUID
     public let config: BenchmarkConfig
     public let runs: [BenchmarkRun]
-    public let deviceInfo: BenchmarkDeviceInfo
+    public let deviceInfo: DeviceInfo
     public let startTime: Date
     public let endTime: Date
     public let status: BenchmarkStatus
@@ -997,7 +992,7 @@ extension BenchmarkConfig {
         modelId: String? = nil,
         modelName: String? = nil,
         quantization: String? = nil,
-        config: BenchmarkModelLoadConfig? = nil,
+        config: ModelLoadConfig? = nil,
         enableThinking: Bool? = nil
     ) -> BenchmarkConfig {
         BenchmarkConfig(

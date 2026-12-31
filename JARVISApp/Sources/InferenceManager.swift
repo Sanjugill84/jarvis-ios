@@ -10,6 +10,8 @@ import Darwin
 
 // Import ModelInfo from InferenceEvents
 typealias ModelInfo = InferenceEvents.ModelInfo
+// Disambiguate LlamaEngine's LoadedModelSummary
+typealias LlamaLoadedModelSummary = LoadedModelSummary
 
 /// Events emitted by the unified inference stream.
 enum InferenceEvent: Sendable {
@@ -126,7 +128,7 @@ public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
     }
     
     /// Create from LlamaEngine's LoadedModelSummary
-    public init(from llamaSummary: LoadedModelSummary, modelId: String? = nil) {
+    public init(from llamaSummary: LlamaLoadedModelSummary, modelId: String? = nil) {
         self.id = modelId ?? llamaSummary.name
         self.path = llamaSummary.path
         self.name = llamaSummary.name
