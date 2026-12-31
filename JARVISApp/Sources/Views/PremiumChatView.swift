@@ -129,11 +129,7 @@ struct PremiumChatView: View {
                     .refreshable {
                         await refreshConversation()
                     }
-                    .onScrollGeometryChange(for: Bool.self) { geometry in
-                        geometry.contentOffset.y < geometry.contentInsets.top
-                    } action: { _, isAtTop in
-                        // Show/hide scroll to bottom button
-                    }
+                    .modifier(ScrollGeometryModifier())
                 }
                 
                 Divider()
@@ -926,6 +922,21 @@ struct DropDestinationModifier: ViewModifier {
                 .dropDestination(for: URL.self) { items, _ in
                     handleDrop(items)
                     return true
+                }
+        } else {
+            content
+        }
+    }
+}
+
+struct ScrollGeometryModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y < geometry.contentInsets.top
+                } action: { _, isAtTop in
+                    // Show/hide scroll to bottom button
                 }
         } else {
             content
