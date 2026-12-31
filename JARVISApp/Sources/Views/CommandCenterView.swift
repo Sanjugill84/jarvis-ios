@@ -201,7 +201,9 @@ struct CommandCenterView: View {
             updateGreeting()
             updateTime()
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
-                updateTime()
+                Task { @MainActor in
+                    updateTime()
+                }
             }
         }
         .onDisappear {
@@ -210,6 +212,7 @@ struct CommandCenterView: View {
         }
     }
 
+    @MainActor
     private func updateGreeting() {
         let hour = Calendar.current.component(.hour, from: Date())
         switch hour {
@@ -220,6 +223,7 @@ struct CommandCenterView: View {
         }
     }
 
+    @MainActor
     private func updateTime() {
         let formatter = DateFormatter()
         formatter.timeStyle = .short

@@ -95,36 +95,6 @@ struct SettingsView: View {
     @State private var showingSpotlight = false
     @State private var showingAppClips = false
     @State private var showingTestFlight = false
-    @State private var showingCrashReporting = false
-    @State private var showingAnalytics = false
-    @State private var showingABTesting = false
-    @State private var showingFeatureFlags = false
-    @State private var showingWidgetConfigurator = false
-    @State private var showingShortcutsConfigurator = false
-    @State private var showingLiveActivityConfigurator = false
-    @State private var showingFocusModeIntegration = false
-    @State private var showingUniversalLinks = false
-    @State private var showingHandoff = false
-    @State private var showingSpotlight = false
-    @State private var showingAppClips = false
-    @State private var showingTestFlight = false
-    @State private var showingCrashReporting = false
-    @State private var showingAnalytics = false
-    @State private var showingABTesting = false
-    @State private var showingFeatureFlags = false
-    @State private var showingWidgetConfigurator = false
-    @State private var showingShortcutsConfigurator = false
-    @State private var showingLiveActivityConfigurator = false
-    @State private var showingFocusModeIntegration = false
-    @State private var showingUniversalLinks = false
-    @State private var showingHandoff = false
-    @State private var showingSpotlight = false
-    @State private var showingAppClips = false
-    @State private var showingTestFlight = false
-    @State private var showingCrashReporting = false
-    @State private var showingAnalytics = false
-    @State private var showingABTesting = false
-    @State private var showingFeatureFlags = false
     
     // Accessibility settings
     @AppStorage("accessibility.dynamicTypeEnabled") private var dynamicTypeEnabled = true

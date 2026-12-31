@@ -492,9 +492,21 @@ struct PremiumChatView: View {
                                 showReasoning = false
                             }
                         case .toolStarted(let toolCall):
+                            // Convert arguments to [String: String] safely
+                            let arguments = toolCall.arguments.mapValues { value in
+                                if let str = value as? String {
+                                    return str
+                                } else if let num = value as? NSNumber {
+                                    return num.stringValue
+                                } else if let bool = value as? Bool {
+                                    return bool ? "true" : "false"
+                                } else {
+                                    return String(describing: value)
+                                }
+                            }
                             let card = ToolCallCard(
                                 toolName: toolCall.toolName,
-                                arguments: toolCall.arguments.mapValues { $0.value },
+                                arguments: arguments,
                                 status: .executing
                             )
                             activeToolCalls.append(card)
@@ -578,7 +590,7 @@ struct PremiumChatView: View {
             toggleSearch: .init("f", modifiers: [.command]),
             newLine: .init(.return, modifiers: [.shift]),
             focusInput: .init("l", modifiers: [.command]),
-            toggleVoice: .init("v", modifiers: [.command, .shift])
+            toggleVoiceAlt: .init("v", modifiers: [.command, .shift])
         )
     }
     
@@ -883,6 +895,451 @@ extension ToolCallCard.Status: CustomStringConvertible {
         case .executing: return "executing"
         case .completed: return "completed"
         case .failed: return "failed"
+        }
+    }
+}
+
+// MARK: - Missing Supporting Views for PremiumChatView
+
+struct ChatBubble: View {
+    let message: Message
+    let isLast: Bool
+    let isPinned: Bool
+    let onPinToggle: () -> Void
+    let onAction: () -> Void
+    
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
+    
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            if !message.isUser {
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 24))
+                    .foregroundColor(Color.jarvisCyan)
+                    .frame(width: 36, height: 36)
+                    .background(Color.jarvisSurfaceElevated)
+                    .clipShape(Circle())
+            }
+            
+            VStack(alignment: message.isUser ? .trailing : .leading, spacing: 6) {
+                if message.isUser {
+                    HStack {
+                        Spacer()
+                        if isPinned {
+                            Image(systemName: "pin.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color.jarvisAmber)
+                        }
+                        Text(message.timestamp, style: .time)
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisTextTertiary)
+                    }
+                } else {
+                    HStack {
+                        if isPinned {
+                            Image(systemName: "pin.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color.jarvisAmber)
+                        }
+                        Text(message.timestamp, style: .time)
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisTextTertiary)
+                        Spacer()
+                    }
+                }
+                
+                VStack(alignment: message.isUser ? .trailing : .leading, spacing: 4) {
+                    // Render markdown content
+                    MarkdownView(text: message.text)
+                        .textSelection(.enabled)
+                    
+                    if let modelId = message.modelUsed {
+                        Text("Model: \(modelId)")
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisTextTertiary)
+                    }
+                }
+                .padding(14)
+                .background(message.isUser ? Color.jarvisCyan.opacity(0.15) : Color.jarvisSurfaceElevated)
+                .foregroundColor(message.isUser ? Color.jarvisTextPrimary : Color.jarvisTextPrimary)
+                .cornerRadius(18)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(isPinned ? Color.jarvisAmber : Color.clear, lineWidth: 2)
+                )
+                .contextMenu {
+                    Button(action: onPinToggle) {
+                        Label(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin")
+                    }
+                    Button(action: {
+                        UIPasteboard.general.string = message.text
+                    }) {
+                        Label("Copy", systemImage: "doc.on.doc")
+                    }
+                    Button(action: onAction) {
+                        Label("More", systemImage: "ellipsis.circle")
+                    }
+                }
+            }
+            
+            if message.isUser {
+                Image(systemName: "person.circle.fill")
+                    .font(.system(size: 24))
+                    .foregroundColor(Color.jarvisTeal)
+                    .frame(width: 36, height: 36)
+                    .background(Color.jarvisSurfaceElevated)
+                    .clipShape(Circle())
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct EmptyChatState: View {
+    @EnvironmentObject var appState: AppState
+    
+    var body: some View {
+        VStack(spacing: 24) {
+            Image(systemName: "bubble.left.and.bubble.right")
+                .font(.system(size: 64))
+                .foregroundColor(Color.jarvisTextTertiary)
+            
+            VStack(spacing: 8) {
+                Text("Start a Conversation")
+                    .font(JARVISFont.title)
+                    .foregroundColor(Color.jarvisTextPrimary)
+                
+                Text("Select a model from the Brain tab and begin chatting with JARVIS")
+                    .font(JARVISFont.body)
+                    .foregroundColor(Color.jarvisTextSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 40)
+            }
+            
+            if appState.currentModel == nil {
+                Button {
+                    // Navigate to Brain tab - handled by parent
+                } label: {
+                    Label("Browse Models", systemImage: "brain.head.profile")
+                        .font(JARVISFont.body.weight(.medium))
+                        .foregroundColor(Color.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 12)
+                        .background(Color.jarvisCyan)
+                        .cornerRadius(12)
+                }
+                .buttonStyle(PlainButtonStyle())
+            } else {
+                VStack(spacing: 12) {
+                    HStack {
+                        Circle()
+                            .fill(Color.jarvisOnline)
+                            .frame(width: 8, height: 8)
+                        Text("Ready: \(appState.currentModel?.name ?? "Unknown")")
+                            .font(JARVISFont.caption)
+                            .foregroundColor(Color.jarvisTextSecondary)
+                    }
+                    
+                    Text("Type a message below to start")
+                        .font(JARVISFont.caption2)
+                        .foregroundColor(Color.jarvisTextTertiary)
+                }
+                .padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 40)
+    }
+}
+
+struct ModelPickerSheet: View {
+    @EnvironmentObject var appState: AppState
+    @Environment(\.dismiss) var dismiss
+    @State private var searchText = ""
+    
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Local Models") {
+                    if appState.modelManager.localModels.isEmpty {
+                        Text("No local models installed")
+                            .font(JARVISFont.caption2)
+                            .foregroundColor(Color.jarvisTextTertiary)
+                    } else {
+                        ForEach(appState.modelManager.localModels) { model in
+                            modelRow(model)
+                        }
+                    }
+                }
+                
+                Section("Remote Models") {
+                    ForEach(appState.modelManager.remoteModels) { model in
+                        modelRow(model)
+                    }
+                }
+            }
+            .searchable(text: $searchText, prompt: "Search models...")
+            .navigationTitle("Select Model")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .background(Color.jarvisBackground.ignoresSafeArea())
+    }
+    
+    @ViewBuilder
+    private func modelRow(_ model: ModelInfo) -> some View {
+        let isSelected = appState.currentModel?.id == model.id
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(model.name)
+                        .font(JARVISFont.body.weight(.medium))
+                        .foregroundColor(Color.jarvisTextPrimary)
+                    if model.isLocal {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(Color.jarvisOnline)
+                    } else {
+                        Image(systemName: "cloud.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(Color.jarvisTeal)
+                    }
+                }
+                Text("\(model.format.rawValue.uppercased()) · \(String(format: "%.0f", model.sizeMB)) MB · \(model.contextLength) ctx")
+                    .font(JARVISFont.caption2)
+                    .foregroundColor(Color.jarvisTextSecondary)
+            }
+            Spacer()
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(Color.jarvisCyan)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            appState.selectModel(model)
+            dismiss()
+        }
+    }
+}
+
+struct VoiceButton: View {
+    let isActive: Bool
+    let isListening: Bool
+    let action: () -> Void
+    
+    @State private var pulse = false
+    
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .fill(backgroundColor)
+                    .frame(width: 56, height: 56)
+                    .shadow(color: shadowColor, radius: pulse ? 16 : 8)
+                    .scaleEffect(pulse ? 1.1 : 1.0)
+                
+                Image(systemName: isListening ? "waveform" : "mic.fill")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundColor(iconColor)
+            }
+        }
+        .buttonStyle(PlainButtonStyle())
+        .onAppear {
+            if isListening {
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
+            }
+        }
+        .onChange(of: isListening) { _, newValue in
+            if newValue {
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
+            } else {
+                withAnimation(.easeOut(duration: 0.3)) {
+                    pulse = false
+                }
+            }
+        }
+    }
+    
+    private var backgroundColor: Color {
+        if isListening {
+            return Color.jarvisOffline.opacity(0.3)
+        } else if isActive {
+            return Color.jarvisCyan.opacity(0.3)
+        } else {
+            return Color.jarvisSurfaceElevated
+        }
+    }
+    
+    private var iconColor: Color {
+        if isListening {
+            return Color.jarvisOffline
+        } else if isActive {
+            return Color.jarvisCyan
+        } else {
+            return Color.jarvisTextTertiary
+        }
+    }
+    
+    private var shadowColor: Color {
+        if isListening {
+            return Color.jarvisOffline.opacity(0.5)
+        } else if isActive {
+            return Color.jarvisCyan.opacity(0.5)
+        } else {
+            return Color.clear
+        }
+    }
+}
+
+struct CodeBlockView: View {
+    let code: String
+    let language: String
+    
+    @State private var isCopied = false
+    @Environment(\.colorScheme) var colorScheme
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // Header
+            HStack {
+                Text(language.isEmpty ? "Code" : language.uppercased())
+                    .font(JARVISFont.caption2.weight(.medium))
+                    .foregroundColor(Color.jarvisTextSecondary)
+                Spacer()
+                Button(action: copyCode) {
+                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 14))
+                        .foregroundColor(isCopied ? Color.jarvisOnline : Color.jarvisTextTertiary)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.jarvisBackground.opacity(0.8))
+            
+            Divider()
+                .background(Color.jarvisGlassBorder)
+            
+            // Code content
+            ScrollView(.horizontal, showsIndicators: true) {
+                Text(code)
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundColor(Color.jarvisTextPrimary)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            .background(Color.jarvisBackground)
+        }
+        .glassPanel(cornerRadius: 12)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.jarvisGlassBorder, lineWidth: 1)
+        )
+    }
+    
+    private func copyCode() {
+        UIPasteboard.general.string = code
+        withAnimation(.easeOut(duration: 0.2)) {
+            isCopied = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            withAnimation(.easeOut(duration: 0.2)) {
+                isCopied = false
+            }
+        }
+    }
+}
+
+// MARK: - Simple Markdown Renderer
+
+struct MarkdownView: View {
+    let text: String
+    
+    var body: some View {
+        // Simple markdown rendering - in production use a proper library like MarkdownUI
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(parseMarkdown(text), id: \.id) { part in
+                switch part {
+                case .text(let string):
+                    Text(string)
+                        .font(JARVISFont.body)
+                        .foregroundColor(Color.jarvisTextPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                case .code(let code, let lang):
+                    CodeBlockView(code: code, language: lang)
+                }
+            }
+        }
+    }
+    
+    private func parseMarkdown(_ text: String) -> [MessagePart] {
+        var parts: [MessagePart] = []
+        var remaining = text
+        var codeBuffer = ""
+        var inCodeBlock = false
+        var codeLanguage = ""
+        
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let lineStr = String(line)
+            
+            if lineStr.hasPrefix("```") {
+                if !inCodeBlock {
+                    // Starting code block
+                    inCodeBlock = true
+                    codeLanguage = String(lineStr.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+                    if !codeBuffer.isEmpty {
+                        parts.append(.text(codeBuffer))
+                        codeBuffer = ""
+                    }
+                } else {
+                    // Ending code block
+                    inCodeBlock = false
+                    parts.append(.code(codeBuffer, codeLanguage))
+                    codeBuffer = ""
+                    codeLanguage = ""
+                }
+            } else if inCodeBlock {
+                codeBuffer += lineStr + "\n"
+            } else {
+                if !codeBuffer.isEmpty {
+                    codeBuffer += lineStr + "\n"
+                } else {
+                    codeBuffer = lineStr + "\n"
+                }
+            }
+        }
+        
+        if !codeBuffer.isEmpty {
+            if inCodeBlock {
+                parts.append(.code(codeBuffer, codeLanguage))
+            } else {
+                parts.append(.text(codeBuffer))
+            }
+        }
+        
+        return parts
+    }
+}
+
+enum MessagePart: Identifiable {
+    case text(String)
+    case code(String, String)
+    
+    var id: String {
+        switch self {
+        case .text(let s): return "text_\(s.hash)"
+        case .code(let c, let l): return "code_\(c.hash)_\(l.hash)"
         }
     }
 }
