@@ -615,7 +615,7 @@ public struct LLMSampler {
 
 /// Owns a llama.cpp sampler chain built from `SamplingOptions`.
 public final class LLMSamplerChain {
-    private let pointer: OpaquePointer
+    private let pointer: UnsafeMutablePointer<llama_sampler>
 
     public init?(nVocab: Int, options: SamplingOptions) {
         let params = llama_sampler_chain_default_params()

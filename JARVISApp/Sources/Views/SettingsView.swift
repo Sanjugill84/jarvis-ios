@@ -163,8 +163,10 @@ struct SettingsView: View {
                     appState.inferenceManager.cancelCurrentGeneration()
                 }
                 Button("Clear Model Cache", role: .destructive) {
-                    appState.inferenceManager.unloadModel()
-                    appState.modelManager.refreshModels()
+                    Task {
+                        await appState.inferenceManager.unloadModel()
+                        appState.modelManager.refreshModels()
+                    }
                 }
             }
         }

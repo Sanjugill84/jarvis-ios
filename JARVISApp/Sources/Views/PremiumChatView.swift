@@ -58,7 +58,7 @@ struct PremiumChatView: View {
                         .padding(.horizontal, 20)
                         .padding(.top, 8)
                     }
-                    .onChange(of: isStreaming) { _ in
+                    .onChange(of: isStreaming) {
                         withAnimation(.easeOut(duration: 0.3)) {
                             scrollProxy?.scrollTo("streaming", anchor: .bottom)
                         }
@@ -79,7 +79,7 @@ struct PremiumChatView: View {
         .onAppear {
             ensureActiveConversation()
         }
-        .onChange(of: appState.activeConversation?.id) { _ in
+        .onChange(of: appState.activeConversation?.id) {
             ensureActiveConversation()
         }
         .alert("Error", isPresented: Binding(
@@ -283,10 +283,10 @@ struct PremiumChatView: View {
                             if let index = activeToolCalls.firstIndex(where: { $0.toolName == result.toolName && $0.status == .executing }) {
                                 activeToolCalls[index].status = result.success ? .completed : .failed
                             }
-                        case .stats(let stats):
+                        case .stats:
                             // Stats are already published to inferenceManager
                             break
-                        case .status(let msg):
+                        case .status:
                             // Status messages for info only
                             break
                         }
