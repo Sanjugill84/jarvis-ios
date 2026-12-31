@@ -95,7 +95,7 @@ struct ConversationDetailView: View {
 }
 
 struct MessageRow: View {
-    let message: JARVISIdentity.Message
+    let message: Message
 
     var body: some View {
         VStack(alignment: message.isUser ? .trailing : .leading, spacing: 4) {

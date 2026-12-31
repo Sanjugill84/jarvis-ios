@@ -25,7 +25,6 @@ import SwiftUI
 import AVFoundation
 import UniformTypeIdentifiers
 import Combine
-import JARVISIdentity
 
 // MARK: - PremiumChatView
 
@@ -46,7 +45,7 @@ struct PremiumChatView: View {
     @State private var showingModelPicker = false
     @State private var isSpeaking = false
     @State private var errorMessage: String?
-    @State private var showingMessageActions: JARVISIdentity.Message? = nil
+    @State private var showingMessageActions: Message? = nil
 
     // Message interactions
     @State private var pinnedMessages: Set<UUID> = []
@@ -86,7 +85,7 @@ struct PremiumChatView: View {
     @State private var attachedDocuments: [AttachedDocument] = []
 
     // Message threading
-    @State private var replyToMessage: JARVISIdentity.Message? = nil
+    @State private var replyToMessage: Message? = nil
 
     var body: some View {
         ZStack {
@@ -487,7 +486,7 @@ struct PremiumChatView: View {
     }
 
     @ViewBuilder
-    private func chatBubble(for message: JARVISIdentity.Message, at index: Int, in conversation: ChatConversation) -> some View {
+    private func chatBubble(for message: Message, at index: Int, in conversation: ChatConversation) -> some View {
         ChatBubble(
             message: message,
             isLast: index == conversation.messages.count - 1,
@@ -505,11 +504,11 @@ struct PremiumChatView: View {
         guard !textToSend.isEmpty, !isStreaming, let conv = appState.activeConversation else { return }
 
         // Create user message with attached media
-        var userMessage = JARVISIdentity.Message(text: textToSend, isUser: true)
+        var userMessage = Message(text: textToSend, isUser: true)
 
         // Add attached images and documents to message metadata
         if !attachedImages.isEmpty || !attachedDocuments.isEmpty {
-            // Note: In a production app, you'd add these to the JARVISIdentity.Message model
+            // Note: In a production app, you'd add these to the Message model
             // For now, we'll include them in the text context
         }
 
@@ -615,7 +614,7 @@ struct PremiumChatView: View {
 
                 await MainActor.run {
                     if let conv = appState.activeConversation {
-                        let assistantMsg = JARVISIdentity.Message(
+                        let assistantMsg = Message(
                             text: streamingText,
                             isUser: false,
                             modelUsed: model?.id,
@@ -649,7 +648,7 @@ struct PremiumChatView: View {
         }
     }
 
-    private func togglePin(_ message: JARVISIdentity.Message) {
+    private func togglePin(_ message: Message) {
         if pinnedMessages.contains(message.id) {
             pinnedMessages.remove(message.id)
             playHaptic(.light)
@@ -659,7 +658,7 @@ struct PremiumChatView: View {
         }
     }
 
-    private func toggleBookmark(_ message: JARVISIdentity.Message) {
+    private func toggleBookmark(_ message: Message) {
         if bookmarkedMessages.contains(message.id) {
             bookmarkedMessages.remove(message.id)
             playHaptic(.light)
@@ -745,7 +744,7 @@ struct PremiumChatView: View {
 
     // MARK: - Message Action Sheet
 
-    private func messageActionSheet(for message: JARVISIdentity.Message) -> ActionSheet {
+    private func messageActionSheet(for message: Message) -> ActionSheet {
         let isUser = message.isUser
         let isPinned = pinnedMessages.contains(message.id)
         let isBookmarked = bookmarkedMessages.contains(message.id)
@@ -1410,7 +1409,7 @@ extension ToolCallCard.Status: CustomStringConvertible {
 // MARK: - ChatBubble
 
 struct ChatBubble: View {
-    let message: JARVISIdentity.Message
+    let message: Message
     let isLast: Bool
     let isPinned: Bool
     let isBookmarked: Bool
@@ -1854,7 +1853,7 @@ struct AttachedMediaPreview: View {
 // MARK: - ReplyIndicator
 
 struct ReplyIndicator: View {
-    let message: JARVISIdentity.Message
+    let message: Message
     let onDismiss: () -> Void
 
     var body: some View {

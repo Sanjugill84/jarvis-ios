@@ -1,5 +1,4 @@
 import Foundation
-import JARVISIdentity
 
 /// A conversation in the chat interface.
 public final class ChatConversation: Identifiable, Codable, Sendable {
@@ -7,7 +6,7 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
     public var title: String
     public var systemPrompt: String?
     public var modelId: String?
-    public var messages: [JARVISIdentity.Message] = []
+    public var messages: [Message] = []
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
     
@@ -35,7 +34,7 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
         self.title = try container.decode(String.self, forKey: .title)
         self.systemPrompt = try container.decodeIfPresent(String.self, forKey: .systemPrompt)
         self.modelId = try container.decodeIfPresent(String.self, forKey: .modelId)
-        self.messages = try container.decode([JARVISIdentity.Message].self, forKey: .messages)
+        self.messages = try container.decode([Message].self, forKey: .messages)
         self.createdAt = try container.decode(Date.self, forKey: .createdAt)
         self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
@@ -55,7 +54,7 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
         messages.filter { !$0.isUser && !$0.isRead }.count
     }
     
-    public var lastMessage: JARVISIdentity.Message? {
+    public var lastMessage: Message? {
         messages.last
     }
     

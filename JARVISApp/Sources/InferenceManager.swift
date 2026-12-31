@@ -1,6 +1,5 @@
 import Foundation
 import Combine
-import JARVISIdentity
 #if os(iOS)
 import UIKit
 #endif
@@ -92,7 +91,7 @@ final class InferenceManager: ObservableObject {
     
     public typealias LoadedModelSummary = LoadedModelSummary
     public typealias LoadedModel = LoadedModelSummary
-    public typealias ModelFormat = InferenceEvents.ModelFormat
+    public typealias ModelFormat = ModelInfo.ModelFormat
     public typealias ModelInfo = InferenceEvents.ModelInfo
     
     // Module-level typealias for AppState compatibility
@@ -201,7 +200,7 @@ final class InferenceManager: ObservableObject {
 
     /// Backwards-compatible text-only stream used by legacy views.
     func streamChat(
-        messages: [JARVISIdentity.Message],
+        messages: [Message],
         systemPrompt: String?,
         model: ModelInfo?,
         connectionMode: ConnectionMode,
@@ -239,7 +238,7 @@ final class InferenceManager: ObservableObject {
 
     /// Rich event stream used by the primary chat UI (deltas, tool cards, stats, status).
     func streamEvents(
-        messages: [JARVISIdentity.Message],
+        messages: [Message],
         systemPrompt: String?,
         model: ModelInfo?,
         connectionMode: ConnectionMode,
@@ -294,7 +293,7 @@ final class InferenceManager: ObservableObject {
     // MARK: - Stream routing
 
     private func runStream(
-        messages: [JARVISIdentity.Message],
+        messages: [Message],
         systemPrompt: String?,
         model: ModelInfo?,
         connectionMode: ConnectionMode,

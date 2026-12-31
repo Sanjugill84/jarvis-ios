@@ -15,8 +15,7 @@ import SwiftData
 import UniformTypeIdentifiers
 import os.log
 
-// Re-export ExportFormat from ExportManager for convenience
-public typealias ExportFormat = ExportManager.ExportFormat
+// ExportFormat is defined in ExportManager
 
 // MARK: - Backup Types
 

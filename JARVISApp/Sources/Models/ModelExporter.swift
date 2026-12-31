@@ -1,11 +1,10 @@
 import Foundation
 import UniformTypeIdentifiers
-import JARVISData
 
 // MARK: - Export Types
 
-/// Export format options - re-exported from ExportManager
-public typealias ExportFormat = ExportManager.ExportFormat
+/// Export format options - defined in ExportManager
+// public typealias ExportFormat = ExportFormat // Use the one from ExportManager directly
 
 /// What to include in export.
 public struct ExportOptions: Sendable, Codable, Hashable {
