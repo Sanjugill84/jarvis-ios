@@ -1,8 +1,6 @@
 import Foundation
-import SwiftData
 
 /// A conversation in the chat interface.
-@Model
 public final class ChatConversation: Identifiable, Codable, Sendable {
     public let id: UUID
     public var title: String
@@ -24,20 +22,6 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
         self.modelId = modelId
     }
     
-    public var unreadCount: Int {
-        messages.filter { !$0.isUser && !$0.isRead }.count
-    }
-    
-    public var lastMessage: Message? {
-        messages.last
-    }
-    
-    public var preview: String {
-        lastMessage?.text ?? "No messages"
-    }
-}
-
-extension ChatConversation {
     public var unreadCount: Int {
         messages.filter { !$0.isUser && !$0.isRead }.count
     }
