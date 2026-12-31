@@ -3,7 +3,7 @@ import Foundation
 // MARK: - KV Cache Type
 
 /// KV cache quantization type for llama.cpp.
-public enum KVCacheManager.KVCacheType: String, CaseIterable, Sendable, Codable, Hashable {
+public enum KVCacheManagerCacheType: String, CaseIterable, Sendable, Codable, Hashable {
     case f16  = "f16"   // Full precision (default)
     case q8_0 = "q8_0"  // 8-bit quantized (half size)
     case q4_0 = "q4_0"  // 4-bit quantized (quarter size)
@@ -94,13 +94,13 @@ public enum KVCacheManager.KVCacheType: String, CaseIterable, Sendable, Codable,
 
 /// Configuration for KV cache quantization.
 public struct KVCacheConfig: Sendable, Codable, Hashable {
-    public let type: KVCacheType
+    public let type: KVCacheManagerCacheType
     public let contextLength: Int
     public let modelParameterCount: Double // in billions
     public let modelQuantization: QuantizationFormat
 
     public init(
-        type: KVCacheType,
+        type: KVCacheManagerCacheType,
         contextLength: Int,
         modelParameterCount: Double,
         modelQuantization: QuantizationFormat
@@ -140,7 +140,7 @@ public struct KVCacheConfig: Sendable, Codable, Hashable {
 
 /// Quality impact assessment for KV cache quantization.
 public struct KVCacheQualityImpact: Sendable, Codable, Hashable {
-    public let type: KVCacheType
+    public let type: KVCacheManagerCacheType
     public let perplexityIncrease: Double // Percentage
     public let coherenceLoss: String
     public let recommendedMaxContext: Int
@@ -199,7 +199,7 @@ public struct KVCacheQualityImpact: Sendable, Codable, Hashable {
         ),
     ]
 
-    public static func impact(for type: KVCacheType) -> KVCacheQualityImpact {
+    public static func impact(for type: KVCacheManagerCacheType) -> KVCacheQualityImpact {
         all.first { $0.type == type } ?? all[0]
     }
 }
@@ -227,12 +227,12 @@ public final class KVCacheManager: ObservableObject, Sendable {
     }
 
     /// Auto-select best KV cache type for given model and context.
-    public func autoSelectKVCacheType(
+    public func autoSelectKVCacheManagerCacheType(
         modelParameterCount: Double,
         modelQuantization: QuantizationFormat,
         contextLength: Int,
         availableRAMGB: Double? = nil
-    ) -> KVCacheType {
+    ) -> KVCacheManagerCacheType {
         let ram = availableRAMGB ?? deviceRAMGB
         let modelSizeGB = modelParameterCount * 2.0 * (1.0 - modelQuantization.bitsPerParameter / 16.0) // Rough model size
         let modelRAMGB = modelSizeGB * 1.1 // With overhead
@@ -242,7 +242,7 @@ public final class KVCacheManager: ObservableObject, Sendable {
         let kvBudgetMB = kvBudgetGB * 1024
 
         // Try each type from highest quality to lowest
-        let candidates: [KVCacheType] = [.f16, .q8_0, .q5_1, .q5_0, .q4_1, .q4_0]
+        let candidates: [KVCacheManagerCacheType] = [.f16, .q8_0, .q5_1, .q5_0, .q4_1, .q4_0]
 
         for type in candidates {
             let config = KVCacheConfig(
@@ -266,7 +266,7 @@ public final class KVCacheManager: ObservableObject, Sendable {
     }
 
     /// Get all viable KV cache types with details.
-    public func getViableKVCacheTypes(
+    public func getViableKVCacheManagerCacheTypes(
         modelParameterCount: Double,
         modelQuantization: QuantizationFormat,
         contextLength: Int,
@@ -310,7 +310,7 @@ public final class KVCacheManager: ObservableObject, Sendable {
     /// Load saved config.
     public func loadSavedConfig() -> KVCacheConfig? {
         guard let typeRaw = UserDefaults.standard.string(forKey: "jarvis.kvCacheType"),
-              let type = KVCacheType(rawValue: typeRaw) else { return nil }
+              let type = KVCacheManagerCacheType(rawValue: typeRaw) else { return nil }
         let contextLength = UserDefaults.standard.integer(forKey: "jarvis.kvCacheContextLength")
         // Need model info to reconstruct - return partial
         return nil
@@ -328,7 +328,7 @@ public final class KVCacheManager: ObservableObject, Sendable {
 
 /// KV cache option with full details for UI.
 public struct KVCacheOption: Sendable, Codable, Hashable {
-    public let type: KVCacheType
+    public let type: KVCacheManagerCacheType
     public let config: KVCacheConfig
     public let impact: KVCacheQualityImpact
     public let fitsInBudget: Bool
@@ -390,7 +390,7 @@ public struct KVCacheComparison: Sendable, Codable, Hashable {
         availableRAMGB: Double
     ) -> KVCacheComparison {
         let manager = KVCacheManager.shared
-        let options = manager.getViableKVCacheTypes(
+        let options = manager.getViableKVCacheManagerCacheTypes(
             modelParameterCount: parameterCount,
             modelQuantization: quantization,
             contextLength: contextLength,
@@ -429,7 +429,7 @@ public struct KVCacheComparison: Sendable, Codable, Hashable {
 public struct KVCacheModelLoadConfig: Sendable, Codable, Hashable {
     public let gpuLayers: Int
     public let flashAttention: FlashAttentionMode
-    public let kvCacheType: KVCacheType
+    public let kvCacheType: KVCacheManagerCacheType
     public let contextLength: Int
     public let batchSize: Int
     public let uBatchSize: Int
