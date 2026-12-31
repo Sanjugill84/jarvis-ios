@@ -493,13 +493,21 @@ struct PremiumChatView: View {
                             }
                         case .toolStarted(let toolCall):
                             // Convert arguments to [String: String] safely
-                            let arguments = toolCall.arguments.mapValues { value in
+                            // toolCall.arguments is [String: AnyCodable], so we need to extract .value
+                            let arguments = toolCall.arguments.mapValues { anyCodable in
+                                let value = anyCodable.value
                                 if let str = value as? String {
                                     return str
-                                } else if let num = value as? NSNumber {
-                                    return num.stringValue
+                                } else if let int = value as? Int {
+                                    return String(int)
+                                } else if let double = value as? Double {
+                                    return String(double)
                                 } else if let bool = value as? Bool {
                                     return bool ? "true" : "false"
+                                } else if let num = value as? NSNumber {
+                                    return num.stringValue
+                                } else if value is NSNull {
+                                    return "null"
                                 } else {
                                     return String(describing: value)
                                 }
@@ -1131,6 +1139,7 @@ struct ModelPickerSheet: View {
 struct VoiceButton: View {
     let isActive: Bool
     let isListening: Bool
+    let size: CGFloat = 56
     let action: () -> Void
     
     @State private var pulse = false
@@ -1140,12 +1149,12 @@ struct VoiceButton: View {
             ZStack {
                 Circle()
                     .fill(backgroundColor)
-                    .frame(width: 56, height: 56)
+                    .frame(width: size, height: size)
                     .shadow(color: shadowColor, radius: pulse ? 16 : 8)
                     .scaleEffect(pulse ? 1.1 : 1.0)
                 
                 Image(systemName: isListening ? "waveform" : "mic.fill")
-                    .font(.system(size: 22, weight: .medium))
+                    .font(.system(size: size * 0.4, weight: .medium))
                     .foregroundColor(iconColor)
             }
         }
@@ -1329,17 +1338,5 @@ struct MarkdownView: View {
         }
         
         return parts
-    }
-}
-
-enum MessagePart: Identifiable {
-    case text(String)
-    case code(String, String)
-    
-    var id: String {
-        switch self {
-        case .text(let s): return "text_\(s.hash)"
-        case .code(let c, let l): return "code_\(c.hash)_\(l.hash)"
-        }
     }
 }
