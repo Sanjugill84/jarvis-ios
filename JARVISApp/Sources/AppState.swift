@@ -8,8 +8,8 @@ final class AppState: ObservableObject {
 
     // Core State
     @Published var isInitialized = false
-    @Published var activeConversation: Models.ChatConversation?
-    @Published var conversations: [Models.ChatConversation] = []
+    @Published var activeConversation: ChatConversation?
+    @Published var conversations: [ChatConversation] = []
     @Published var currentModel: LoadedModel?
     @Published var connectionMode: ConnectionMode = .local
     @Published var mcpConnected = false
@@ -33,11 +33,11 @@ final class AppState: ObservableObject {
         isInitialized = true
     }
 
-    // MARK: - Models.ChatConversation Management
+    // MARK: - ChatConversation Management
 
     func startNewConversation(systemPrompt: String? = nil, modelId: String? = nil) {
-        let conversation = Models.ChatConversation(
-            title: "New Models.ChatConversation",
+        let conversation = ChatConversation(
+            title: "New ChatConversation",
             systemPrompt: systemPrompt,
             modelId: modelId
         )
@@ -46,11 +46,11 @@ final class AppState: ObservableObject {
         saveConversations()
     }
 
-    func selectConversation(_ conversation: Models.ChatConversation) {
+    func selectConversation(_ conversation: ChatConversation) {
         activeConversation = conversation
     }
 
-    func deleteConversation(_ conversation: Models.ChatConversation) {
+    func deleteConversation(_ conversation: ChatConversation) {
         conversations.removeAll { $0.id == conversation.id }
         if activeConversation?.id == conversation.id {
             activeConversation = conversations.first
@@ -58,7 +58,7 @@ final class AppState: ObservableObject {
         saveConversations()
     }
 
-    func updateConversationTitle(_ conversation: Models.ChatConversation, title: String) {
+    func updateConversationTitle(_ conversation: ChatConversation, title: String) {
         conversation.title = title
         conversation.updatedAt = Date()
         saveConversations()
@@ -169,26 +169,6 @@ enum ConnectionMode: Equatable {
         case .local: return "Local"
         case .remote(let url): return "Remote: \(url)"
         }
-    }
-}
-
-struct Message: Identifiable, Codable {
-    let id = UUID()
-    var text: String
-    var isUser: Bool
-    var modelUsed: String?
-    var latencyMs: Double?
-    var timestamp = Date()
-    var isRead = false
-    var tokensPerSecond: Double?
-    var promptTokens: Int?
-    var generatedTokens: Int?
-
-    init(text: String, isUser: Bool, modelUsed: String? = nil, latencyMs: Double? = nil) {
-        self.text = text
-        self.isUser = isUser
-        self.modelUsed = modelUsed
-        self.latencyMs = latencyMs
     }
 }
 

@@ -304,19 +304,7 @@ public enum VADSensitivity: String, Codable, CaseIterable, Sendable {
     case high = "high"
 }
 
-public enum BackupFrequency: String, Codable, CaseIterable, Sendable {
-    case daily = "daily"
-    case weekly = "weekly"
-    case monthly = "monthly"
-    case never = "never"
-}
-
-public enum ExportFormat: String, Codable, CaseIterable, Sendable {
-    case json = "json"
-    case markdown = "markdown"
-    case cyclonedx = "cyclonedx"
-    case spdx = "spdx"
-}
+// Types like BackupFrequency and ExportFormat are defined in BackupManager and ExportManager respectively
 
 public enum AppTheme: String, Codable, CaseIterable, Sendable {
     case light = "light"

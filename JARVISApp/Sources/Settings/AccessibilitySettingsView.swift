@@ -134,7 +134,7 @@ struct AccessibilitySettingsView: View {
                             Text("Speech Rate")
                             Spacer()
                             Text(String(format: "%.1f", speechRate))
-                                .font(JARVISFont.monoBodyBody)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $speechRate, in: 0.1...1.0, step: 0.05)
@@ -146,7 +146,7 @@ struct AccessibilitySettingsView: View {
                             Text("Speech Pitch")
                             Spacer()
                             Text(String(format: "%.1f", speechPitch))
-                                .font(JARVISFont.monoBodyBody)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $speechPitch, in: 0.5...2.0, step: 0.05)
@@ -158,7 +158,7 @@ struct AccessibilitySettingsView: View {
                             Text("Speech Volume")
                             Spacer()
                             Text("\(Int(speechVolume * 100))%")
-                                .font(JARVISFont.monoBodyBody)
+                                .font(JARVISFont.monoBody)
                                 .foregroundColor(Color.jarvisTextSecondary)
                         }
                         Slider(value: $speechVolume, in: 0.0...1.0, step: 0.05)
@@ -420,7 +420,7 @@ struct AccessibilityShortcutRow: View {
     var body: some View {
         HStack {
             Text(key)
-                .font(JARVISFont.monoBodyBody)
+                .font(JARVISFont.monoBody)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color.jarvisSurface)
@@ -448,7 +448,7 @@ struct SwitchControlView: View {
                         Text("Scan Rate")
                         Spacer()
                         Text(String(format: "%.1fs", scanRate))
-                            .font(JARVISFont.monoBodyBody)
+                            .font(JARVISFont.monoBody)
                     }
                     Slider(value: $scanRate, in: 0.5...5.0, step: 0.1)
                 }
@@ -488,7 +488,7 @@ struct VoiceControlView: View {
                         TextField("Phrase", text: $cmd.phrase)
                         Spacer()
                         Text(cmd.action)
-                            .font(JARVISFont.monoBodyBody)
+                            .font(JARVISFont.monoBody)
                             .foregroundColor(Color.jarvisTextTertiary)
                     }
                 }
