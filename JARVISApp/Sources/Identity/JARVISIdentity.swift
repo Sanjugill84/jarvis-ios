@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// Core identity system for JARVIS.
 ///
@@ -8,7 +9,8 @@ import Foundation
 ///
 /// - Note: This is a stateless utility struct; no instance state is maintained.
 /// - SeeAlso: `JARVISCapabilities`, `JARVISConfiguration`
-public struct JARVISIdentity: Sendable {
+public struct JARVISIdentity: Sendable, Codable, Hashable, Identifiable {
+    public var id: String { "JARVISIdentity" }
 
     // MARK: - Static Identity Constants
 
@@ -195,7 +197,7 @@ public struct JARVISIdentity: Sendable {
 // MARK: - Message Extension for System Role
 
 /// Extended message role to support system prompts.
-public enum MessageRole: String, Codable, Sendable {
+public enum MessageRole: String, Codable, Sendable, Hashable {
     case system = "system"
     case user = "user"
     case assistant = "assistant"
@@ -207,7 +209,7 @@ public enum MessageRole: String, Codable, Sendable {
 /// This mirrors the `Message` class in Models.swift but adds explicit role support
 /// for system prompt injection. In production, this would be unified with the
 /// existing Message type.
-public struct Message: Codable, Identifiable, Sendable {
+public struct Message: Codable, Identifiable, Sendable, Hashable {
     public let id: UUID
     public let text: String
     public let isUser: Bool

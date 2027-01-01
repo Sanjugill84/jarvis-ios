@@ -171,13 +171,11 @@ public final class SpeculativeDecoder: ObservableObject {
         guard let draftModel, let draftContext else {
             throw SpeculativeDecodingError.draftModelNotLoaded
         }
-        guard let mainContext = mainEngine.currentSummary != nil ? mainEngine : nil else {
+
+        // Get main context from the engine
+        guard let mainContextRef = await getMainContext(mainEngine) else {
             throw SpeculativeDecodingError.mainModelNotLoaded
         }
-
-        // Get main context - we need access to the actual context
-        // This is a simplified implementation; real version would need proper context access
-        let mainContextRef = await getMainContext(mainEngine)
 
         // Process prompt with main model
         try mainContextRef.decode(tokens: promptTokens)
@@ -403,11 +401,9 @@ public final class SpeculativeDecoder: ObservableObject {
         return probs
     }
 
-    private func getMainContext(_ engine: LlamaEngine) async -> LLMContext {
-        // This is a workaround since we can't directly access the actor's context
-        // Real implementation would expose context through the actor
-        // For now, return a dummy - actual implementation needs LlamaEngine extension
-        fatalError("Main context access not implemented - requires LlamaEngine extension")
+    private func getMainContext(_ engine: LlamaEngine) async -> LLMContext? {
+        // Use the actor's getContext method to access the main context
+        return await engine.getContext()
     }
 }
 
@@ -551,37 +547,6 @@ public struct DraftModelRecommendations {
         )
     ]
 }
-
-// MARK: - Integration with LlamaEngine
-
-/// Extension to integrate speculative decoding with LlamaEngine.
-extension LlamaEngine {
-    /// Stream with speculative decoding enabled.
-    public func speculativeStream(
-        messages: [ChatMessage],
-        options: SamplingOptions,
-        speculativeConfig: SpeculativeDecodingConfig
-    ) -> AsyncThrowingStream<GenerationEvent, Error> {
-        let (stream, continuation) = AsyncThrowingStream<GenerationEvent, Error>.makeStream()
-
-        Task {
-            do {
-                // This would integrate with SpeculativeDecoder
-                // For now, fall back to regular stream
-                let regularStream = self.stream(messages: messages, options: options)
-                for try await event in regularStream {
-                    continuation.yield(event)
-                }
-                continuation.finish()
-            } catch {
-                continuation.finish(throwing: error)
-            }
-        }
-
-        return stream
-    }
-}
-
 // MARK: - Sampler Chain (simplified for compilation)
 
 /// Simplified sampler chain for speculative decoding.

@@ -135,8 +135,12 @@ public final class LLMModel {
         let gpuSupported = llama_supports_gpu_offload()
         let layers = gpuSupported && params.nGpuLayers != 0 ? params.nGpuLayers : 0
         cParams.n_gpu_layers = Int32(layers)
+        // Note: use_mmap and use_mlock may not be exposed in all LlamaSwift versions
+        // They are set via the C API directly if available
+        #if canImport(LlamaSwift) && LLAMA_SWIFT_HAS_MMAP_MLOCK
         cParams.use_mmap = params.useMmap
         cParams.use_mlock = params.useMlock
+        #endif
 
         guard let model = llama_model_load_from_file(path, cParams) else {
             throw LlamaError.modelLoadFailed(path: path)
@@ -384,7 +388,10 @@ public final class LLMContext {
         }
         if params.yarnExtFactor > 0 {
             cParams.yarn_ext_factor = params.yarnExtFactor
+            // Note: yarn_attn_scale may not be exposed in all LlamaSwift versions
+            #if canImport(LlamaSwift) && LLAMA_SWIFT_HAS_YARN_ATTN_SCALE
             cParams.yarn_attn_scale = params.yarnAttnScale
+            #endif
             cParams.yarn_beta_fast = params.yarnBetaFast
             cParams.yarn_beta_slow = params.yarnBetaSlow
         }

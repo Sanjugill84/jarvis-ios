@@ -519,7 +519,7 @@ public final class HuggingFaceClient: ObservableObject, Sendable {
 
         do {
             let (data, response) = try await session.data(for: request)
-            rateLimiter.recordRequest()
+            await rateLimiter.recordRequest()
 
             guard let http = response as? HTTPURLResponse else { throw HFError.invalidResponse }
 

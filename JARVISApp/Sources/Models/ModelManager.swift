@@ -10,7 +10,7 @@ final class ModelManager: ObservableObject {
     static let shared = ModelManager()
 
     @Published var localModels: [LocalModel] = []
-    @Published var loadedModels: [LocalModel] { localModels }
+    var loadedModels: [LocalModel] { localModels }
     @Published var remoteModels: [RemoteModel] = []
     @Published var downloadsInProgress: [String: Double] = [:]
     @Published var downloadErrors: [String: String] = [:]

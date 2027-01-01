@@ -74,7 +74,7 @@ struct MemoryConversationRow: View {
                 .lineLimit(2)
             Text(conversation.updatedAt, style: .relative)
                 .font(.caption2)
-                .foregroundColor(.tertiary)
+                .foregroundColor(.secondary.opacity(0.6))
         }
         .padding(.vertical, 4)
     }

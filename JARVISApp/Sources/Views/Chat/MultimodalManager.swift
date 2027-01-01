@@ -15,7 +15,8 @@ import PDFKit
 // MARK: - AttachedImage
 
 /// An image attached to a message.
-public struct AttachedImage: Identifiable, Sendable {
+/// Uses @unchecked Sendable because UIImage is not Sendable but we only access it on the main actor.
+public struct AttachedImage: Identifiable, @unchecked Sendable {
     public let id = UUID()
     public let image: UIImage
     public let filename: String

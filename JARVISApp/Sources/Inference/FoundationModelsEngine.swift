@@ -36,6 +36,7 @@ public final class FoundationModelsEngine: ObservableObject {
     #if os(iOS) || os(visionOS)
     @available(iOS 26.0, *)
     private var session: LanguageModelSession?
+    
     @available(iOS 26.0, *)
     private var tools: [LanguageModelTool] = []
     #endif
@@ -74,30 +75,45 @@ public final class FoundationModelsEngine: ObservableObject {
     
     #if os(iOS) || os(visionOS)
     @available(iOS 26.0, *)
-    public func loadModel(_ config: ModelLoadConfig) async throws {
+    public func load(model: ModelInfo, config: ModelLoadConfig) async throws -> LoadedModelSummary {
         currentConfig = config
-        currentModel = ModelInfo(
-            id: modelIdentifier,
-            name: "Apple Foundation Model",
-            description: "On-device Apple Intelligence (~3B parameters)",
-            format: .gguf, // placeholder
-            parameterCount: 3_000_000_000,
-            contextLength: 8192,
-            capabilities: [],
-            isLocal: true
-        )
+        currentModel = model
         
         let session = LanguageModelSession()
         self.session = session
         isLoaded = true
         isPrivateCloudComputeEnabled = true
+        
+        return LoadedModelSummary(
+            path: "foundation://\(modelIdentifier)",
+            name: "Apple Foundation Model",
+            architecture: "Apple Foundation Model",
+            description: "On-device Apple Intelligence (~3B parameters)",
+            contextLength: 8192,
+            contextTrain: 8192,
+            parameterCount: 3_000_000_000,
+            modelSizeBytes: 0,
+            gpuOffloadSupported: false,
+            loadTimeMs: 0,
+            isQwen35: false,
+            isThinkingEnabled: config.speculativeDecoding.enabled,
+            gpuLayers: 0,
+            threads: 0,
+            batchSize: 0,
+            uBatchSize: 0,
+            flashAttentionEnabled: false,
+            kvCacheType: "system",
+            speculativeDecodingEnabled: config.speculativeDecoding.enabled,
+            draftModelName: config.speculativeDecoding.draftModelId
+        )
     }
     
     @available(iOS 26.0, *)
-    public func unloadModel() {
+    public func unload() {
         session = nil
         tools = []
         isLoaded = false
+        isPrivateCloudComputeEnabled = false
     }
     
     @available(iOS 26.0, *)
@@ -106,7 +122,7 @@ public final class FoundationModelsEngine: ObservableObject {
         options: SamplingOptions
     ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
         guard let session = session else {
-            throw FoundationModelsManagerError.sessionNotInitialized
+            throw FoundationModelsError.sessionNotInitialized
         }
         
         // Convert messages to FoundationModels format
@@ -126,15 +142,12 @@ public final class FoundationModelsEngine: ObservableObject {
                         generatedTokens: 0,
                         prefillSeconds: 0,
                         decodeSeconds: 0,
-                        totalSeconds: 0,
-                        tokensPerSecond: 0,
-                        promptTokensPerSecond: 0,
                         peakMemoryMB: nil,
                         kvCacheSizeMB: nil,
-                        backend: nil,
-                        modelName: nil,
-                        quantization: nil,
-                        contextLength: nil,
+                        backend: .foundationModels,
+                        modelName: "Apple Foundation Model",
+                        quantization: "system",
+                        contextLength: 8192,
                         gpuLayers: nil,
                         batchSize: nil,
                         flashAttentionEnabled: nil,
@@ -159,19 +172,36 @@ public final class FoundationModelsEngine: ObservableObject {
         // Tool calling not yet implemented for FoundationModels
         return try await generate(messages: messages, options: options)
     }
+    
+    @available(iOS 26.0, *)
+    public func streamEvents(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        return AsyncThrowingStream { continuation in
+            Task {
+                do {
+                    let stream = try await generate(messages: request.messages, options: request.samplingOptions)
+                    for try await event in stream {
+                        continuation.yield(event)
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+    }
     #else
-    public func loadModel(_ config: ModelLoadConfig) async throws {
-        throw FoundationModelsManagerError.unsupportedPlatform
+    public func load(model: ModelInfo, config: ModelLoadConfig) async throws -> LoadedModelSummary {
+        throw FoundationModelsError.unsupportedPlatform
     }
     
-    public func unloadModel() {}
+    public func unload() {}
     
     public func generate(
         messages: [ChatMessage],
         options: SamplingOptions
     ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
         return AsyncThrowingStream { continuation in
-            continuation.finish(throwing: FoundationModelsManagerError.unsupportedPlatform)
+            continuation.finish(throwing: FoundationModelsError.unsupportedPlatform)
         }
     }
     
@@ -181,7 +211,13 @@ public final class FoundationModelsEngine: ObservableObject {
         availableTools: [ToolCall]
     ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
         return AsyncThrowingStream { continuation in
-            continuation.finish(throwing: FoundationModelsManagerError.unsupportedPlatform)
+            continuation.finish(throwing: FoundationModelsError.unsupportedPlatform)
+        }
+    }
+    
+    public func streamEvents(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        return AsyncThrowingStream { continuation in
+            continuation.finish(throwing: FoundationModelsError.unsupportedPlatform)
         }
     }
     #endif
@@ -321,8 +357,6 @@ public enum FoundationModelsError: Error, LocalizedError, Sendable {
 }
 
 // MARK: - ModelInfo Extension
-
-}
 
 extension ModelInfo {
     /// Create a ModelInfo for the Apple Foundation Model.

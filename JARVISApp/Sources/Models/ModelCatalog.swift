@@ -267,6 +267,25 @@ public struct CatalogModel: Identifiable, Sendable, Codable, Hashable {
         defaultVariant?.fileName ?? ""
     }
 
+    /// Default quantization as a raw string (for backward compatibility with views).
+    public var quantization: String {
+        defaultQuantization.rawValue
+    }
+
+    /// Size of the default variant in GB.
+    public var sizeGB: Double {
+        defaultSizeMB / 1024.0
+    }
+
+    /// Whether the default variant is downloaded locally.
+    public var isDownloaded: Bool {
+        guard let fileName = defaultVariant?.fileName else { return false }
+        let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let modelsURL = documentsURL.appendingPathComponent("Models")
+        let fileURL = modelsURL.appendingPathComponent(fileName)
+        return FileManager.default.fileExists(atPath: fileURL.path)
+    }
+
     public init(
         id: String,
         name: String,

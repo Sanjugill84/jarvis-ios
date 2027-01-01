@@ -365,7 +365,12 @@ public struct JARVISDeviceCapabilities: Sendable, Codable, Hashable {
         // Neural Engine present on A11+ (iPhone 8+/X+)
         // Check via Core ML availability
         #if canImport(CoreML)
-        return MLModel.isSupported
+        if #available(iOS 11.0, *) {
+            // Core ML is available on iOS 11+, Neural Engine on A11+
+            // Use a heuristic: devices with 3GB+ RAM typically have Neural Engine
+            return ProcessInfo.processInfo.physicalMemory >= 3_000_000_000
+        }
+        return false
         #else
         return false
         #endif

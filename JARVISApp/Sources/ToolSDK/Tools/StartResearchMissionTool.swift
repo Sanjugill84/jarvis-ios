@@ -62,7 +62,7 @@ public final class StartResearchMissionTool: JARVISTool {
         let maxAgents = (input.parameters["maxAgents"]?.value as? Int) ?? 3
         let context = (input.parameters["context"]?.value as? [String: AnyCodable]) ?? [:]
 
-        let mcpClient = await MainActor.run { MCPClient.shared }
+        let mcpClient = MCPClient.shared
         let isConnected = await MainActor.run { mcpClient.isConnected }
         guard isConnected else {
             return ToolExecutionResult(toolId: Self.toolId, success: false, error: "Not connected to JARVIS MCP server. Connect first.", startedAt: startTime, completedAt: Date(), durationMs: Date().timeIntervalSince(startTime) * 1000, capabilitiesRequired: Self.requiredCapabilities, permissionsGranted: [:])
@@ -125,7 +125,7 @@ public struct StartResearchMissionToolTestSuite: JARVISToolTestSuite {
     ]
 
     public static func runAllTests(tool: StartResearchMissionTool) async -> [ToolTestResult] {
-        let toolId = await MainActor.run { StartResearchMissionTool.toolId }
+        let toolId = StartResearchMissionTool.toolId
         var results: [ToolTestResult] = []
         for testCase in testCases {
             let start = Date()

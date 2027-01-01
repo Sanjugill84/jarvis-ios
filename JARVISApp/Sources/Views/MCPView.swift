@@ -56,8 +56,8 @@ struct MCPView: View {
                 }
 
                 Section("Available Tools") {
-                    if let client = appState.mcpClient, !client.availableTools.isEmpty {
-                        ForEach(client.availableTools) { tool in
+                    if appState.mcpConnected, !appState.mcpClient.availableTools.isEmpty {
+                        ForEach(appState.mcpClient.availableTools) { tool in
                             VStack(alignment: .leading) {
                                 Text(tool.name)
                                     .font(.headline)

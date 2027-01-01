@@ -197,6 +197,44 @@ final class SettingsManager: ObservableObject {
         saveSettings()
         return true
     }
+
+    /// Set a preference value by key
+    func setPreference(key: String, value: Any) {
+        // Map keys to settings properties
+        switch key {
+        case "voiceEnabled":
+            voiceEnabled = value as? Bool ?? true
+        case "autoConnectMCP":
+            autoConnectMCP = value as? Bool ?? true
+        case "inferenceBackend":
+            // Stored in InferenceSettings
+            InferenceSettings.shared.setInferenceBackend(value as? String ?? "auto")
+        case "contextLength":
+            defaultContextLength = value as? Int ?? 4096
+        case "temperature":
+            InferenceSettings.shared.temperature = value as? Double ?? 0.7
+        case "topP":
+            InferenceSettings.shared.topP = value as? Double ?? 0.9
+        case "topK":
+            InferenceSettings.shared.topK = value as? Int ?? 40
+        default: break
+        }
+        saveSettings()
+    }
+
+    /// Get a preference value by key
+    func getPreference(key: String) -> Any? {
+        switch key {
+        case "voiceEnabled": return voiceEnabled
+        case "autoConnectMCP": return autoConnectMCP
+        case "inferenceBackend": return InferenceSettings.shared.getInferenceBackend()
+        case "contextLength": return defaultContextLength
+        case "temperature": return InferenceSettings.shared.temperature
+        case "topP": return InferenceSettings.shared.topP
+        case "topK": return InferenceSettings.shared.topK
+        default: return nil
+        }
+    }
 }
 
 // MARK: - Settings Types
@@ -256,44 +294,4 @@ struct SettingsData: Codable {
     let showDebugInfo: Bool
     let logLevel: LogLevel
 }
-    func importSettings(_ data: Data) -> Bool {
-        do {
-            let settings = try JSONDecoder().decode(SettingsData.self, from: data)
-            applySettings(settings)
-            saveSettings()
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    /// Set a preference value by key
-    func setPreference(key: String, value: Any) {
-        // Map keys to settings properties
-        switch key {
-        case "voiceEnabled": settingsData.voiceEnabled = value as? Bool ?? true
-        case "autoConnectMCP": settingsData.autoConnectMCP = value as? Bool ?? true
-        case "inferenceBackend": settingsData.inferenceBackend = value as? String ?? "auto"
-        case "contextLength": settingsData.contextLength = value as? Int ?? 4096
-        case "temperature": settingsData.temperature = value as? Double ?? 0.7
-        case "topP": settingsData.topP = value as? Double ?? 0.9
-        case "topK": settingsData.topK = value as? Int ?? 40
-        default: break
-        }
-        saveSettings()
-    }
-
-    /// Get a preference value by key
-    func getPreference(key: String) -> Any? {
-        switch key {
-        case "voiceEnabled": return settingsData.voiceEnabled
-        case "autoConnectMCP": return settingsData.autoConnectMCP
-        case "inferenceBackend": return settingsData.inferenceBackend
-        case "contextLength": return settingsData.contextLength
-        case "temperature": return settingsData.temperature
-        case "topP": return settingsData.topP
-        case "topK": return settingsData.topK
-        default: return nil
-        }
-    }
 

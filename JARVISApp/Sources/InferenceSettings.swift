@@ -19,6 +19,7 @@ final class InferenceSettings: ObservableObject {
         static let contextLength = "jarvis.settings.contextLength"
         static let enableThinking = "jarvis.settings.enableThinking"
         static let autoLoadOnLaunch = "jarvis.settings.autoLoadOnLaunch"
+        static let inferenceBackend = "jarvis.settings.inferenceBackend"
     }
 
     let contextOptions = [2048, 4096, 8192]
@@ -83,6 +84,16 @@ final class InferenceSettings: ObservableObject {
         )
     }
 
+    /// Set the inference backend (local, remote, auto)
+    func setInferenceBackend(_ backend: String) {
+        defaults.set(backend, forKey: Keys.inferenceBackend)
+    }
+
+    /// Get the inference backend
+    func getInferenceBackend() -> String {
+        return defaults.string(forKey: Keys.inferenceBackend) ?? "auto"
+    }
+
     /// Restore defaults (except auto-load behavior is reset too).
     func resetToDefaults() {
         systemPrompt = Self.defaultSystemPrompt
@@ -95,5 +106,6 @@ final class InferenceSettings: ObservableObject {
         contextLength = 4096
         enableThinking = false
         autoLoadOnLaunch = true
+        setInferenceBackend("auto")
     }
 }

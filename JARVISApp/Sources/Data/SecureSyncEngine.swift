@@ -10,7 +10,6 @@
 //
 
 import Foundation
-import SwiftData
 import CryptoKit
 import os.log
 
@@ -55,13 +54,13 @@ public struct SyncChange: Codable, Identifiable, Sendable {
     public let entityType: SyncEntityType
     public let entityId: String
     public let operation: SyncOperation
-    public let data: Data  // Encrypted payload
+    public var data: Data  // Encrypted payload (mutable for conflict resolution)
     public let localTimestamp: Date
     public var serverTimestamp: Date?
     public var status: SyncOperationStatus
     public var retryCount: Int
     public var error: String?
-    public var deviceId: String
+    public let deviceId: String
     public var version: Int  // For conflict detection
     
     public init(

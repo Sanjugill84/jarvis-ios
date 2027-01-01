@@ -181,7 +181,7 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .onChange(of: settingsManager.mcpToken) { _, _ in
                             settingsManager.saveSettings()
-                            MCPKeychain.save(token: settingsManager.mcpToken)
+                            _ = MCPKeychain.store(settingsManager.mcpToken)
                         }
 
                     Toggle("Auto-connect MCP", isOn: $settingsManager.autoConnectMCP)

@@ -145,6 +145,7 @@ public struct KVCacheQualityImpact: Sendable, Codable, Hashable {
     public let coherenceLoss: String
     public let recommendedMaxContext: Int
     public let warningLevel: WarningLevel
+    public let qualityScore: Int
 
     public enum WarningLevel: String, Sendable, Codable {
         case none       = "none"
@@ -160,42 +161,48 @@ public struct KVCacheQualityImpact: Sendable, Codable, Hashable {
             perplexityIncrease: 0.0,
             coherenceLoss: "None",
             recommendedMaxContext: 32768,
-            warningLevel: .none
+            warningLevel: .none,
+            qualityScore: 10
         ),
         KVCacheQualityImpact(
             type: .q8_0,
             perplexityIncrease: 0.1,
             coherenceLoss: "Negligible",
             recommendedMaxContext: 32768,
-            warningLevel: .none
+            warningLevel: .none,
+            qualityScore: 9
         ),
         KVCacheQualityImpact(
             type: .q4_0,
             perplexityIncrease: 1.5,
             coherenceLoss: "Minor on very long contexts (>16K)",
             recommendedMaxContext: 16384,
-            warningLevel: .low
+            warningLevel: .low,
+            qualityScore: 6
         ),
         KVCacheQualityImpact(
             type: .q4_1,
             perplexityIncrease: 1.0,
             coherenceLoss: "Very minor",
             recommendedMaxContext: 16384,
-            warningLevel: .low
+            warningLevel: .low,
+            qualityScore: 7
         ),
         KVCacheQualityImpact(
             type: .q5_0,
             perplexityIncrease: 0.5,
             coherenceLoss: "Negligible",
             recommendedMaxContext: 32768,
-            warningLevel: .none
+            warningLevel: .none,
+            qualityScore: 7
         ),
         KVCacheQualityImpact(
             type: .q5_1,
             perplexityIncrease: 0.3,
             coherenceLoss: "Negligible",
             recommendedMaxContext: 32768,
-            warningLevel: .none
+            warningLevel: .none,
+            qualityScore: 8
         ),
     ]
 
@@ -266,13 +273,13 @@ public final class KVCacheManager: ObservableObject, Sendable {
     }
 
     /// Get all viable KV cache types with details.
-    public func getViableKVCacheManagerCacheTypes(
+    public static func getViableKVCacheManagerCacheTypes(
         modelParameterCount: Double,
         modelQuantization: QuantizationFormat,
         contextLength: Int,
-        availableRAMGB: Double? = nil
+        availableRAMGB: Double
     ) -> [KVCacheOption] {
-        let ram = availableRAMGB ?? deviceRAMGB
+        let ram = availableRAMGB
         let modelSizeGB = modelParameterCount * 2.0 * (1.0 - modelQuantization.bitsPerParameter / 16.0)
         let modelRAMGB = modelSizeGB * 1.1
         let kvBudgetGB = max(0, ram * 0.8 - modelRAMGB)
@@ -298,6 +305,20 @@ public final class KVCacheManager: ObservableObject, Sendable {
                 isRecommended: type.isRecommended && fits && contextOK
             )
         }
+    }
+
+    /// Instance method that uses device RAM.
+    public func getViableKVCacheManagerCacheTypes(
+        modelParameterCount: Double,
+        modelQuantization: QuantizationFormat,
+        contextLength: Int
+    ) -> [KVCacheOption] {
+        Self.getViableKVCacheManagerCacheTypes(
+            modelParameterCount: modelParameterCount,
+            modelQuantization: modelQuantization,
+            contextLength: contextLength,
+            availableRAMGB: deviceRAMGB
+        )
     }
 
     /// Set current KV cache config (persists to UserDefaults).
@@ -389,8 +410,7 @@ public struct KVCacheComparison: Sendable, Codable, Hashable {
         contextLength: Int,
         availableRAMGB: Double
     ) -> KVCacheComparison {
-        let manager = KVCacheManager.shared
-        let options = manager.getViableKVCacheManagerCacheTypes(
+        let options = KVCacheManager.getViableKVCacheManagerCacheTypes(
             modelParameterCount: parameterCount,
             modelQuantization: quantization,
             contextLength: contextLength,
@@ -434,19 +454,40 @@ public struct KVCacheModelLoadConfig: Sendable, Codable, Hashable {
     public let batchSize: Int
     public let uBatchSize: Int
     public let cpuThreads: Int
-    public let speculativeDecoding: Bool
+    public let speculativeDecoding: SpeculativeDecodingConfig
     public let draftModel: String?
     public let memoryMapping: Bool
     public let memoryLock: Bool
     public let imageMaxTokens: Int
 
-    public enum KVCacheFlashAttentionMode: String, CaseIterable, Sendable, Codable {
+    public enum FlashAttentionMode: String, CaseIterable, Sendable, Codable {
         case auto = "auto"
         case on = "on"
         case off = "off"
     }
 
-    public static let `default` = ModelLoadConfig(
+    public struct SpeculativeDecodingConfig: Sendable, Codable, Hashable {
+        public let enabled: Bool
+        public let draftModelPath: String?
+        public let numDraftTokens: Int
+
+        public static let disabled = SpeculativeDecodingConfig(enabled: false, draftModelPath: nil, numDraftTokens: 0)
+        public static let `default` = SpeculativeDecodingConfig(enabled: true, draftModelPath: nil, numDraftTokens: 5)
+
+        public init(enabled: Bool, draftModelPath: String?, numDraftTokens: Int) {
+            self.enabled = enabled
+            self.draftModelPath = draftModelPath
+            self.numDraftTokens = numDraftTokens
+        }
+
+        public init(enabled: Bool) {
+            self.enabled = enabled
+            self.draftModelPath = nil
+            self.numDraftTokens = enabled ? 5 : 0
+        }
+    }
+
+    public static let `default` = KVCacheModelLoadConfig(
         gpuLayers: -1,
         flashAttention: .auto,
         kvCacheType: .f16,
@@ -454,7 +495,7 @@ public struct KVCacheModelLoadConfig: Sendable, Codable, Hashable {
         batchSize: 512,
         uBatchSize: 512,
         cpuThreads: 4,
-        speculativeDecoding: false,
+        speculativeDecoding: .disabled,
         draftModel: nil,
         memoryMapping: true,
         memoryLock: false,
@@ -479,9 +520,11 @@ public struct KVCacheModelLoadConfig: Sendable, Codable, Hashable {
 
         if memoryMapping { args.append("--mmap") }
         if memoryLock { args.append("--mlock") }
-        if speculativeDecoding, let draft = draftModel {
+        if speculativeDecoding.enabled, let draft = speculativeDecoding.draftModelPath ?? draftModel {
             args.append("--draft-model")
             args.append(draft)
+            args.append("--draft-max")
+            args.append("\(speculativeDecoding.numDraftTokens)")
         }
 
         return args

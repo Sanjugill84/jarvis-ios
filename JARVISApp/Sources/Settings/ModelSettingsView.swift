@@ -181,11 +181,11 @@ struct ModelSettingsView: View {
                         ModelInfoRow(label: "Model ID", value: model.id)
                         ModelInfoRow(label: "Parameters", value: model.parameterCount)
                         ModelInfoRow(label: "Quantization", value: model.quantization)
-                        ModelInfoRow(label: "Size", value: "\(model.sizeGB) GB")
-                        ModelInfoRow(label: "Context", value: "\(model.maxContext) tokens")
-                        ModelInfoRow(label: "Architecture", value: model.architecture)
+                        ModelInfoRow(label: "Size", value: String(format: "%.2f GB", model.sizeGB))
+                        ModelInfoRow(label: "Context", value: "\(model.contextLength) tokens")
+                        ModelInfoRow(label: "Architecture", value: model.family)
                         ModelInfoRow(label: "License", value: model.license)
-                        ModelInfoRow(label: "Source", value: model.source)
+                        ModelInfoRow(label: "Base Model", value: model.baseModel)
                     } header: {
                         SectionHeader(title: "Model Information", subtitle: "Read-only metadata")
                     }
@@ -201,7 +201,9 @@ struct ModelSettingsView: View {
                         }
                         
                         Button(role: .destructive) {
-                            appState.modelManager.deleteModel(model)
+                            if let localModel = appState.modelManager.localModels.first(where: { $0.name.contains(model.name) }) {
+                                try? appState.modelManager.deleteModel(localModel)
+                            }
                         } label: {
                             Label("Delete Model", systemImage: "trash")
                         }
@@ -269,9 +271,9 @@ struct ModelPickerView: View {
     
     var filteredModels: [CatalogModel] {
         if searchText.isEmpty {
-            return appState.modelManager.availableModels
+            return ModelCatalog.models
         }
-        return appState.modelManager.availableModels.filter {
+        return ModelCatalog.models.filter {
             $0.name.localizedCaseInsensitiveContains(searchText) ||
             $0.id.localizedCaseInsensitiveContains(searchText)
         }
@@ -313,7 +315,7 @@ struct ModelPickerView: View {
                                         .background(Color.jarvisSurface)
                                         .clipShape(Capsule())
                                     
-                                    Text("\(model.sizeGB)GB")
+                                    Text(String(format: "%.2f GB", model.sizeGB))
                                         .font(JARVISFont.caption2)
                                         .padding(.horizontal, 8)
                                         .padding(.vertical, 2)

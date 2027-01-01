@@ -10,6 +10,8 @@ import Foundation
 import AVFoundation
 import Combine
 import CoreML
+import SwiftUI
+import UIKit
 
 /// On-device wake word detection for "Hey JARVIS" and custom phrases.
 /// Uses lightweight neural network for always-on listening with minimal battery impact.
@@ -132,7 +134,7 @@ final class WakeWordDetector: ObservableObject {
     
     private init() {
         loadStoredSettings()
-        detectionSensitivity = storedSensitivity
+        detectionSensitivity = Float(storedSensitivity)
     }
     
     private func loadStoredSettings() {
@@ -641,5 +643,11 @@ extension Notification.Name {
 // MARK: - Preview
 
 #Preview {
-    Text("WakeWordDetector")
+    VStack {
+        Text("WakeWordDetector")
+        Text("Hey JARVIS wake word detection")
+            .font(.caption)
+            .foregroundColor(.secondary)
+    }
+    .padding()
 }

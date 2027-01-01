@@ -61,6 +61,21 @@ public struct ImportResult: Sendable, Codable, Hashable {
         self.warnings = warnings
         self.importedAt = importedAt
     }
+
+    // Manual Hashable conformance since ModelInfo may not be Hashable
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(modelInfo.id)
+        hasher.combine(catalogMatch)
+        hasher.combine(warnings)
+        hasher.combine(importedAt)
+    }
+
+    public static func == (lhs: ImportResult, rhs: ImportResult) -> Bool {
+        lhs.modelInfo.id == rhs.modelInfo.id &&
+        lhs.catalogMatch == rhs.catalogMatch &&
+        lhs.warnings == rhs.warnings &&
+        lhs.importedAt == rhs.importedAt
+    }
 }
 
 /// Catalog match information.
@@ -82,27 +97,27 @@ public struct CatalogMatch: Sendable, Codable, Hashable {
 
 /// Extracted metadata from GGUF file or filename.
 public struct ModelMetadata: Sendable, Codable, Hashable {
-    public let fileName: String
-    public let fileSize: Int64
-    public let sha256: String
-    public let ggufMagic: Bool
-    public let architecture: String?
-    public let parameterCount: String?
-    public let quantization: QuantizationFormat?
-    public let contextLength: Int?
-    public let embeddingLength: Int?
-    public let blockCount: Int?
-    public let feedForwardLength: Int?
-    public let attentionHeadCount: Int?
-    public let attentionHeadCountKV: Int?
-    public let ropeDimensionCount: Int?
-    public let ropeFreqBase: Double?
-    public let tokenizerModel: String?
-    public let generalName: String?
-    public let generalDescription: String?
-    public let generalAuthor: String?
-    public let generalLicense: String?
-    public let tags: [String]
+    public var fileName: String
+    public var fileSize: Int64
+    public var sha256: String
+    public var ggufMagic: Bool
+    public var architecture: String?
+    public var parameterCount: String?
+    public var quantization: QuantizationFormat?
+    public var contextLength: Int?
+    public var embeddingLength: Int?
+    public var blockCount: Int?
+    public var feedForwardLength: Int?
+    public var attentionHeadCount: Int?
+    public var attentionHeadCountKV: Int?
+    public var ropeDimensionCount: Int?
+    public var ropeFreqBase: Double?
+    public var tokenizerModel: String?
+    public var generalName: String?
+    public var generalDescription: String?
+    public var generalAuthor: String?
+    public var generalLicense: String?
+    public var tags: [String]
 
     public static let empty = ModelMetadata(
         fileName: "",
@@ -174,7 +189,8 @@ public struct GGUFParser {
         var metadata = ModelMetadata.empty
         metadata.ggufMagic = true
         metadata.fileName = url.lastPathComponent
-        metadata.fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        metadata.fileSize = Int64(fileSize)
 
         // Calculate SHA-256
         metadata.sha256 = try calculateSHA256(url)

@@ -9,6 +9,7 @@
 import Foundation
 import AVFoundation
 import Combine
+import SwiftUI
 
 /// Whisper.cpp-based Speech-to-Text engine.
 /// Provides on-device transcription with configurable models, VAD, and streaming partial results.
@@ -607,8 +608,13 @@ final class WhisperSTT: ObservableObject {
 
 // MARK: - Mock whisper.cpp C API (for compilation)
 
-private func whisper_context_default_params() -> UnsafeMutableRawPointer {
-    return UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1)
+private struct WhisperContextParams {
+    var use_gpu: Bool = false
+    var flash_attn: Bool = false
+}
+
+private func whisper_context_default_params() -> WhisperContextParams {
+    return WhisperContextParams()
 }
 
 // Extension for whisper.cpp integration
@@ -627,5 +633,11 @@ extension WhisperSTT {
 }
 
 #Preview {
-    Text("WhisperSTT")
+    VStack {
+        Text("WhisperSTT")
+        Text("On-device speech recognition with Whisper.cpp")
+            .font(.caption)
+            .foregroundColor(.secondary)
+    }
+    .padding()
 }

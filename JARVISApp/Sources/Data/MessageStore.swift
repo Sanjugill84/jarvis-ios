@@ -145,9 +145,15 @@ public final class MessageStore: ObservableObject, Sendable {
         public let byModel: [String: ModelTokenStats]
         
         public struct ModelTokenStats: Sendable {
-            public let tokensIn: Int
-            public let tokensOut: Int
-            public let messageCount: Int
+            public var tokensIn: Int
+            public var tokensOut: Int
+            public var messageCount: Int
+            
+            public init(tokensIn: Int = 0, tokensOut: Int = 0, messageCount: Int = 0) {
+                self.tokensIn = tokensIn
+                self.tokensOut = tokensOut
+                self.messageCount = messageCount
+            }
         }
     }
     
@@ -187,6 +193,12 @@ public final class MessageStore: ObservableObject, Sendable {
             public let averageMs: Double
             public let medianMs: Double
             public let sampleCount: Int
+            
+            public init(averageMs: Double, medianMs: Double, sampleCount: Int) {
+                self.averageMs = averageMs
+                self.medianMs = medianMs
+                self.sampleCount = sampleCount
+            }
         }
     }
     
@@ -235,9 +247,15 @@ public final class MessageStore: ObservableObject, Sendable {
         public let byModel: [String: ModelReasoningStats]
         
         public struct ModelReasoningStats: Sendable {
-            public let count: Int
-            public let totalTokens: Int
-            public let avgDurationMs: Double
+            public var count: Int
+            public var totalTokens: Int
+            public var avgDurationMs: Double
+            
+            public init(count: Int = 0, totalTokens: Int = 0, avgDurationMs: Double = 0) {
+                self.count = count
+                self.totalTokens = totalTokens
+                self.avgDurationMs = avgDurationMs
+            }
         }
     }
     

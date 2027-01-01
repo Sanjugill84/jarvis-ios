@@ -8,6 +8,27 @@ final class LiveActivityManager: ObservableObject {
 
     @Published var activeActivities: [Activity<JARVISLiveActivityAttributes>] = []
 
+    // Display settings (read from UserDefaults)
+    var showTokenCount: Bool {
+        UserDefaults.standard.object(forKey: "liveActivity.showTokenCount") as? Bool ?? true
+    }
+    
+    var showTokensPerSecond: Bool {
+        UserDefaults.standard.object(forKey: "liveActivity.showTokensPerSecond") as? Bool ?? true
+    }
+    
+    var showProgressBar: Bool {
+        UserDefaults.standard.object(forKey: "liveActivity.showProgressBar") as? Bool ?? true
+    }
+    
+    var showOrb: Bool {
+        UserDefaults.standard.object(forKey: "liveActivity.showOrb") as? Bool ?? true
+    }
+    
+    var activityStyle: String {
+        UserDefaults.standard.string(forKey: "liveActivity.style") ?? "compact"
+    }
+
     private init() {}
 
     func initialize() {

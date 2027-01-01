@@ -14,6 +14,12 @@ import Security
 import LocalAuthentication
 import os.log
 
+// Fallback constants for biometric error codes (may not be available in all SDKs)
+#if !os(macOS) || compiler(>=6.0)
+private let errSecBiometryNotAvailable: OSStatus = -128
+private let errSecBiometryNotEnrolled: OSStatus = -129
+#endif
+
 // MARK: - Keychain Keys
 
 /// Centralized keychain item identifiers.
@@ -651,7 +657,8 @@ public final class KeychainManager: ObservableObject, Sendable {
             flags,
             &error
         ) else {
-            throw KeychainError.systemError(error?.takeRetainedValue() as OSStatus? ?? errSecParam)
+            // CFError doesn't contain OSStatus directly; use a generic error
+            throw KeychainError.systemError(errSecParam)
         }
         
         return accessControl

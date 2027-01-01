@@ -320,12 +320,11 @@ public actor LlamaEngine {
             draftModelName: config.speculativeDecoding.draftModelId
         )
 
-        // Initialize speculative decoder if enabled
+        // Initialize speculative decoder if enabled (must be done on MainActor)
         if config.speculativeDecoding.enabled {
-            speculativeDecoder = SpeculativeDecoder()
-            Task {
-                try? await speculativeDecoder?.configure(config.speculativeDecoding, mainEngine: self)
-            }
+            // Note: SpeculativeDecoder is @MainActor, so we defer initialization
+            // InferenceEngine will handle this on the main actor after load() returns
+            speculativeDecoder = nil // Placeholder, will be set by InferenceEngine
         }
 
         self.model = loadedModel

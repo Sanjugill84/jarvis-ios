@@ -684,6 +684,52 @@ final class VoiceManager: ObservableObject {
         )
     }
     
+    // MARK: - Voice Management
+    
+    /// Load available voices from TTS providers.
+    func loadAvailableVoices() {
+        var voices: [VoiceOption] = []
+        
+        // Add Kokoro voices
+        for voice in KokoroTTS.Voice.allCases {
+            voices.append(VoiceOption(
+                id: "kokoro_\(voice.rawValue)",
+                name: voice.displayName,
+                language: voice.language,
+                provider: "Kokoro"
+            ))
+        }
+        
+        // Add Phonon voices
+        for voice in PhononTTS.Voice.allCases {
+            voices.append(VoiceOption(
+                id: "phonon_\(voice.rawValue)",
+                name: voice.displayName,
+                language: voice.language,
+                provider: "Phonon"
+            ))
+        }
+        
+        availableVoices = voices
+        
+        // Set default selected voice
+        if selectedVoice == nil, let firstVoice = voices.first {
+            selectedVoice = firstVoice
+        }
+    }
+    
+    /// Set the active TTS voice.
+    func setVoice(_ voice: VoiceOption) {
+        selectedVoice = voice
+        
+        // Switch TTS provider and voice
+        if voice.provider == "Kokoro", let kokoroVoice = KokoroTTS.Voice(rawValue: voice.id.replacingOccurrences(of: "kokoro_", with: "")) {
+            (tts as? KokoroTTS)?.setVoice(kokoroVoice)
+        } else if voice.provider == "Phonon", let phononVoice = PhononTTS.Voice(rawValue: voice.id.replacingOccurrences(of: "phonon_", with: "")) {
+            (tts as? PhononTTS)?.setVoice(phononVoice)
+        }
+    }
+    
     struct SessionStats: Sendable {
         let totalTurns: Int
         let totalTokens: Int
@@ -701,7 +747,7 @@ final class VoiceManager: ObservableObject {
             try await wakeWord.loadModel(.heyJarvis)
             // TTS is ready on init
             isInitialized = true
-        loadAvailableVoices()
+            loadAvailableVoices()
             print("VoiceManager initialized")
         } catch {
             print("VoiceManager init failed: \(error)")
@@ -713,16 +759,20 @@ final class VoiceManager: ObservableObject {
         guard voiceEnabled else { return }
         pipelineState = .recording
         isListening = true
-        // STT callback
-        await stt.startTranscribing { result in
-            Task { @MainActor in
-                switch result {
-                case .success(let text):
-                    onResult(text)
-                case .failure(let error):
-                    self.handleError(VoiceError.sttFailed(error.localizedDescription))
+        
+        do {
+            try await stt.startTranscribing(
+                onPartialResult: { [weak self] partial in
+                    // Partial results are published via @Published partialTranscription
+                },
+                onFinalResult: { [weak self] result in
+                    Task { @MainActor in
+                        onResult(result.text)
+                    }
                 }
-            }
+            )
+        } catch {
+            handleError(VoiceError.sttFailed(error.localizedDescription))
         }
     }
 

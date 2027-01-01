@@ -866,12 +866,12 @@ struct ModelDefaultsView: View {
                 Picker("Default Model", selection: Binding(
                     get: { appState.currentModel?.id ?? "" },
                     set: { newValue in
-                        if let model = appState.modelManager.availableModels.first(where: { $0.id == newValue }) {
+                        if let model = appState.modelManager.localModels.first(where: { $0.id == newValue }) {
                             appState.selectModel(model)
                         }
                     }
                 )) {
-                    ForEach(appState.modelManager.availableModels) { model in
+                    ForEach(appState.modelManager.localModels) { model in
                         Text(model.name).tag(model.id)
                     }
                 }

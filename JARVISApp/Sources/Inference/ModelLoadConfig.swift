@@ -8,6 +8,12 @@
 //
 
 import Foundation
+#if os(iOS) || os(visionOS)
+import UIKit
+import Metal
+#elseif os(macOS)
+import Metal
+#endif
 
 // MARK: - KV Cache Quantization
 
@@ -728,8 +734,12 @@ public struct DeviceCapabilities: Sendable, Codable, Equatable {
             processorCount: ProcessInfo.processInfo.activeProcessorCount,
             supportsMetal: MTLCreateSystemDefaultDevice() != nil,
             metalDeviceName: MTLCreateSystemDefaultDevice()?.name,
+            supportsFlashAttention: true,
+            supportsQuantizedKVCache: true,
+            supportsSpeculativeDecoding: true,
             maxContextLength: 32768,
-            maxGpuLayers: 999
+            maxGpuLayers: 999,
+            modelSizeMB: 0
         )
         #endif
     }
@@ -791,5 +801,13 @@ public struct ValidationResult: Sendable, Codable, Equatable {
             warnings: warnings + other.warnings,
             errors: errors + other.errors
         )
+    }
+}
+
+// MARK: - String Extensions
+
+extension String {
+    func truncatingCharacters(in set: CharacterSet) -> String {
+        return self.trimmingCharacters(in: set)
     }
 }

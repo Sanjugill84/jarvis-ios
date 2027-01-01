@@ -324,14 +324,14 @@ public final class ExportManager: ObservableObject, Sendable {
                 id: model.id,
                 name: model.name,
                 format: model.format.rawValue,
-                sizeMB: model.sizeMB,
-                localURL: model.localURL?.path,
-                downloadURL: model.downloadURL,
-                contextLength: model.contextLength,
-                supportsVision: model.supportsVision,
-                supportsTools: model.supportsTools,
-                quantization: model.quantization?.rawValue,
-                sha256: model.sha256
+                sizeMB: Double(model.sizeBytes) / (1024 * 1024),
+                localURL: model.path.isEmpty ? nil : model.path,
+                downloadURL: nil,
+                contextLength: 4096,
+                supportsVision: false,
+                supportsTools: false,
+                quantization: model.quantization,
+                sha256: nil
             )
         }
     }
@@ -431,17 +431,13 @@ public final class ExportManager: ObservableObject, Sendable {
         
         // Add models as components
         for model in ModelManager.shared.loadedModels {
+            let sizeMB = Double(model.sizeBytes) / (1024 * 1024)
             xml += """
               <component type="library">
                 <name>\(model.name)</name>
-                <version>\(model.quantization?.rawValue ?? "unknown")</version>
-                <description>\(model.format.rawValue) model, \(model.sizeMB)MB</description>
-                <purl>pkg:generic/\(model.name.lowercased().replacingOccurrences(of: " ", with: "-"))@\(model.quantization?.rawValue ?? "unknown")</purl>
-                <externalReferences>
-                  <reference type="distribution">
-                    <url>\(model.downloadURL ?? "")</url>
-                  </reference>
-                </externalReferences>
+                <version>\(model.quantization)</version>
+                <description>\(model.format.rawValue) model, \(String(format: "%.0f", sizeMB))MB</description>
+                <purl>pkg:generic/\(model.name.lowercased().replacingOccurrences(of: " ", with: "-"))@\(model.quantization)</purl>
               </component>
             """
         }
@@ -811,13 +807,20 @@ private struct SPDXDocument: Codable, Sendable {
     let creationInfo: CreationInfo
     let packages: [SPDXPackage]
     
-    init(name: String, version: String, models: [any Sendable]) {
+    init(name: String, version: String, models: [LocalModel]) {
         self.name = name
         self.documentNamespace = "https://jarvis.app/spdx/\(UUID().uuidString)"
         self.creationInfo = CreationInfo()
-        self.packages = models.compactMap { model in
-            // Would need proper model type
-            nil
+        self.packages = models.map { model in
+            SPDXPackage(
+                spdxId: "SPDXRef-Package-\(model.id)",
+                name: model.name,
+                downloadLocation: "NOASSERTION",
+                version: model.quantization,
+                licenseConcluded: "NOASSERTION",
+                licenseDeclared: "NOASSERTION",
+                copyrightText: "NOASSERTION"
+            )
         }
     }
 }

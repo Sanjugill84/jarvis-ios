@@ -652,7 +652,7 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
 
         if now.timeIntervalSince(lastProgressAt) >= 0.2 || fraction >= 1.0 {
             lastProgressAt = now
-            let eta = speed.map { $0 > 0 ? Double(totalWithResume - received - resumeOffset) / $0 : nil }
+            let eta = speed.flatMap { $0 > 0 ? Double(totalWithResume - received - resumeOffset) / $0 : nil }
             onProgress(DownloadProgress(
                 bytesReceived: received + resumeOffset,
                 totalBytes: totalWithResume,
@@ -755,7 +755,7 @@ private final class DownloadDelegate: NSObject, URLSessionDataDelegate, @uncheck
         }
     }
 
-    private func cancel() {
+    func cancel() {
         lock.lock()
         dataTask?.cancel()
         lock.unlock()
@@ -896,7 +896,7 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
             }
 
             let fraction = expectedTotal > 0 ? Double(bgReceived) / Double(expectedTotal) : 0
-            let eta = speed.map { $0 > 0 ? Double(expectedTotal - bgReceived) / $0 : nil }
+            let eta = speed.flatMap { $0 > 0 ? Double(expectedTotal - bgReceived) / $0 : nil }
 
             onProgress(DownloadProgress(
                 bytesReceived: bgReceived,
@@ -918,6 +918,11 @@ private final class BackgroundDownloadDelegate: NSObject, URLSessionDownloadDele
             }
         }
         // Successful completion handled in didFinishDownloadingTo
+    }
+
+    func cancel() {
+        session?.invalidateAndCancel()
+        finish(with: CancellationError())
     }
 
     private func finish(with error: Error?, bytesReceived: Int64 = 0) {

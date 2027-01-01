@@ -9,6 +9,7 @@
 import Foundation
 import AVFoundation
 import Combine
+import SwiftUI
 
 /// Kokoro TTS engine for high-quality neural speech synthesis.
 /// 82MB model, 54 voices across 8 languages, streaming with interruption support.
@@ -529,22 +530,22 @@ final class KokoroTTS: ObservableObject {
         
         // RIFF header
         wavData.append("RIFF".data(using: .ascii)!)
-        wavData.append(withUnsafeBytes(of: UInt32(data.count + 36)) { Data($0) }.reversed()) // Little endian
+        wavData.append(Data(withUnsafeBytes(of: UInt32(data.count + 36).littleEndian) { Data($0) }.reversed())) // Little endian
         wavData.append("WAVE".data(using: .ascii)!)
         
         // fmt chunk
         wavData.append("fmt ".data(using: .ascii)!)
-        wavData.append(withUnsafeBytes(of: UInt32(16)) { Data($0) }.reversed())
-        wavData.append(withUnsafeBytes(of: UInt16(1)) { Data($0) }.reversed()) // PCM
-        wavData.append(withUnsafeBytes(of: UInt16(channels)) { Data($0) }.reversed())
-        wavData.append(withUnsafeBytes(of: UInt32(sampleRate)) { Data($0) }.reversed())
-        wavData.append(withUnsafeBytes(of: UInt32(sampleRate * channels * 2)) { Data($0) }.reversed()) // byte rate
-        wavData.append(withUnsafeBytes(of: UInt16(channels * 2)) { Data($0) }.reversed()) // block align
-        wavData.append(withUnsafeBytes(of: UInt16(16)) { Data($0) }.reversed()) // bits per sample
+        wavData.append(Data(withUnsafeBytes(of: UInt32(16).littleEndian) { Data($0) }.reversed()))
+        wavData.append(Data(withUnsafeBytes(of: UInt16(1).littleEndian) { Data($0) }.reversed())) // PCM
+        wavData.append(Data(withUnsafeBytes(of: UInt16(channels).littleEndian) { Data($0) }.reversed()))
+        wavData.append(Data(withUnsafeBytes(of: UInt32(sampleRate).littleEndian) { Data($0) }.reversed()))
+        wavData.append(Data(withUnsafeBytes(of: UInt32(sampleRate * channels * 2).littleEndian) { Data($0) }.reversed())) // byte rate
+        wavData.append(Data(withUnsafeBytes(of: UInt16(channels * 2).littleEndian) { Data($0) }.reversed())) // block align
+        wavData.append(Data(withUnsafeBytes(of: UInt16(16).littleEndian) { Data($0) }.reversed())) // bits per sample
         
         // data chunk
         wavData.append("data".data(using: .ascii)!)
-        wavData.append(withUnsafeBytes(of: UInt32(data.count)) { Data($0) }.reversed())
+        wavData.append(Data(withUnsafeBytes(of: UInt32(data.count).littleEndian) { Data($0) }.reversed()))
         wavData.append(data)
         
         try wavData.write(to: url)
@@ -687,5 +688,11 @@ private struct OrtSession {
 }
 
 #Preview {
-    Text("KokoroTTS")
+    VStack {
+        Text("KokoroTTS")
+        Text("82MB, 54 voices, 8 languages")
+            .font(.caption)
+            .foregroundColor(.secondary)
+    }
+    .padding()
 }

@@ -75,14 +75,12 @@ struct PremiumChatView: View {
     // Drag and drop
     @State private var isDragOver = false
 
-    // Voice
-    @StateObject private var voiceManager = VoiceManager.shared
+    // Voice - use shared singleton directly
     @State private var voiceInputText = ""
 
-    // Multimodal
-    @StateObject private var multimodalManager = MultimodalManager.shared
-    @State private var attachedImages: [AttachedImage] = []
-    @State private var attachedDocuments: [AttachedDocument] = []
+    // Multimodal - use shared singleton directly
+    private var attachedImages: [AttachedImage] { MultimodalManager.shared.attachedImages }
+    private var attachedDocuments: [AttachedDocument] { MultimodalManager.shared.attachedDocuments }
 
     // Message threading
     @State private var replyToMessage: Message? = nil
@@ -108,7 +106,8 @@ struct PremiumChatView: View {
                     ScrollView {
                         LazyVStack(spacing: 0) {
                             if let conv = appState.activeConversation {
-                                ForEach(Array(conv.messages.enumerated()), id: \.element.id) { index, message in
+                                ForEach(conv.messages.indices, id: \.self) { index in
+                                    let message = conv.messages[index]
                                     chatBubble(for: message, at: index, in: conv)
                                 }
 
@@ -166,10 +165,10 @@ struct PremiumChatView: View {
                         images: attachedImages,
                         documents: attachedDocuments,
                         onRemoveImage: { index in
-                            attachedImages.remove(at: index)
+                            MultimodalManager.shared.removeImage(id: attachedImages[index].id)
                         },
                         onRemoveDocument: { index in
-                            attachedDocuments.remove(at: index)
+                            MultimodalManager.shared.removeDocument(id: attachedDocuments[index].id)
                         }
                     )
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -337,7 +336,7 @@ struct PremiumChatView: View {
 
                 VoiceButton(
                     isActive: showingVoice,
-                    isListening: voiceManager.isListening,
+                    isListening: VoiceManager.shared.isListening,
                     action: { toggleVoice() }
                 )
                 .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
@@ -382,7 +381,7 @@ struct PremiumChatView: View {
             HStack(spacing: 10) {
                 VoiceButton(
                     isActive: showingVoice,
-                    isListening: voiceManager.isListening,
+                    isListening: VoiceManager.shared.isListening,
                     action: { toggleVoice() }
                 )
                 .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
@@ -462,19 +461,19 @@ struct PremiumChatView: View {
 
     private func toggleVoice() {
         if showingVoice {
-            voiceManager.stopListening()
+            Task { await VoiceManager.shared.stopListening() }
             showingVoice = false
             playHaptic(.light)
         } else {
             showingVoice = true
             playHaptic(.light)
-            voiceManager.startListening { text in
+            Task { await VoiceManager.shared.startListening { text in
                 voiceInputText = text
                 if !text.isEmpty && !isStreaming {
                     inputText = text
                     sendMessage()
                 }
-            }
+            } }
         }
     }
 
@@ -504,7 +503,7 @@ struct PremiumChatView: View {
         guard !textToSend.isEmpty, !isStreaming, let conv = appState.activeConversation else { return }
 
         // Create user message with attached media
-        var userMessage = Message(text: textToSend, isUser: true)
+        let userMessage = Message(text: textToSend, isUser: true, role: .user)
 
         // Add attached images and documents to message metadata
         if !attachedImages.isEmpty || !attachedDocuments.isEmpty {
@@ -517,8 +516,7 @@ struct PremiumChatView: View {
         }
 
         inputText = ""
-        attachedImages.removeAll()
-        attachedDocuments.removeAll()
+        MultimodalManager.shared.clearAttachments()
         replyToMessage = nil
         isStreaming = true
         streamingText = ""
@@ -618,7 +616,8 @@ struct PremiumChatView: View {
                             text: streamingText,
                             isUser: false,
                             modelUsed: model?.id,
-                            latencyMs: appState.inferenceManager.inferenceLatencyMs
+                            latencyMs: appState.inferenceManager.inferenceLatencyMs,
+                            role: .assistant
                         )
                         appState.memoryManager.addMessage(assistantMsg, to: conv)
                     }
@@ -696,9 +695,9 @@ struct PremiumChatView: View {
                 handled = true
             } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                 provider.loadItem(forTypeIdentifier: UTType.image.identifier, options: nil) { data, _ in
-                    if let data = data as? Data, let image = UIImage(data: data) {
+                    if let data = data as? Data {
                         Task { @MainActor in
-                            self.attachedImages.append(AttachedImage(image: image, filename: "image.png"))
+                            MultimodalManager.shared.addImage(data: data, filename: "image.png")
                         }
                     }
                 }
@@ -713,10 +712,10 @@ struct PremiumChatView: View {
         let imageExtensions = ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"]
         let docExtensions = ["pdf", "txt", "md", "swift", "py", "js", "ts", "json", "xml", "yaml", "yml"]
 
-        if imageExtensions.contains(ext), let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
-            attachedImages.append(AttachedImage(image: image, filename: url.lastPathComponent))
-        } else if docExtensions.contains(ext), let content = try? String(contentsOf: url, encoding: .utf8) {
-            attachedDocuments.append(AttachedDocument(content: content, filename: url.lastPathComponent))
+        if imageExtensions.contains(ext), let data = try? Data(contentsOf: url) {
+            MultimodalManager.shared.addImage(data: data, filename: url.lastPathComponent)
+        } else if docExtensions.contains(ext), let data = try? Data(contentsOf: url) {
+            MultimodalManager.shared.addDocument(data: data, filename: url.lastPathComponent)
         }
     }
 

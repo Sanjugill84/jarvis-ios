@@ -10,7 +10,9 @@ final class JARVISNotificationManager: ObservableObject {
     @Published var pendingNotifications: [UNNotificationRequest] = []
 
     private init() {
-        updateAuthorizationStatus()
+        Task {
+            await updateAuthorizationStatus()
+        }
     }
 
     func requestAuthorization(options: UNAuthorizationOptions = [.alert, .sound, .badge]) async -> Bool {

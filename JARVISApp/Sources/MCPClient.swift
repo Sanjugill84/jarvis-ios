@@ -118,17 +118,17 @@ final class MCPClient: ObservableObject {
 
 // MARK: - MCP Types
 
-struct MCPTool: Identifiable, Codable {
-    let id = UUID()
-    let name: String
-    let description: String
-    let parameters: [String: MCPParameter]
+public struct MCPTool: Identifiable, Codable, Sendable {
+    public let id = UUID()
+    public let name: String
+    public let description: String
+    public let parameters: [String: MCPParameter]
 }
 
-struct MCPParameter: Codable {
-    let type: String
-    let description: String
-    let required: Bool
+public struct MCPParameter: Codable, Sendable {
+    public let type: String
+    public let description: String
+    public let required: Bool
 }
 
 struct MCPServerInfo: Codable {

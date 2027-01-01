@@ -23,7 +23,7 @@ public final class SettingRecord: Identifiable, Sendable {
     public var value: String          // JSON-encoded value
     public var type: SettingType
     public var category: String
-    public var description: String?
+    public var settingDescription: String?
     public var isUserVisible: Bool
     public var modifiedAt: Date
     public var version: Int
@@ -41,7 +41,7 @@ public final class SettingRecord: Identifiable, Sendable {
         self.value = value
         self.type = type
         self.category = category
-        self.description = description
+        self.settingDescription = description
         self.isUserVisible = isUserVisible
         self.modifiedAt = Date()
         self.version = version
@@ -949,7 +949,7 @@ public final class SettingsStore: ObservableObject, Sendable {
             existing.value = record.value
             existing.type = record.type
             existing.category = record.category
-            existing.description = record.description
+            existing.settingDescription = record.settingDescription
             existing.modifiedAt = Date()
             existing.version += 1
         } else {

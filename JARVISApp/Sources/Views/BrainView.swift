@@ -300,7 +300,7 @@ struct BrainView: View {
             if let model = appState.currentModel {
                 ModelStatusTile(
                     name: model.name,
-                    format: model.quantization.rawValue.uppercased(),
+                    format: model.quantization?.uppercased() ?? "—",
                     size: "Local",
                     isLoaded: appState.inferenceManager.isModelLoaded,
                     context: effectiveContextLength,
@@ -513,7 +513,7 @@ struct BrainView: View {
                 .buttonStyle(PlainButtonStyle())
             }
 
-            if let models = appState.modelManager.localModels, !models.isEmpty {
+            if !appState.modelManager.localModels.isEmpty {
                 LazyVStack(spacing: 10) {
                     ForEach(models) { model in
                         LocalModelRow(
@@ -760,7 +760,7 @@ struct DownloadTaskRow: View {
                     Text(task.model.name)
                         .font(JARVISFont.body)
                         .foregroundColor(Color.jarvisTextPrimary)
-                    Text("\(task.model.quantization) · \(task.model.quantizationtedSize)")
+                    Text("\(task.model.quantization) · \(task.model.formattedSize)")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextSecondary)
                 }
@@ -910,7 +910,7 @@ struct ModelDetailView: View {
 
                     // Specs
                     VStack(alignment: .leading, spacing: 8) {
-                        SpecRow(label: "Size", value: catalogModel.quantizationtedSize)
+                        SpecRow(label: "Size", value: catalogModel.defaultVariant?.formattedSize ?? "Unknown")
                         SpecRow(label: "Quantization", value: catalogModel.quantization)
                         SpecRow(label: "Est. RAM", value: "~\(String(format: "%.1f", catalogModel.approxRAMGB)) GB")
                         SpecRow(label: "License", value: catalogModel.license)
@@ -956,7 +956,7 @@ struct ModelDetailView: View {
                                     try? await appState.modelManager.downloadCatalogModel(catalogModel)
                                 }
                             } label: {
-                                Label("Download (\(catalogModel.quantizationtedSize))", systemImage: "arrow.down.circle.fill")
+                                Label("Download (\(catalogModel.defaultVariant?.formattedSize ?? "Unknown"))", systemImage: "arrow.down.circle.fill")
                                     .font(JARVISFont.body.weight(.medium))
                                     .foregroundColor(Color.white)
                                     .frame(maxWidth: .infinity)
@@ -1131,7 +1131,7 @@ struct CatalogModelRow: View {
                                 .foregroundColor(Color.jarvisAmber)
                         }
                     }
-                    Text("\(catalogModel.family) · \(catalogModel.quantization) · \(catalogModel.quantizationtedSize)")
+                    Text("\(catalogModel.family) · \(catalogModel.quantization) · \(catalogModel.defaultVariant?.formattedSize ?? "Unknown")")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextSecondary)
                 }
@@ -1224,7 +1224,7 @@ struct LocalModelRow: View {
                             .font(.system(size: 14))
                     }
                 }
-                Text("\(model.quantization.rawValue) · \(model.quantization) · \(model.quantizationtedSize)")
+                Text("\(model.quantization) · \(model.formattedSize)")
                     .font(JARVISFont.caption2)
                     .foregroundColor(Color.jarvisTextSecondary)
             }

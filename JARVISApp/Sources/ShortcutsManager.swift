@@ -20,10 +20,10 @@ final class ShortcutsManager: ObservableObject {
 
     private func donateIntents() {
         // Donate common intents to Siri/Shortcuts
-        let intents = [
+        let intents: [any AppIntent] = [
             JARVISStartVoiceIntent(),
-            JARVISSendMessageIntent(),
-            JARVISSwitchModelIntent(),
+            JARVISSendMessageIntent(message: "Hello JARVIS"),
+            JARVISSwitchModelIntent(model: "Qwen 3.5 3B"),
             JARVISRunDiagnosticsIntent(),
             JARVISGetStatusIntent()
         ]

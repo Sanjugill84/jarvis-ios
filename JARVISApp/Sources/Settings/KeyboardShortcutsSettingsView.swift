@@ -7,6 +7,61 @@
 
 import SwiftUI
 
+/// Custom keyboard shortcut definition.
+struct CustomShortcut: Identifiable, Codable {
+    let id = UUID()
+    var name: String
+    var keyEquivalent: String
+    var modifiers: ModifierFlags
+    var action: String
+    var context: ShortcutContext
+    var enabled: Bool = true
+    
+    enum ModifierFlags: Int, Codable, CaseIterable {
+        case none = 0
+        case command = 1
+        case shift = 2
+        case option = 4
+        case control = 8
+        case cmdShift = 3
+        case cmdOption = 5
+        case cmdControl = 9
+        case cmdShiftOption = 7
+        case all = 15
+        
+        var symbol: String {
+            var result = ""
+            if self.rawValue & 1 != 0 { result += "⌘" }
+            if self.rawValue & 2 != 0 { result += "⇧" }
+            if self.rawValue & 4 != 0 { result += "⌥" }
+            if self.rawValue & 8 != 0 { result += "⌃" }
+            return result
+        }
+        
+        var displayName: String {
+            var result = ""
+            if self.rawValue & 1 != 0 { result += "Command + " }
+            if self.rawValue & 2 != 0 { result += "Shift + " }
+            if self.rawValue & 4 != 0 { result += "Option + " }
+            if self.rawValue & 8 != 0 { result += "Control + " }
+            return result.isEmpty ? "None" : String(result.dropLast(3))
+        }
+    }
+    
+    enum ShortcutContext: String, Codable, CaseIterable {
+        case global = "Global"
+        case chat = "Chat View"
+        case voice = "Voice Mode"
+        case settings = "Settings"
+        case modelPicker = "Model Picker"
+        case memory = "Memory View"
+    }
+    
+    var fullKeyString: String {
+        "\(modifiers.symbol)\(keyEquivalent.uppercased())"
+    }
+}
+
 /// Comprehensive keyboard shortcuts configuration.
 @MainActor
 struct KeyboardShortcutsSettingsView: View {
@@ -59,60 +114,6 @@ struct KeyboardShortcutsSettingsView: View {
     @State private var showingCustomEditor = false
     @State private var editingShortcut: CustomShortcut?
     @State private var conflicts: [String: Bool] = [:]
-    
-    struct CustomShortcut: Identifiable, Codable {
-        let id = UUID()
-        var name: String
-        var keyEquivalent: String
-        var modifiers: ModifierFlags
-        var action: String
-        var context: ShortcutContext
-        var enabled: Bool = true
-        
-        enum ModifierFlags: Int, Codable, CaseIterable {
-            case none = 0
-            case command = 1
-            case shift = 2
-            case option = 4
-            case control = 8
-            case cmdShift = 3
-            case cmdOption = 5
-            case cmdControl = 9
-            case cmdShiftOption = 7
-            case all = 15
-            
-            var symbol: String {
-                var result = ""
-                if self.rawValue & 1 != 0 { result += "⌘" }
-                if self.rawValue & 2 != 0 { result += "⇧" }
-                if self.rawValue & 4 != 0 { result += "⌥" }
-                if self.rawValue & 8 != 0 { result += "⌃" }
-                return result
-            }
-            
-            var displayName: String {
-                var result = ""
-                if self.rawValue & 1 != 0 { result += "Command + " }
-                if self.rawValue & 2 != 0 { result += "Shift + " }
-                if self.rawValue & 4 != 0 { result += "Option + " }
-                if self.rawValue & 8 != 0 { result += "Control + " }
-                return result.isEmpty ? "None" : String(result.dropLast(3))
-            }
-        }
-        
-        enum ShortcutContext: String, Codable, CaseIterable {
-            case global = "Global"
-            case chat = "Chat View"
-            case voice = "Voice Mode"
-            case settings = "Settings"
-            case modelPicker = "Model Picker"
-            case memory = "Memory View"
-        }
-        
-        var fullKeyString: String {
-            "\(modifiers.symbol)\(keyEquivalent.uppercased())"
-        }
-    }
     
     let availableActions = [
         // Global
@@ -406,7 +407,7 @@ struct ShortcutEditorView: View {
 // MARK: - Custom Shortcut Row
 
 struct CustomShortcutRow: View {
-    let shortcut: KeyboardShortcutsSettingsView.CustomShortcut
+    let shortcut: CustomShortcut
     let onEdit: () -> Void
     let onDelete: () -> Void
     
@@ -456,15 +457,15 @@ struct CustomShortcutRow: View {
 // MARK: - Custom Shortcut Editor
 
 struct CustomShortcutEditorView: View {
-    let shortcut: KeyboardShortcutsSettingsView.CustomShortcut?
-    let onSave: (KeyboardShortcutsSettingsView.CustomShortcut) -> Void
+    let shortcut: CustomShortcut?
+    let onSave: (CustomShortcut) -> Void
     @Environment(\.dismiss) private var dismiss
     
     @State private var name = ""
     @State private var keyEquivalent = ""
-    @State private var modifiers: KeyboardShortcutsSettingsView.CustomShortcut.ModifierFlags = .command
+    @State private var modifiers: CustomShortcut.ModifierFlags = .command
     @State private var action = ""
-    @State private var context: KeyboardShortcutsSettingsView.CustomShortcut.ShortcutContext = .global
+    @State private var context: CustomShortcut.ShortcutContext = .global
     @State private var enabled = true
     
     var body: some View {
@@ -477,7 +478,7 @@ struct CustomShortcutEditorView: View {
                         .autocapitalization(.none)
                     
                     Picker("Context", selection: $context) {
-                        ForEach(KeyboardShortcutsSettingsView.CustomShortcut.ShortcutContext.allCases, id: \.self) { ctx in
+                        ForEach(CustomShortcut.ShortcutContext.allCases, id: \.self) { ctx in
                             Text(ctx.rawValue).tag(ctx)
                         }
                     }
@@ -487,7 +488,7 @@ struct CustomShortcutEditorView: View {
                 
                 Section("Key Combination") {
                     Picker("Modifiers", selection: $modifiers) {
-                        ForEach(KeyboardShortcutsSettingsView.CustomShortcut.ModifierFlags.allCases, id: \.self) { mod in
+                        ForEach(CustomShortcut.ModifierFlags.allCases, id: \.self) { mod in
                             Text(mod.displayName).tag(mod)
                         }
                     }
@@ -509,7 +510,7 @@ struct CustomShortcutEditorView: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Save") {
-                        let newShortcut = KeyboardShortcutsSettingsView.CustomShortcut(
+                        let newShortcut = CustomShortcut(
                             name: name,
                             keyEquivalent: keyEquivalent,
                             modifiers: modifiers,

@@ -237,7 +237,7 @@ struct ChatView: View {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isStreaming else { return }
 
-        let userMessage = Message(text: text, isUser: true)
+        let userMessage = Message(text: text, isUser: true, role: .user)
 
         // Save user message
         if let conv = appState.activeConversation {
@@ -269,8 +269,9 @@ struct ChatView: View {
                     let assistantMsg = Message(
                         text: streamingText,
                         isUser: false,
-                        modelUsed: model?.name,
-                        latencyMs: appState.inferenceManager.inferenceLatencyMs
+                        modelUsed: loadedModel?.name,
+                        latencyMs: appState.inferenceManager.inferenceLatencyMs,
+                        role: .assistant
                     )
                     appState.memoryManager.addMessage(assistantMsg, to: conv)
                 }

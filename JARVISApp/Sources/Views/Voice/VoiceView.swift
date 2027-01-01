@@ -598,6 +598,10 @@ struct WaveformView: View {
 struct VoiceViewSettingsView: View {
     @EnvironmentObject var voiceManager: VoiceManager
     @Environment(\.dismiss) var dismiss
+    
+    private var voiceEnabledBinding: Binding<Bool> {
+        Binding(get: { voiceManager.voiceEnabled }, set: { voiceManager.voiceEnabled = $0 })
+    }
 
     var body: some View {
         NavigationStack {

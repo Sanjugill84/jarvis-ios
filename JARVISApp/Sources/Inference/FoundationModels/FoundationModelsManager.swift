@@ -118,8 +118,8 @@ final class FoundationModelsManager: ObservableObject {
         isGenerating = true
         defer { isGenerating = false }
 
-        let activeSession = session ?? currentSession
-        guard let activeSession = activeSession else {
+        var activeSession = session ?? currentSession
+        guard var activeSession = activeSession else {
             throw FoundationModelsManagerError.noActiveSession
         }
 
@@ -131,6 +131,11 @@ final class FoundationModelsManager: ObservableObject {
             
             // Update session history
             activeSession.addExchange(user: prompt, assistant: response)
+            
+            // Update the stored session if it's the current one
+            if session == nil {
+                currentSession = activeSession
+            }
             
             return response
         } catch {
@@ -153,8 +158,8 @@ final class FoundationModelsManager: ObservableObject {
         isGenerating = true
         defer { isGenerating = false }
 
-        let activeSession = session ?? currentSession
-        guard let activeSession = activeSession else {
+        var activeSession = session ?? currentSession
+        guard var activeSession = activeSession else {
             throw FoundationModelsManagerError.noActiveSession
         }
 
@@ -171,6 +176,11 @@ final class FoundationModelsManager: ObservableObject {
             }
             
             activeSession.addExchange(user: prompt, assistant: accumulated)
+            
+            // Update the stored session if it's the current one
+            if session == nil {
+                currentSession = activeSession
+            }
         } catch {
             lastError = error.localizedDescription
             throw error

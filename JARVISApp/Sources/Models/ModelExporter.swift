@@ -1,10 +1,34 @@
 import Foundation
 import UniformTypeIdentifiers
+import UIKit
 
 // MARK: - Export Types
 
-/// Export format options - defined in ExportManager
-// public typealias ExportFormat = ExportFormat // Use the one from ExportManager directly
+/// Export format options.
+public enum ExportFormat: String, CaseIterable, Sendable, Codable {
+    case json = "json"
+    case markdown = "markdown"
+    case cycloneDX = "cycloneDX"
+    case spdx = "spdx"
+
+    public var displayName: String {
+        switch self {
+        case .json: return "JSON"
+        case .markdown: return "Markdown"
+        case .cycloneDX: return "CycloneDX SBOM"
+        case .spdx: return "SPDX"
+        }
+    }
+
+    public var fileExtension: String {
+        switch self {
+        case .json: return "json"
+        case .markdown: return "md"
+        case .cycloneDX: return "json"
+        case .spdx: return "spdx.json"
+        }
+    }
+}
 
 /// What to include in export.
 public struct ExportOptions: Sendable, Codable, Hashable {
@@ -294,7 +318,7 @@ public final class ModelExporter: ObservableObject, Sendable {
         let exportedConversations = options.includeConversations ? conversations.map(ExportedConversation.init) : nil
         exportProgress = 0.5
 
-        let exportedSettings = options.includeSettings ? settings.map(ExportedSettings.init) : nil
+        let exportedSettings = options.includeSettings ? settings.map { ExportedSettings(from: $0) } : nil
         exportProgress = 0.6
 
         let exportedBenchmarks = options.includeBenchmarks ? benchmarks.map(ExportedBenchmark.init) : nil
@@ -651,19 +675,19 @@ extension ExportedModel {
             id: model.id,
             name: model.name,
             family: "", // Would need catalog lookup
-            parameterCount: "",
-            quantization: "",
+            parameterCount: model.parameterCount.map { "\($0)" } ?? "",
+            quantization: model.quantization ?? "",
             sizeMB: model.sizeMB,
-            sha256: "",
+            sha256: model.sha256 ?? "",
             isLocal: model.isLocal,
             isLoaded: model.isLoaded,
             contextLength: model.contextLength,
             supportsVision: model.supportsVision,
             supportsTools: model.supportsTools,
-            supportsReasoning: false,
+            supportsReasoning: model.supportsReasoning,
             downloadURL: model.downloadURL,
-            approxRAMGB: 0,
-            license: "",
+            approxRAMGB: model.sizeMB / 1024.0 * 1.2, // Rough estimate
+            license: model.description ?? "",
             lastUsed: nil,
             benchmarkScores: nil
         )
@@ -704,8 +728,9 @@ extension ExportedMessage {
     }
 }
 
+@MainActor
 extension ExportedSettings {
-    init(from settings: InferenceSettings) {
+    convenience init(from settings: InferenceSettings) {
         self.init(
             systemPrompt: settings.systemPrompt,
             temperature: settings.temperature,
@@ -726,19 +751,29 @@ extension ExportedSettings {
 
 extension ExportedBenchmark {
     init(from benchmark: BenchmarkResult) {
-        self.id = benchmark.id
-        self.modelId = benchmark.config.modelId
-        self.modelName = benchmark.config.modelName
-        self.quantization = benchmark.config.quantization
-        self.promptTokens = benchmark.runs.first?.promptTokens ?? 0
-        self.generatedTokens = benchmark.runs.first?.generatedTokens ?? 0
-        self.promptProcessingTPS = benchmark.medianPromptTokensPerSecond
-        self.tokenGenerationTPS = benchmark.medianTokensPerSecond
-        self.peakMemoryMB = benchmark.peakMemoryMB
-        self.kvCacheSizeMB = 0 // Not in canonical
-        self.timestamp = benchmark.startTime
-        self.deviceModel = UIDevice.current.modelIdentifier
-        self.iOSVersion = UIDevice.current.systemVersion
+        self.init(
+            id: benchmark.id.uuidString,
+            modelId: benchmark.config.modelId,
+            modelName: benchmark.config.modelName,
+            quantization: benchmark.config.quantization ?? "",
+            promptTokens: benchmark.runs.first?.promptTokens ?? 0,
+            generationTokens: benchmark.runs.first?.generatedTokens ?? 0,
+            promptProcessingTPS: benchmark.medianPromptTokensPerSecond,
+            tokenGenerationTPS: benchmark.medianTokensPerSecond,
+            peakMemoryMB: benchmark.peakMemoryMB,
+            kvCacheSizeMB: 0, // Not in canonical
+            timestamp: benchmark.startTime,
+            deviceModel: UIDevice.current.modelIdentifier,
+            iOSVersion: UIDevice.current.systemVersion,
+            settings: BenchmarkSettings(
+                gpuLayers: benchmark.config.gpuLayers,
+                flashAttention: benchmark.config.flashAttention,
+                kvCacheType: benchmark.config.kvCacheType,
+                contextLength: benchmark.config.contextLength,
+                batchSize: benchmark.config.batchSize,
+                cpuThreads: benchmark.config.cpuThreads
+            )
+        )
     }
 }
 
@@ -764,7 +799,7 @@ extension ExportedSystemInfo {
 public struct ExporterModelInfo: Identifiable, Codable, Equatable, Sendable {
     public let id: String
     public let name: String
-    public let format: ModelFormat
+    public let format: ModelInfo.ModelFormat
     public let sizeMB: Double
     public var isLocal: Bool
     public var isLoaded: Bool
@@ -774,11 +809,30 @@ public struct ExporterModelInfo: Identifiable, Codable, Equatable, Sendable {
     public var supportsVision: Bool
     public var supportsTools: Bool
 
-    public enum ExporterModelFormat: String, Codable, CaseIterable {
-        case gguf = "gguf"
-        case mlx = "mlx"
-        case safetensors = "safetensors"
-        case remote = "remote"
+    public init(
+        id: String,
+        name: String,
+        format: ModelInfo.ModelFormat,
+        sizeMB: Double,
+        isLocal: Bool,
+        isLoaded: Bool,
+        localURL: URL?,
+        downloadURL: String?,
+        contextLength: Int,
+        supportsVision: Bool,
+        supportsTools: Bool
+    ) {
+        self.id = id
+        self.name = name
+        self.format = format
+        self.sizeMB = sizeMB
+        self.isLocal = isLocal
+        self.isLoaded = isLoaded
+        self.localURL = localURL
+        self.downloadURL = downloadURL
+        self.contextLength = contextLength
+        self.supportsVision = supportsVision
+        self.supportsTools = supportsTools
     }
 }
 
@@ -811,6 +865,35 @@ public final class Conversation: Codable, Identifiable, @unchecked Sendable {
         self.connectionMode = connectionMode
         self.modelId = modelId
     }
+    
+    // Explicit Codable conformance
+    private enum CodingKeys: String, CodingKey {
+        case id, title, createdAt, updatedAt, messages, systemPrompt, connectionMode, modelId
+    }
+    
+    public required init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.createdAt = try container.decode(Date.self, forKey: .createdAt)
+        self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        self.messages = try container.decode([JARVISIdentity.Message].self, forKey: .messages)
+        self.systemPrompt = try container.decodeIfPresent(String.self, forKey: .systemPrompt)
+        self.connectionMode = try container.decodeIfPresent(String.self, forKey: .connectionMode)
+        self.modelId = try container.decodeIfPresent(String.self, forKey: .modelId)
+    }
+    
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(title, forKey: .title)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encode(messages, forKey: .messages)
+        try container.encodeIfPresent(systemPrompt, forKey: .systemPrompt)
+        try container.encodeIfPresent(connectionMode, forKey: .connectionMode)
+        try container.encodeIfPresent(modelId, forKey: .modelId)
+    }
 }
 
 public struct ExporterBenchmarkResult: Identifiable, Codable, Sendable {
@@ -831,18 +914,6 @@ public struct ExporterBenchmarkResult: Identifiable, Codable, Sendable {
     public let contextLength: Int
     public let batchSize: Int
     public let cpuThreads: Int
-}
-
-public struct SystemInfo: Sendable, Codable {
-    public let deviceModel: String
-    public let deviceName: String
-    public let iOSVersion: String
-    public let totalRAMGB: Double
-    public let availableStorageGB: Double
-    public let processorCount: Int
-    public let metalDevice: String
-    public let neuralEngineCores: Int?
-    public let catalogVersion: Int
 }
 
 extension UIDevice {

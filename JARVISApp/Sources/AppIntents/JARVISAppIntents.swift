@@ -49,8 +49,7 @@ struct JARVISWidgetConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "JARVIS Widget"
     static var description: IntentDescription = "Configure the JARVIS widget"
 
-    @Parameter(title: "Widget Type")
-    var widgetType: WidgetType = .status
+    @Parameter(title: "Widget Type", default: .status)
     var widgetType: WidgetType
 
     enum WidgetType: String, AppEnum {
@@ -71,10 +70,21 @@ struct JARVISWidgetConfigurationIntent: WidgetConfigurationIntent {
 
 // MARK: - Live Activity Intents
 
-struct JARVISLiveActivityIntent: LiveActivityIntent {
+struct JARVISLiveActivityIntent: AppIntent {
     static var title: LocalizedStringResource = "JARVIS Live Activity"
     static var description: IntentDescription = "Configure JARVIS Live Activity"
+    static var isDiscoverable: Bool = false
 
     @Parameter(title: "Session ID")
     var sessionId: String
+
+    init() {}
+
+    init(sessionId: String) {
+        self.sessionId = sessionId
+    }
+
+    func perform() async throws -> some IntentResult {
+        return .result()
+    }
 }

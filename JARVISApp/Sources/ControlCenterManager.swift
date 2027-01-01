@@ -112,6 +112,7 @@ enum ControlAction {
 
 import SwiftUI
 import WidgetKit
+import AppIntents
 
 @available(iOS 18.0, *)
 struct JARVISControlWidget: ControlWidget {
@@ -120,9 +121,7 @@ struct JARVISControlWidget: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind) {
             ControlWidgetButton(
-                action: {
-                    // Start voice session
-                },
+                action: JARVISStartVoiceControlAction(),
                 label: {
                     Label("JARVIS", systemImage: "waveform")
                 }
@@ -130,5 +129,18 @@ struct JARVISControlWidget: ControlWidget {
         }
         .displayName("JARVIS Voice")
         .description("Start a voice session with JARVIS")
+    }
+}
+
+@available(iOS 18.0, *)
+struct JARVISStartVoiceControlAction: ControlAction {
+    static var title: LocalizedStringResource = "Start Voice Session"
+    
+    func perform() async throws -> some IntentResult {
+        // Trigger voice session via AppState or VoiceManager
+        await MainActor.run {
+            VoiceManager.shared.startSession()
+        }
+        return .result()
     }
 }

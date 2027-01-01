@@ -44,6 +44,39 @@ public final class ToolCallManager: ObservableObject, Sendable {
     public func clearActiveToolCalls() { activeToolCalls.removeAll(); pendingApprovals.removeAll(); currentRound = 0 }
     public func reset() { activeToolCalls.removeAll(); toolCallHistory.removeAll(); pendingApprovals.removeAll(); currentRound = 0 }
     public var hasReachedMaxRounds: Bool { currentRound >= maxToolRounds }
+
+    /// Generate system prompt for tool calling based on available MCP tools.
+    public static func toolCallingSystemPrompt(availableTools: [MCPTool], nativeQwenFormat: Bool) -> String {
+        guard !availableTools.isEmpty else { return "" }
+
+        var prompt = "You have access to the following tools:\n\n"
+        
+        for tool in availableTools {
+            prompt += "## \(tool.name)\n"
+            prompt += "\(tool.description)\n\n"
+            
+            if !tool.parameters.isEmpty {
+                prompt += "Parameters:\n"
+                for (paramName, param) in tool.parameters {
+                    let required = param.required ? " (required)" : " (optional)"
+                    prompt += "- \(paramName): \(param.description)\(required)\n"
+                }
+                prompt += "\n"
+            }
+        }
+        
+        if nativeQwenFormat {
+            prompt += "To use a tool, respond with a JSON object in the following format:\n"
+            prompt += "<tool_call>{\"name\": \"tool_name\", \"arguments\": {\"arg1\": \"value1\", \"arg2\": \"value2\"}}</tool_call>\n\n"
+            prompt += "You can invoke multiple tools in a single response by including multiple tool_call blocks.\n"
+        } else {
+            prompt += "To use a tool, respond with a JSON object in the following format:\n"
+            prompt += "{\"tool\": \"tool_name\", \"arguments\": {\"arg1\": \"value1\", \"arg2\": \"value2\"}}\n\n"
+            prompt += "Only invoke one tool at a time. Wait for the tool result before invoking another tool.\n"
+        }
+        
+        return prompt
+    }
 }
 
 public struct ToolCallCardView: View {

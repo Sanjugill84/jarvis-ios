@@ -178,7 +178,7 @@ struct CommandCenterView: View {
                     icon: "waveform",
                     color: .jarvisCyan
                 ) {
-                    VoiceManager.shared.startListening { _ in }
+                    Task { await VoiceManager.shared.startListening { _ in } }
                 }
 
                 QuickActionButton(

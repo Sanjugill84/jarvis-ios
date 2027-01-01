@@ -425,6 +425,16 @@ public struct ChatMessage: Sendable, Codable, Equatable {
         self.toolCalls = toolCalls
     }
 
+    // Equatable conformance for ToolCall array
+    public static func == (lhs: ChatMessage, rhs: ChatMessage) -> Bool {
+        lhs.role == rhs.role &&
+        lhs.content == rhs.content &&
+        lhs.name == rhs.name &&
+        lhs.toolCallId == rhs.toolCallId &&
+        lhs.toolCalls?.count == rhs.toolCalls?.count &&
+        (lhs.toolCalls?.elementsEqual(rhs.toolCalls ?? [], by: { $0.id == $1.id && $0.toolName == $1.toolName && $0.arguments == $1.arguments }) ?? true)
+    }
+
     public static func system(_ content: String) -> ChatMessage {
         ChatMessage(role: "system", content: content)
     }

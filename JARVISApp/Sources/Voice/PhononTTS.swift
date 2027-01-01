@@ -10,6 +10,7 @@ import Foundation
 import AVFoundation
 import CoreML
 import Combine
+import SwiftUI
 
 /// Phonon TTS engine using Apple's Core ML for on-device neural speech synthesis.
 /// Leverages system voices with Core ML acceleration for fast, efficient TTS.
@@ -39,129 +40,129 @@ final class PhononTTS: ObservableObject {
     
     enum Voice: String, CaseIterable, Sendable {
         // English (US)
-        case samantha = "com.apple.ttsbundle.samantha-compact"
-        case alex = "com.apple.ttsbundle.alex-compact"
-        case fred = "com.apple.ttsbundle.fred-compact"
-        case victoria = "com.apple.ttsbundle.victoria-compact"
+        case samantha = "samantha"
+        case alex = "alex"
+        case fred = "fred"
+        case victoria = "victoria"
         
         // English (UK)
-        case daniel = "com.apple.ttsbundle.daniel-compact"
-        case karen = "com.apple.ttsbundle.karen-compact"
-        case moira = "com.apple.ttsbundle.moira-compact"
+        case daniel = "daniel"
+        case karen = "karen"
+        case moira = "moira"
         
         // English (Australia)
-        case lee = "com.apple.ttsbundle.lee-compact"
-        case karen_au = "com.apple.ttsbundle.karen-compact"
+        case lee = "lee"
+        case karen_au = "karen_au"
         
         // English (Ireland)
-        case moira_ie = "com.apple.ttsbundle.moira-compact"
+        case moira_ie = "moira_ie"
         
         // English (South Africa)
-        case tessa = "com.apple.ttsbundle.tessa-compact"
+        case tessa = "tessa"
         
         // Spanish (Spain)
-        case monica = "com.apple.ttsbundle.monica-compact"
-        case jorge = "com.apple.ttsbundle.jorge-compact"
+        case monica = "monica"
+        case jorge = "jorge"
         
         // Spanish (Mexico)
-        case paulina = "com.apple.ttsbundle.paulina-compact"
+        case paulina = "paulina"
         
         // French (France)
-        case amelie = "com.apple.ttsbundle.amelie-compact"
-        case thomas = "com.apple.ttsbundle.thomas-compact"
+        case amelie = "amelie"
+        case thomas = "thomas"
         
         // French (Canada)
-        case amelie_ca = "com.apple.ttsbundle.amelie-compact"
+        case amelie_ca = "amelie_ca"
         
         // German (Germany)
-        case anna = "com.apple.ttsbundle.anna-compact"
-        case yannick = "com.apple.ttsbundle.yannick-compact"
+        case anna = "anna"
+        case yannick = "yannick"
         
         // Italian (Italy)
-        case alice = "com.apple.ttsbundle.alice-compact"
-        case luca = "com.apple.ttsbundle.luca-compact"
+        case alice = "alice"
+        case luca = "luca"
         
         // Japanese (Japan)
-        case kyoko = "com.apple.ttsbundle.kyoko-compact"
-        case sinji = "com.apple.ttsbundle.sinji-compact"
+        case kyoko = "kyoko"
+        case sinji = "sinji"
         
         // Chinese (China)
-        case tingting = "com.apple.ttsbundle.tingting-compact"
-        case sinji_cn = "com.apple.ttsbundle.sinji-compact"
+        case tingting = "tingting"
+        case sinji_cn = "sinji_cn"
         
         // Chinese (Taiwan)
-        case mei_jia = "com.apple.ttsbundle.mei-jia-compact"
+        case mei_jia = "mei_jia"
         
         // Chinese (Hong Kong)
-        case sinji_hk = "com.apple.ttsbundle.sinji-compact"
+        case sinji_hk = "sinji_hk"
         
         // Korean (Korea)
-        case yuna = "com.apple.ttsbundle.yuna-compact"
+        case yuna = "yuna"
         
         // Portuguese (Brazil)
-        case luciana = "com.apple.ttsbundle.luciana-compact"
-        case joana = "com.apple.ttsbundle.joana-compact"
+        case luciana = "luciana"
+        case joana = "joana"
         
         // Russian (Russia)
-        case milena = "com.apple.ttsbundle.milena-compact"
+        case milena = "milena"
         
         // Dutch (Netherlands)
-        case xander = "com.apple.ttsbundle.xander-compact"
-        case claire = "com.apple.ttsbundle.claire-compact"
+        case xander = "xander"
+        case claire = "claire"
         
         // Swedish (Sweden)
-        case alva = "com.apple.ttsbundle.alva-compact"
+        case alva = "alva"
         
         // Norwegian (Norway)
-        case nora = "com.apple.ttsbundle.nora-compact"
+        case nora = "nora"
         
         // Danish (Denmark)
-        case sara = "com.apple.ttsbundle.sara-compact"
+        case sara = "sara"
         
         // Finnish (Finland)
-        case satu = "com.apple.ttsbundle.satu-compact"
+        case satu = "satu"
         
         // Polish (Poland)
-        case agnieszka = "com.apple.ttsbundle.agnieszka-compact"
+        case agnieszka = "agnieszka"
         
         // Turkish (Turkey)
-        case yelda = "com.apple.ttsbundle.yelda-compact"
+        case yelda = "yelda"
         
         // Arabic (Saudi Arabia)
-        case maryam = "com.apple.ttsbundle.maryam-compact"
+        case maryam = "maryam"
         
         // Hebrew (Israel)
-        case carmit = "com.apple.ttsbundle.carmit-compact"
+        case carmit = "carmit"
         
         // Thai (Thailand)
-        case kanya = "com.apple.ttsbundle.kanya-compact"
+        case kanya = "kanya"
         
         // Czech (Czech Republic)
-        case zuzana = "com.apple.ttsbundle.zuzana-compact"
+        case zuzana = "zuzana"
         
         // Hungarian (Hungary)
-        case mariska = "com.apple.ttsbundle.mariska-compact"
+        case mariska = "mariska"
         
         // Slovak (Slovakia)
-        case laura = "com.apple.ttsbundle.laura-compact"
+        case laura = "laura"
         
         // Romanian (Romania)
-        case ioana = "com.apple.ttsbundle.ioana-compact"
+        case ioana = "ioana"
         
         // Croatian (Croatia)
-        case ivona = "com.apple.ttsbundle.ivona-compact"
+        case ivona = "ivona"
         
         // Greek (Greece)
-        case melina = "com.apple.ttsbundle.melina-compact"
+        case melina = "melina"
         
         // Hindi (India)
-        case lekh = "com.apple.ttsbundle.lekh-compact"
+        case lekh = "lekh"
         
         // Indonesian (Indonesia)
-        case damayanti = "com.apple.ttsbundle.damayanti-compact"
+        case damayanti = "damayanti"
         
         // Vietnamese (Vietnam)
-        case lee_vn = "com.apple.ttsbundle.lee-compact"
+        case lee_vn = "lee_vn"
         
         var displayName: String {
             let name = rawValue
@@ -214,7 +215,7 @@ final class PhononTTS: ObservableObject {
                 return "sv-SE"
             } else if name.contains("nora") {
                 return "nb-NO"
-            } else if name.contains("sara") && !name.contains("satu") {
+            } else if name == "sara" {
                 return "da-DK"
             } else if name.contains("satu") {
                 return "fi-FI"
@@ -232,7 +233,7 @@ final class PhononTTS: ObservableObject {
                 return "cs-CZ"
             } else if name.contains("mariska") {
                 return "hu-HU"
-            } else if name.contains("laura") && !name.contains("laura") {
+            } else if name == "laura" {
                 return "sk-SK"
             } else if name.contains("ioana") {
                 return "ro-RO"
@@ -300,7 +301,96 @@ final class PhononTTS: ObservableObject {
         enum Gender: String, Sendable { case male, female }
         
         var identifier: String {
-            rawValue
+            switch self {
+            // English (US)
+            case .samantha: return "com.apple.ttsbundle.samantha-compact"
+            case .alex: return "com.apple.ttsbundle.alex-compact"
+            case .fred: return "com.apple.ttsbundle.fred-compact"
+            case .victoria: return "com.apple.ttsbundle.victoria-compact"
+            // English (UK)
+            case .daniel: return "com.apple.ttsbundle.daniel-compact"
+            case .karen: return "com.apple.ttsbundle.karen-compact"
+            case .moira: return "com.apple.ttsbundle.moira-compact"
+            // English (Australia) - uses UK Karen voice
+            case .lee: return "com.apple.ttsbundle.lee-compact"
+            case .karen_au: return "com.apple.ttsbundle.karen-compact"
+            // English (Ireland) - uses UK Moira voice
+            case .moira_ie: return "com.apple.ttsbundle.moira-compact"
+            // English (South Africa)
+            case .tessa: return "com.apple.ttsbundle.tessa-compact"
+            // Spanish (Spain)
+            case .monica: return "com.apple.ttsbundle.monica-compact"
+            case .jorge: return "com.apple.ttsbundle.jorge-compact"
+            // Spanish (Mexico)
+            case .paulina: return "com.apple.ttsbundle.paulina-compact"
+            // French (France)
+            case .amelie: return "com.apple.ttsbundle.amelie-compact"
+            case .thomas: return "com.apple.ttsbundle.thomas-compact"
+            // French (Canada) - uses FR Amelie voice
+            case .amelie_ca: return "com.apple.ttsbundle.amelie-compact"
+            // German (Germany)
+            case .anna: return "com.apple.ttsbundle.anna-compact"
+            case .yannick: return "com.apple.ttsbundle.yannick-compact"
+            // Italian (Italy)
+            case .alice: return "com.apple.ttsbundle.alice-compact"
+            case .luca: return "com.apple.ttsbundle.luca-compact"
+            // Japanese (Japan)
+            case .kyoko: return "com.apple.ttsbundle.kyoko-compact"
+            case .sinji: return "com.apple.ttsbundle.sinji-compact"
+            // Chinese (China)
+            case .tingting: return "com.apple.ttsbundle.tingting-compact"
+            case .sinji_cn: return "com.apple.ttsbundle.sinji-compact"
+            // Chinese (Taiwan)
+            case .mei_jia: return "com.apple.ttsbundle.mei-jia-compact"
+            // Chinese (Hong Kong) - uses CN Sinji voice
+            case .sinji_hk: return "com.apple.ttsbundle.sinji-compact"
+            // Korean (Korea)
+            case .yuna: return "com.apple.ttsbundle.yuna-compact"
+            // Portuguese (Brazil)
+            case .luciana: return "com.apple.ttsbundle.luciana-compact"
+            case .joana: return "com.apple.ttsbundle.joana-compact"
+            // Russian (Russia)
+            case .milena: return "com.apple.ttsbundle.milena-compact"
+            // Dutch (Netherlands)
+            case .xander: return "com.apple.ttsbundle.xander-compact"
+            case .claire: return "com.apple.ttsbundle.claire-compact"
+            // Swedish (Sweden)
+            case .alva: return "com.apple.ttsbundle.alva-compact"
+            // Norwegian (Norway)
+            case .nora: return "com.apple.ttsbundle.nora-compact"
+            // Danish (Denmark)
+            case .sara: return "com.apple.ttsbundle.sara-compact"
+            // Finnish (Finland)
+            case .satu: return "com.apple.ttsbundle.satu-compact"
+            // Polish (Poland)
+            case .agnieszka: return "com.apple.ttsbundle.agnieszka-compact"
+            // Turkish (Turkey)
+            case .yelda: return "com.apple.ttsbundle.yelda-compact"
+            // Arabic (Saudi Arabia)
+            case .maryam: return "com.apple.ttsbundle.maryam-compact"
+            // Hebrew (Israel)
+            case .carmit: return "com.apple.ttsbundle.carmit-compact"
+            // Thai (Thailand)
+            case .kanya: return "com.apple.ttsbundle.kanya-compact"
+            // Czech (Czech Republic)
+            case .zuzana: return "com.apple.ttsbundle.zuzana-compact"
+            // Hungarian (Hungary)
+            case .mariska: return "com.apple.ttsbundle.mariska-compact"
+            // Slovak (Slovakia)
+            case .laura: return "com.apple.ttsbundle.laura-compact"
+            // Romanian (Romania)
+            case .ioana: return "com.apple.ttsbundle.ioana-compact"
+            // Croatian (Croatia)
+            case .ivona: return "com.apple.ttsbundle.ivona-compact"
+            // Greek (Greece)
+            case .melina: return "com.apple.ttsbundle.melina-compact"
+            // Hindi (India)
+            case .lekh: return "com.apple.ttsbundle.lekh-compact"
+            // Indonesian (Indonesia)
+            case .damayanti: return "com.apple.ttsbundle.damayanti-compact"
+            // Vietnamese (Vietnam) - uses AU Lee voice
+            case .lee_vn: return "com.apple.ttsbundle.lee-compact"
+            }
         }
     }
     
@@ -722,5 +812,11 @@ private class PhononSpeechDelegate: NSObject, AVSpeechSynthesizerDelegate {
 }
 
 #Preview {
-    Text("PhononTTS")
+    VStack {
+        Text("PhononTTS")
+        Text("Apple Core ML TTS with system voices")
+            .font(.caption)
+            .foregroundColor(.secondary)
+    }
+    .padding()
 }

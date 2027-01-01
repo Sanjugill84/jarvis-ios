@@ -1,4 +1,3 @@
-
 // MARK: - Remote Inference Client (Stub)
 
 /// Stub for remote MCP-based inference client.
@@ -26,6 +25,38 @@ final class RemoteInferenceClient: ObservableObject {
         return AsyncThrowingStream { continuation in
             continuation.finish(throwing: InferenceEngineError.remoteNotConfigured)
         }
+    }
+    
+    /// Load a model on the remote backend
+    func load(model: ModelInfo, config: ModelLoadConfig) async throws -> LoadedModelSummary {
+        try await connect(model: model)
+        return LoadedModelSummary(
+            path: "remote://\(model.id)",
+            name: model.name,
+            architecture: "remote",
+            description: "Remote model via \(model.downloadURL ?? "JARVIS VM")",
+            contextLength: model.contextLength,
+            contextTrain: model.contextLength,
+            parameterCount: 0,
+            modelSizeBytes: 0,
+            gpuOffloadSupported: false,
+            loadTimeMs: 0,
+            isQwen35: false,
+            isThinkingEnabled: config.speculativeDecoding.enabled,
+            gpuLayers: 0,
+            threads: 0,
+            batchSize: 0
+        )
+    }
+    
+    /// Unload the current model
+    func unload() async {
+        await disconnect()
+    }
+    
+    /// Check if a model is loaded
+    var isLoaded: Bool {
+        isConnected && currentModel != nil
     }
 }
 
@@ -58,6 +89,7 @@ public enum InferenceEngineError: Error, LocalizedError, Sendable {
     case authenticationFailed
     case networkUnavailable
     case unsupportedFeature(String)
+    case remoteNotConfigured
 
     public var errorDescription: String? {
         switch self {
@@ -88,6 +120,8 @@ public enum InferenceEngineError: Error, LocalizedError, Sendable {
             return "Network unavailable. Remote inference requires internet."
         case .unsupportedFeature(let feature):
             return "Feature not supported: \(feature)"
+        case .remoteNotConfigured:
+            return "Remote inference not configured. Set up JARVIS VM connection in Settings."
         }
     }
 }
@@ -258,7 +292,7 @@ public final class InferenceEngine: ObservableObject {
         activeStreamID = nil
         await llamaEngine.unload()
         foundationModelsEngine?.unload()
-        await remoteClient.disconnect()
+        await remoteClient.unload()
         currentModel = nil
         currentBackend = .llamaMetal
         isGenerating = false
@@ -478,8 +512,8 @@ public final class InferenceEngine: ObservableObject {
 
         // Load with speculative decoding if enabled
         if config.speculativeDecoding.enabled {
-            speculativeDecoder = SpeculativeDecoder(config: config.speculativeDecoding)
-            try await speculativeDecoder?.loadDraftModel()
+            speculativeDecoder = SpeculativeDecoder()
+            try await speculativeDecoder?.configure(config.speculativeDecoding)
         }
 
         let summary = try await llamaEngine.load(path: url.path, config: config)
@@ -495,25 +529,7 @@ public final class InferenceEngine: ObservableObject {
     }
 
     private func loadRemote(_ model: ModelInfo, config: ModelLoadConfig) async throws -> LoadedModelSummary {
-        try await remoteClient.connect(model: model)
-        // Return a mock summary for remote
-        return LoadedModelSummary(
-            path: "remote://\(model.id)",
-            name: model.name,
-            architecture: "remote",
-            description: "Remote model via \(model.downloadURL ?? "JARVIS VM")",
-            contextLength: model.contextLength,
-            contextTrain: model.contextLength,
-            parameterCount: 0,
-            modelSizeBytes: 0,
-            gpuOffloadSupported: false,
-            loadTimeMs: 0,
-            isQwen35: false,
-            isThinkingEnabled: config.speculativeDecoding.enabled,
-            gpuLayers: 0,
-            threads: 0,
-            batchSize: 0
-        )
+        return try await remoteClient.load(model: model, config: config)
     }
 
     // MARK: - Inference Execution
@@ -529,7 +545,7 @@ public final class InferenceEngine: ObservableObject {
         }
 
         // Ensure model is loaded on current backend
-        if !isModelLoadedOnCurrentBackend(model) {
+        if !await isModelLoadedOnCurrentBackend(model) {
             _ = try await loadModel(model, config: currentLoadConfig)
         }
 
@@ -558,14 +574,14 @@ public final class InferenceEngine: ObservableObject {
         }
     }
 
-    private func isModelLoadedOnCurrentBackend(_ model: ModelInfo) -> Bool {
+    private func isModelLoadedOnCurrentBackend(_ model: ModelInfo) async -> Bool {
         switch currentBackend {
         case .llamaMetal:
-            return llamaEngine.isLoaded && llamaEngine.currentSummary?.path == model.localURL?.path
+            return await llamaEngine.isLoaded && (await llamaEngine.currentSummary?.path == model.localURL?.path)
         case .foundationModels:
             return foundationModelsEngine?.isLoaded == true && foundationModelsEngine?.currentModel?.id == model.id
         case .remote:
-            return remoteClient.isConnected && remoteClient.currentModel?.id == model.id
+            return remoteClient.isLoaded && remoteClient.currentModel?.id == model.id
         }
     }
 
@@ -592,7 +608,7 @@ public final class InferenceEngine: ObservableObject {
         if enableTools, !MCPClient.shared.availableTools.isEmpty {
             let toolPrompt = ToolCallManager.toolCallingSystemPrompt(
                 availableTools: MCPClient.shared.availableTools,
-                nativeQwenFormat: llamaEngine.currentSummary?.isQwen35 == true
+                nativeQwenFormat: await llamaEngine.currentSummary?.isQwen35 == true
             )
             if !toolPrompt.isEmpty {
                 systemPrompt = toolPrompt + "\n\n" + systemPrompt
@@ -604,7 +620,7 @@ public final class InferenceEngine: ObservableObject {
         for round in 0..<request.maxRounds {
             try Task.checkCancellation()
 
-            let stream = llamaEngine.stream(messages: chat, options: options)
+            let stream = await llamaEngine.stream(messages: chat, options: options)
             var raw = ""
             var filter = StreamingToolFilter()
             var thinkingEmitted = false
@@ -632,6 +648,11 @@ public final class InferenceEngine: ObservableObject {
                         thinkingEmitted = false
                         continuation.yield(.thinkingEnd)
                     }
+                case .thinkingDelta(let text):
+                    continuation.yield(.thinkingDelta(text))
+                case .toolCallStarted, .toolCallFinished:
+                    // These are handled by ToolCallManager
+                    break
                 }
             }
 
@@ -664,7 +685,7 @@ public final class InferenceEngine: ObservableObject {
 
             chat.append(ChatMessage(role: "assistant", content: raw.trimmingCharacters(in: .whitespacesAndNewlines)))
             let toolText = Self.formatToolResponses(results)
-            chat.append(ChatMessage(role: "tool", content: "\u{3C}tool_response>\n\(toolText)\n\u{3C}/tool_response>"))
+            chat.append(ChatMessage(role: "tool", content: "<tool_response>\n\(toolText)\n</tool_response>"))
         }
 
         continuation.yield(.completed)
@@ -706,8 +727,19 @@ public final class InferenceEngine: ObservableObject {
 
         let options = SamplingOptions(
             temperature: 0,
+            topP: 0.9,
+            topK: 40,
+            minP: 0.05,
+            repeatPenalty: 1.1,
+            repeatLastN: 64,
             maxTokens: tokens,
-            enableThinking: false
+            seed: 0,
+            enableThinking: false,
+            mirostat: 0,
+            mirostatTau: 5.0,
+            mirostatEta: 0.1,
+            grammar: nil,
+            jsonSchema: nil
         )
 
         let messages = [ChatMessage.user("Count from 1 to \(tokens).")]
@@ -728,7 +760,7 @@ public final class InferenceEngine: ObservableObject {
                 let decodeStart = Date()
                 while generated < tokens {
                     if Task.isCancelled { return nil }
-                    let token = sampler.sample(context: await llamaEngine.getContext())
+                    let token = sampler.sample(context: await llamaEngine.getContext()!)
                     if await llamaEngine.isEndOfGeneration(token) { break }
                     generated += 1
                     if generated < tokens {
@@ -743,6 +775,8 @@ public final class InferenceEngine: ObservableObject {
                     generatedTokens: generated,
                     prefillSeconds: prefillSeconds,
                     decodeSeconds: decodeSeconds,
+                    peakMemoryMB: nil,
+                    kvCacheSizeMB: nil,
                     backend: .llamaMetal,
                     modelName: model.name,
                     quantization: model.quantization,
@@ -751,7 +785,8 @@ public final class InferenceEngine: ObservableObject {
                     batchSize: currentLoadConfig.batchSize,
                     flashAttentionEnabled: currentLoadConfig.flashAttention == .enabled,
                     speculativeDecodingEnabled: currentLoadConfig.speculativeDecoding.enabled,
-                    draftModelName: currentLoadConfig.speculativeDecoding.draftModelId
+                    draftModelName: currentLoadConfig.speculativeDecoding.draftModelId,
+                    acceptanceRate: nil
                 )
 
             case .foundationModels:
@@ -795,7 +830,7 @@ public final class InferenceEngine: ObservableObject {
         }
 
         // Check if llama.cpp backend is initialized
-        let isInitialized = llamaEngine.isLoaded || await canInitializeLlamaMetal()
+        let isInitialized = await llamaEngine.isLoaded || await canInitializeLlamaMetal()
 
         let supportedModels = ModelManager.shared.localModels
             .filter { $0.format == .gguf }
@@ -896,7 +931,7 @@ public final class InferenceEngine: ObservableObject {
         }
     }
 
-    // MARK: - Helpers (from InferenceManager)
+    // MARK: - Helpers
 
     private static func remainderText(clean: String, emitted: String) -> String {
         if emitted.isEmpty { return clean }
@@ -983,3 +1018,39 @@ extension LlamaEngine {
         return context.isEndOfGeneration(token)
     }
 }
+
+// MARK: - Supporting Types
+
+/// Filter for streaming tool call content
+struct StreamingToolFilter {
+    private var buffer = ""
+    private var emitted = ""
+    
+    var emittedText: String { emitted }
+    
+    mutating func consume(_ text: String) -> String {
+        buffer += text
+        // Simple heuristic: if buffer contains tool call markers, don't emit yet
+        if buffer.contains("<tool_call>") || buffer.contains("{\"name\":") {
+            return ""
+        }
+        // If we've passed the tool call section, emit everything
+        if emitted.contains("</tool_call>") || emitted.contains("}") && buffer.contains("}") {
+            let newText = buffer
+            buffer = ""
+            emitted += newText
+            return newText
+        }
+        // Otherwise emit progressively
+        let newText = buffer
+        buffer = ""
+        emitted += newText
+        return newText
+    }
+}
+
+/// Tool result from InferenceEvents
+typealias ToolResult = InferenceEvents.ToolResult
+
+/// Tool call from InferenceEvents
+typealias ToolCall = InferenceEvents.ToolCall
