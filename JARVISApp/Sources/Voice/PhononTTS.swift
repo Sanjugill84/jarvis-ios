@@ -501,10 +501,10 @@ final class PhononTTS: ObservableObject {
     /// Get voices with Core ML neural models available.
     private func getAvailableNeuralVoices() async -> [Voice] {
         // In iOS 17+, many system voices have neural variants
-        // Check AVSpeechSynthesisVoice for .quality == .enhanced property
+        // Check AVSpeechSynthesisVoice for .quality == VoiceQuality.enhanced property
         let voices = AVSpeechSynthesisVoice.speechVoices()
         return Voice.allCases.compactMap { voice in
-            voices.first { $0.identifier == voice.identifier && $0.quality == .enhanced } != nil ? voice : nil
+            voices.first { $0.identifier == voice.identifier && $0.quality == VoiceQuality.enhanced } != nil ? voice : nil
         }
     }
     
@@ -544,7 +544,7 @@ final class PhononTTS: ObservableObject {
         utterance.volume = useVolume
         
         // Use neural voice if available
-        if let neuralVoice = AVSpeechSynthesisVoice.speechVoices().first(where: { $0.identifier == useVoice.identifier && $0.quality == .enhanced }) {
+        if let neuralVoice = AVSpeechSynthesisVoice.speechVoices().first(where: { $0.identifier == useVoice.identifier && $0.quality == VoiceQuality.enhanced }) {
             utterance.voice = neuralVoice
         }
         
@@ -563,7 +563,7 @@ final class PhononTTS: ObservableObject {
         synthesizer?.speak(utterance)
         
         // Start progress timer for non-neural voices
-        if utterance.voice?.quality == .enhanced != true {
+        if utterance.voice?.quality == VoiceQuality.enhanced != true {
             startProgressTimer(for: utterance)
         }
     }
@@ -748,9 +748,9 @@ final class PhononTTS: ObservableObject {
             return .unavailable
         }
         
-        if sysVoice.quality == .enhanced {
+        if sysVoice.quality == VoiceQuality.enhanced {
             return .neural
-        } else if sysVoice.quality == .enhanced {
+        } else if sysVoice.quality == VoiceQuality.enhanced {
             return .premium
         } else {
             return .compact

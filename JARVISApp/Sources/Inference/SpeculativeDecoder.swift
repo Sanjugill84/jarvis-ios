@@ -27,7 +27,7 @@ public final class SpeculativeDecoder: ObservableObject {
     @Published public private(set) var isLoaded = false
     @Published public private(set) var draftModelLoaded = false
     @Published public private(set) var mainModelLoaded = false
-    @Published public private(set) var lastAcceptanceRate: Double = 0
+    @Published public private(set) var lastAcceptanceRate: Int = 0
     @Published public private(set) var totalDraftTokens: Int = 0
     @Published public private(set) var totalAcceptedTokens: Int = 0
     @Published public private(set) var currentConfig: SpeculativeDecodingConfig = .disabled
@@ -206,7 +206,7 @@ public final class SpeculativeDecoder: ObservableObject {
 
             // Step 1: Draft model generates candidate tokens
             var draftTokens: [LLMToken] = []
-            var draftProbs: [[Double]] = []
+            var draftProbs: [[Int]] = []
 
             for _ in 0..<maxDraftTokens {
                 if Task.isCancelled { throw CancellationError() }
@@ -292,7 +292,7 @@ public final class SpeculativeDecoder: ObservableObject {
             }
 
             // Update acceptance rate
-            let newRate = Double(stats.totalAcceptedTokens) / Double(max(1, stats.totalDraftTokens))
+            let newRate = Int(stats.totalAcceptedTokens) / Int(max(1, stats.totalDraftTokens))
             stats.currentAcceptanceRate = newRate
             lastAcceptanceRate = newRate
 
@@ -393,7 +393,7 @@ public final class SpeculativeDecoder: ObservableObject {
 
     // MARK: Helpers
 
-    private func getTokenProbabilities(context: LLMContext, token: LLMToken, vocabSize: Int) -> [Double] {
+    private func getTokenProbabilities(context: LLMContext, token: LLMToken, vocabSize: Int) -> [Int] {
         // Get logits from context and convert to probabilities
         // This is a simplified version; real implementation would use llama_get_logits
         var probs = Array(repeating: 0.0, count: vocabSize)
@@ -418,7 +418,7 @@ public enum SpeculativeTokenEvent: Sendable {
     case fallbackToMainModel(reason: String)
 
     /// Speculative decoding completed.
-    case completed(acceptanceRate: Double)
+    case completed(acceptanceRate: Int)
 }
 
 // MARK: - Speculative Statistics
@@ -429,19 +429,19 @@ public struct SpeculativeStats: Sendable, Codable, Equatable {
     public var totalAcceptedTokens: Int = 0
     public var totalRejectedTokens: Int = 0
     public var totalMainTokens: Int = 0
-    public var currentAcceptanceRate: Double = 0
-    public var averageAcceptedPerStep: Double = 0
-    public var speedupFactor: Double = 1.0
+    public var currentAcceptanceRate: Int = 0
+    public var averageAcceptedPerStep: Int = 0
+    public var speedupFactor: Int = 1.0
     public var startTime: Date = Date()
     public var endTime: Date?
 
-    public var elapsedSeconds: Double {
+    public var elapsedSeconds: Int {
         (endTime ?? Date()).timeIntervalSince(startTime)
     }
 
-    public var tokensPerSecond: Double {
+    public var tokensPerSecond: Int {
         let total = totalAcceptedTokens + totalRejectedTokens + totalMainTokens
-        return elapsedSeconds > 0 ? Double(total) / elapsedSeconds : 0
+        return elapsedSeconds > 0 ? Int(total) / elapsedSeconds : 0
     }
 
     public mutating func recordStep(accepted: Int, rejected: Int, main: Int) {
@@ -450,12 +450,12 @@ public struct SpeculativeStats: Sendable, Codable, Equatable {
         totalMainTokens += main
         totalDraftTokens += accepted + rejected
         if totalDraftTokens > 0 {
-            currentAcceptanceRate = Double(totalAcceptedTokens) / Double(totalDraftTokens)
-            averageAcceptedPerStep = Double(totalAcceptedTokens) / Double(max(1, totalAcceptedTokens + totalRejectedTokens))
+            currentAcceptanceRate = Int(totalAcceptedTokens) / Int(totalDraftTokens)
+            averageAcceptedPerStep = Int(totalAcceptedTokens) / Int(max(1, totalAcceptedTokens + totalRejectedTokens))
         }
         // Theoretical speedup: (draft_tokens + main_tokens) / main_tokens
         if totalMainTokens > 0 {
-            speedupFactor = Double(totalDraftTokens + totalMainTokens) / Double(totalMainTokens)
+            speedupFactor = Int(totalDraftTokens + totalMainTokens) / Int(totalMainTokens)
         }
     }
 

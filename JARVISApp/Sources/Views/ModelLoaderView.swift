@@ -32,7 +32,7 @@ struct ModelLoaderView: View {
                 }
 
                 Section("Local Models") {
-                    if let models = appState.modelManager?.localModels, !models.isEmpty {
+                    if let models = appState.modelManager.localModels, !models.isEmpty {
                         ForEach(models) { model in
                             HStack {
                                 VStack(alignment: .leading) {
@@ -54,7 +54,7 @@ struct ModelLoaderView: View {
                             }
                             .swipeActions {
                                 Button(role: .destructive) {
-                                    try? appState.modelManager?.deleteModel(model)
+                                    try? appState.modelManager.deleteModel(model)
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }

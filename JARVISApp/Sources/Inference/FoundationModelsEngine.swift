@@ -18,22 +18,26 @@ import Combine
 
 #if os(iOS) || os(visionOS)
 #if os(iOS) || os(visionOS)
+#if os(iOS) || os(visionOS)
 @available(iOS 26.0, *)
 @MainActor
 private final class FoundationModelsState {
-    var session: Any?  // LanguageModelSession - use Any for cross-version compatibility
+    var session: Any?  // LanguageModelSession
     var tools: [Any] = []  // [LanguageModelTool]
     
     // Type-safe accessors
+    @available(iOS 26.0, *)
     var languageModelSession: LanguageModelSession? {
         get { session as? LanguageModelSession }
         set { session = newValue }
     }
+    @available(iOS 26.0, *)
     var languageModelTools: [LanguageModelTool] {
         get { tools as? [LanguageModelTool] ?? [] }
         set { tools = newValue }
     }
 }
+#endif
 #endif
 #endif
 

@@ -104,7 +104,7 @@ public struct ModelMetadata: Sendable, Codable, Hashable {
     public var ggufMagic: Bool
     public var architecture: String?
     public var parameterCount: String?
-    public var quantization: QuantizationFormat?
+    public var quantization: ModelInfo.ModelFormat?
     public var contextLength: Int?
     public var embeddingLength: Int?
     public var blockCount: Int?
@@ -152,7 +152,7 @@ public struct ModelMetadata: Sendable, Codable, Hashable {
         ggufMagic: Bool = false,
         architecture: String? = nil,
         parameterCount: String? = nil,
-        quantization: QuantizationFormat? = nil,
+        quantization: ModelInfo.ModelFormat? = nil,
         contextLength: Int? = nil,
         embeddingLength: Int? = nil,
         blockCount: Int? = nil,
@@ -307,7 +307,7 @@ public struct GGUFParser {
         }
 
         let quantization = (dict["general.quantization_version"] as? String).flatMap(ModelInfo.ModelFormat.init(rawValue:))
-            ?? (dict["general.file_type"] as? UInt32).flatMap { ModelInfo.ModelFormat.fromGGMLType($0) }
+            ?? (dict["general.file_type"] as? UInt32).flatMap { QuantizationFormat.fromGGMLType($0) }
             ?? metadata.quantization
 
         let contextLength = (dict["llama.context_length"] as? UInt32).map(Int.init)
@@ -441,7 +441,7 @@ public struct GGUFParser {
 
 extension QuantizationFormat {
     /// Create from GGML file type enum.
-    static func fromGGMLType(_ type: UInt32) -> QuantizationFormat? {
+    static func fromGGMLType(_ type: UInt32) -> ModelInfo.ModelFormat? {
         // GGML quantization types
         switch type {
         case 2: return .GGMLQuantization.q4_0  // Q4_0
@@ -479,7 +479,7 @@ public struct FilenameParser {
         // repo/Model-Name-Q4_K_M.gguf
 
         var working = name
-        var quantization: QuantizationFormat? = nil
+        var quantization: ModelInfo.ModelFormat? = nil
 
         // Extract quantization
         for quant in ModelInfo.ModelFormat.allCases {

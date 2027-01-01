@@ -513,7 +513,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
         encoder.outputFormatting = [.sortedKeys]
         
         guard let payloadData = try? encoder.encode(change),
-              let payloadText = String(data: payloadData, encoding: .utf8) else {
+              let payloadText = String(data: payloadData, encoding: .data(using: .utf8) ?? Data()) else {
             return .failure("Failed to encode sync change")
         }
         
@@ -522,7 +522,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
         let safeId = change.entityId.replacingOccurrences(of: "/", with: "_")
         let relativePath = "sync/\(safeType)/\(safeId).json"
         
-        let result = await mcpClient.callTool(
+        let result = await mcpClient.executeTool(
             "write_workspace_file",
             arguments: [
                 "name": AnyCodable(relativePath),
@@ -546,7 +546,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
     private func pullChanges(for entityType: SyncEntityType) async {
         let relativePath = "sync/\(entityType.rawValue)/"
         
-        let result = await mcpClient.callTool(
+        let result = await mcpClient.executeTool(
             "list_workspace_files",
             arguments: [
                 "path": AnyCodable(relativePath),
@@ -563,14 +563,14 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
             guard let name = file["name"] as? String,
                   name.hasSuffix(".json") else { continue }
             
-            let readResult = await mcpClient.callTool(
+            let readResult = await mcpClient.executeTool(
                 "read_workspace_file",
                 arguments: ["name": AnyCodable(relativePath + name)]
             )
             
             guard readResult.success,
                   let content = readResult.output as? String,
-                  let data = content.data(using: .utf8),
+                  let data = content.data(using: .data(using: .utf8) ?? Data()),
                   let remoteChange = try? JSONDecoder().decode(SyncChange.self, from: data) else {
                 continue
             }
