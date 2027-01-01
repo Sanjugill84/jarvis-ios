@@ -322,9 +322,6 @@ public enum FoundationModelsError: Error, LocalizedError, Sendable {
 
 // MARK: - ModelInfo Extension
 
-}
-}
-
 extension ModelInfo {
     /// Create a ModelInfo for the Apple Foundation Model.
     public static var appleFoundationModel: ModelInfo {
