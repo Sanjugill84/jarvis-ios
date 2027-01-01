@@ -11,7 +11,7 @@ import Foundation
 // MARK: - Tool Call & Result Types
 
 /// A tool call requested by the model during inference.
-public struct ToolCall: Identifiable, Codable, Sendable {
+public struct ToolCall: Identifiable, Codable, Sendable, Equatable {
     public let id: String
     public let toolName: String
     public let arguments: [String: AnyCodable]
@@ -37,7 +37,7 @@ public struct ToolCall: Identifiable, Codable, Sendable {
 }
 
 /// Result of a tool call execution.
-public struct ToolResult: Identifiable, Codable, Sendable {
+public struct ToolResult: Identifiable, Codable, Sendable, Equatable {
     public let id: String
     public let toolCallId: String
     public let toolName: String
@@ -69,7 +69,7 @@ public struct ToolResult: Identifiable, Codable, Sendable {
 }
 
 /// A web source retrieved during a tool call.
-public struct WebSource: Identifiable, Codable, Sendable {
+public struct WebSource: Identifiable, Codable, Sendable, Equatable {
     public let id: String
     public let title: String
     public let url: String
@@ -577,7 +577,7 @@ public struct ModelInfo: Identifiable, Codable, Equatable, Sendable {
 // MARK: - Type Erasure for Codable
 
 /// Type-erased container for arbitrary JSON-decodable values.
-public struct AnyCodable: Codable, @unchecked Sendable {
+public struct AnyCodable: Codable, @unchecked Sendable, Equatable {
     public let value: Any
 
     public init(_ value: Any) {
@@ -632,6 +632,29 @@ public struct AnyCodable: Codable, @unchecked Sendable {
             try container.encode(dictionary.mapValues { AnyCodable($0) })
         } else {
             try container.encode(String(describing: value))
+        }
+    }
+}
+
+public extension AnyCodable {
+    static func == (lhs: AnyCodable, rhs: AnyCodable) -> Bool {
+        switch (lhs.value, rhs.value) {
+        case (is NSNull, is NSNull):
+            return true
+        case let (lhsBool as Bool, rhsBool as Bool):
+            return lhsBool == rhsBool
+        case let (lhsInt as Int, rhsInt as Int):
+            return lhsInt == rhsInt
+        case let (lhsDouble as Double, rhsDouble as Double):
+            return lhsDouble == rhsDouble
+        case let (lhsString as String, rhsString as String):
+            return lhsString == rhsString
+        case let (lhsArray as [AnyCodable], rhsArray as [AnyCodable]):
+            return lhsArray == rhsArray
+        case let (lhsDict as [String: AnyCodable], rhsDict as [String: AnyCodable]):
+            return lhsDict == rhsDict
+        default:
+            return false
         }
     }
 }

@@ -14,6 +14,17 @@ import Combine
 @preconcurrency import FoundationModels
 #endif
 
+// MARK: - Private iOS 26+ State Container
+
+#if os(iOS) || os(visionOS)
+@available(iOS 26.0, *)
+@MainActor
+private final class FoundationModelsState {
+    var session: LanguageModelSession?
+    var tools: [LanguageModelTool] = []
+}
+#endif
+
 // MARK: - Foundation Models Engine
 
 /// Engine for Apple's Foundation Models framework (iOS 26+).
@@ -34,11 +45,7 @@ public final class FoundationModelsEngine: ObservableObject {
 
     // MARK: Private State
     #if os(iOS) || os(visionOS)
-    @available(iOS 26.0, *)
-    private var session: LanguageModelSession?
-    
-    @available(iOS 26.0, *)
-    private var tools: [LanguageModelTool] = []
+    private var state: FoundationModelsState?
     #endif
     private var currentConfig: ModelLoadConfig = .default
     private var modelIdentifier = "apple-foundation-model-3b"
@@ -63,7 +70,6 @@ public final class FoundationModelsEngine: ObservableObject {
         return false
     }
     
-    @available(iOS 26.0, *)
     private func checkAvailability() async {
         let available = await Self.checkAvailability()
         await MainActor.run {
@@ -80,7 +86,8 @@ public final class FoundationModelsEngine: ObservableObject {
         currentModel = model
         
         let session = LanguageModelSession()
-        self.session = session
+        self.state = FoundationModelsState()
+        self.state?.session = session
         isLoaded = true
         isPrivateCloudComputeEnabled = true
         
@@ -110,8 +117,9 @@ public final class FoundationModelsEngine: ObservableObject {
     
     @available(iOS 26.0, *)
     public func unload() {
-        session = nil
-        tools = []
+        state?.session = nil
+        state?.tools = []
+        state = nil
         isLoaded = false
         isPrivateCloudComputeEnabled = false
     }
@@ -121,7 +129,7 @@ public final class FoundationModelsEngine: ObservableObject {
         messages: [ChatMessage],
         options: SamplingOptions
     ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
-        guard let session = session else {
+        guard let session = state?.session else {
             throw FoundationModelsError.sessionNotInitialized
         }
         

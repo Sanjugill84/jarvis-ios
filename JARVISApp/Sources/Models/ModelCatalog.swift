@@ -277,6 +277,16 @@ public struct CatalogModel: Identifiable, Sendable, Codable, Hashable {
         defaultSizeMB / 1024.0
     }
 
+    /// Formatted size string of the default variant (e.g., "1.2 GB").
+    public var formattedSize: String {
+        defaultVariant?.formattedSize ?? "Unknown"
+    }
+
+    /// Approximate RAM requirement in GB for the default variant.
+    public var approxRAMGB: Double {
+        defaultVariant?.approxRAMGB ?? 0.0
+    }
+
     /// Whether the default variant is downloaded locally.
     public var isDownloaded: Bool {
         guard let fileName = defaultVariant?.fileName else { return false }

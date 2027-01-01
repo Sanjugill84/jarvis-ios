@@ -657,8 +657,14 @@ public final class KeychainManager: ObservableObject, Sendable {
             flags,
             &error
         ) else {
-            // CFError doesn't contain OSStatus directly; use a generic error
-            throw KeychainError.systemError(errSecParam)
+            // Extract OSStatus from CFError if available, otherwise use generic param error
+            let osStatus: OSStatus
+            if let cfError = error?.takeRetainedValue() {
+                osStatus = CFErrorGetCode(cfError)
+            } else {
+                osStatus = -50 // errSecParam
+            }
+            throw KeychainError.systemError(osStatus)
         }
         
         return accessControl

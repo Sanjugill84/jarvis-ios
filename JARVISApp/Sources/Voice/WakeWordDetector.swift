@@ -32,12 +32,30 @@ final class WakeWordDetector: ObservableObject {
     
     // MARK: - Configuration
     
-    @AppStorage("voice.wakeWord.enabled") private var storedEnabled = false
-    @AppStorage("voice.wakeWord.phrase") private var storedPhrase = "Hey JARVIS"
-    @AppStorage("voice.wakeWord.sensitivity") private var storedSensitivity = 0.5
-    @AppStorage("voice.wakeWord.alwaysOn") private var storedAlwaysOn = false
-    @AppStorage("voice.wakeWord.onDeviceOnly") private var storedOnDeviceOnly = true
-    @AppStorage("voice.wakeWord.model") private var storedModel = "hey_jarvis"
+    private var storedEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.wakeWord.enabled") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.wakeWord.enabled") }
+    }
+    private var storedPhrase: String {
+        get { UserDefaults.standard.string(forKey: "voice.wakeWord.phrase") ?? "Hey JARVIS" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.wakeWord.phrase") }
+    }
+    private var storedSensitivity: Double {
+        get { UserDefaults.standard.double(forKey: "voice.wakeWord.sensitivity") == 0 ? 0.5 : UserDefaults.standard.double(forKey: "voice.wakeWord.sensitivity") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.wakeWord.sensitivity") }
+    }
+    private var storedAlwaysOn: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.wakeWord.alwaysOn") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.wakeWord.alwaysOn") }
+    }
+    private var storedOnDeviceOnly: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.wakeWord.onDeviceOnly") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.wakeWord.onDeviceOnly") }
+    }
+    private var storedModel: String {
+        get { UserDefaults.standard.string(forKey: "voice.wakeWord.model") ?? "hey_jarvis" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.wakeWord.model") }
+    }
     
     // MARK: - Types
     

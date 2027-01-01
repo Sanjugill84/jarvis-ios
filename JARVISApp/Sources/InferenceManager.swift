@@ -87,12 +87,22 @@ public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
         ModelInfo(
             id: id,
             name: name,
-            description: description,
-            format: ModelFormat.gguf,
-            parameterCount: parameterCount,
+            format: ModelInfo.ModelFormat.gguf,
+            sizeMB: Double(modelSizeBytes) / (1024 * 1024),
+            isLocal: true,
+            isLoaded: true,
+            localURL: URL(fileURLWithPath: path),
+            downloadURL: nil,
             contextLength: contextLength,
-            capabilities: [],
-            isLocal: true
+            supportsVision: false,
+            supportsTools: false,
+            supportsReasoning: false,
+            quantization: quantization,
+            parameterCount: parameterCount,
+            architecture: architecture,
+            description: description,
+            hfRepo: nil,
+            sha256: nil
         )
     }
 
@@ -379,7 +389,7 @@ final class InferenceManager: ObservableObject {
         }
         try Task.checkCancellation()
 
-        let chosen = model ?? ModelManager.shared.selectedModel
+        let chosen = model ?? currentModel
         var useLocal = false
         var localModel: ModelInfo?
 
@@ -469,7 +479,7 @@ final class InferenceManager: ObservableObject {
 
             let roundResult = try await generateRound(chat: chat, sampling: sampling, continuation: continuation)
             let raw = roundResult.raw
-            let (calls, cleanText) = ToolCallManager.shared.parseToolCalls(from: raw)
+            let (calls, cleanText) = ToolCallManager.shared.parseToolCallsForInference(from: raw)
             let remainder = Self.remainderText(clean: cleanText, emitted: roundResult.emitted)
             if !remainder.isEmpty {
                 continuation.yield(.delta(remainder))
@@ -486,7 +496,7 @@ final class InferenceManager: ObservableObject {
             for call in calls {
                 continuation.yield(.toolStarted(call))
             }
-            let results = await ToolCallManager.shared.executeToolCalls(calls)
+            let results = await ToolCallManager.shared.executeToolCallsForInference(calls)
             try Task.checkCancellation()
             for result in results {
                 continuation.yield(.toolFinished(result))
@@ -589,8 +599,9 @@ final class InferenceManager: ObservableObject {
         if let model, !model.isLocal {
             remoteModel = model
         } else {
-            remoteModel = ModelManager.shared.remoteModels.first { $0.id == ModelManager.remoteVMId }
+            let rm = ModelManager.shared.remoteModels.first { $0.id == ModelManager.remoteVMId }
                 ?? ModelManager.shared.remoteModels.first
+            remoteModel = rm?.toModelInfo()
         }
         guard let remoteModel else {
             throw InferenceError.noModelSelected

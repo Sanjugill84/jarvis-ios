@@ -31,18 +31,54 @@ final class WhisperSTT: ObservableObject {
     
     // MARK: - Configuration
     
-    @AppStorage("voice.stt.model") private var storedModel = "base"
-    @AppStorage("voice.stt.language") private var storedLanguage = "auto"
-    @AppStorage("voice.stt.vadSensitivity") private var storedVadSensitivity = "medium"
-    @AppStorage("voice.stt.vadThreshold") private var storedVadThreshold = 0.5
-    @AppStorage("voice.stt.minSpeechDuration") private var storedMinSpeechDuration = 250.0
-    @AppStorage("voice.stt.maxSpeechDuration") private var storedMaxSpeechDuration = 30.0
-    @AppStorage("voice.stt.silenceDuration") private var storedSilenceDuration = 1.0
-    @AppStorage("voice.stt.enablePunctuation") private var storedEnablePunctuation = true
-    @AppStorage("voice.stt.enableCapitalization") private var storedEnableCapitalization = true
-    @AppStorage("voice.stt.enableDiarization") private var storedEnableDiarization = false
-    @AppStorage("voice.stt.streamingPartial") private var storedStreamingPartial = true
-    @AppStorage("voice.stt.useGPU") private var storedUseGPU = true
+    private var storedModel: String {
+        get { UserDefaults.standard.string(forKey: "voice.stt.model") ?? "base" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.model") }
+    }
+    private var storedLanguage: String {
+        get { UserDefaults.standard.string(forKey: "voice.stt.language") ?? "auto" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.language") }
+    }
+    private var storedVadSensitivity: String {
+        get { UserDefaults.standard.string(forKey: "voice.stt.vadSensitivity") ?? "medium" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.vadSensitivity") }
+    }
+    private var storedVadThreshold: Double {
+        get { UserDefaults.standard.double(forKey: "voice.stt.vadThreshold") == 0 ? 0.5 : UserDefaults.standard.double(forKey: "voice.stt.vadThreshold") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.vadThreshold") }
+    }
+    private var storedMinSpeechDuration: Double {
+        get { UserDefaults.standard.double(forKey: "voice.stt.minSpeechDuration") == 0 ? 250.0 : UserDefaults.standard.double(forKey: "voice.stt.minSpeechDuration") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.minSpeechDuration") }
+    }
+    private var storedMaxSpeechDuration: Double {
+        get { UserDefaults.standard.double(forKey: "voice.stt.maxSpeechDuration") == 0 ? 30.0 : UserDefaults.standard.double(forKey: "voice.stt.maxSpeechDuration") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.maxSpeechDuration") }
+    }
+    private var storedSilenceDuration: Double {
+        get { UserDefaults.standard.double(forKey: "voice.stt.silenceDuration") == 0 ? 1.0 : UserDefaults.standard.double(forKey: "voice.stt.silenceDuration") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.silenceDuration") }
+    }
+    private var storedEnablePunctuation: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.stt.enablePunctuation") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.enablePunctuation") }
+    }
+    private var storedEnableCapitalization: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.stt.enableCapitalization") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.enableCapitalization") }
+    }
+    private var storedEnableDiarization: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.stt.enableDiarization") as? Bool ?? false }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.enableDiarization") }
+    }
+    private var storedStreamingPartial: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.stt.streamingPartial") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.streamingPartial") }
+    }
+    private var storedUseGPU: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.stt.useGPU") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.stt.useGPU") }
+    }
     
     // MARK: - Types
     

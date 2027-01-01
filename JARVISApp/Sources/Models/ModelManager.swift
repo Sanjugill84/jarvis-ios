@@ -134,6 +134,12 @@ struct LocalModel: Identifiable, Codable, Hashable {
         self.format = .gguf
         self.quantization = "Unknown"
     }
+    
+    /// Full URL to the local model file
+    var localURL: URL {
+        let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        return documentsURL.appendingPathComponent("Models").appendingPathComponent(path)
+    }
 
     var formattedSize: String {
         let mb = Double(sizeBytes) / (1024 * 1024)
@@ -180,5 +186,29 @@ struct RemoteModel: Identifiable, Codable, Hashable {
     let supportsStreaming: Bool
     let supportsTools: Bool
     let maxContextLength: Int
+
+    /// Convert to ModelInfo for inference calls.
+    func toModelInfo() -> ModelInfo {
+        ModelInfo(
+            id: id,
+            name: name,
+            format: ModelInfo.ModelFormat.remote,
+            sizeMB: 0,
+            isLocal: false,
+            isLoaded: false,
+            localURL: nil,
+            downloadURL: endpoint,
+            contextLength: maxContextLength,
+            supportsVision: false,
+            supportsTools: supportsTools,
+            supportsReasoning: false,
+            quantization: nil,
+            parameterCount: nil,
+            architecture: nil,
+            description: description,
+            hfRepo: nil,
+            sha256: nil
+        )
+    }
 }
 

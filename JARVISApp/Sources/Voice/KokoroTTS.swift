@@ -29,14 +29,38 @@ final class KokoroTTS: ObservableObject {
     
     // MARK: - Configuration
     
-    @AppStorage("voice.tts.voice") private var storedVoice = "af_heart"
-    @AppStorage("voice.tts.speed") private var storedSpeed = 1.0
-    @AppStorage("voice.tts.pitch") private var storedPitch = 1.0
-    @AppStorage("voice.tts.volume") private var storedVolume = 1.0
-    @AppStorage("voice.tts.streaming") private var storedStreaming = true
-    @AppStorage("voice.tts.interruptible") private var storedInterruptible = true
-    @AppStorage("voice.tts.ssmlSupport") private var storedSSMLSupport = true
-    @AppStorage("voice.tts.autoPlay") private var storedAutoPlay = true
+    private var storedVoice: String {
+        get { UserDefaults.standard.string(forKey: "voice.tts.voice") ?? "af_heart" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.voice") }
+    }
+    private var storedSpeed: Double {
+        get { UserDefaults.standard.double(forKey: "voice.tts.speed") == 0 ? 1.0 : UserDefaults.standard.double(forKey: "voice.tts.speed") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.speed") }
+    }
+    private var storedPitch: Double {
+        get { UserDefaults.standard.double(forKey: "voice.tts.pitch") == 0 ? 1.0 : UserDefaults.standard.double(forKey: "voice.tts.pitch") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.pitch") }
+    }
+    private var storedVolume: Double {
+        get { UserDefaults.standard.double(forKey: "voice.tts.volume") == 0 ? 1.0 : UserDefaults.standard.double(forKey: "voice.tts.volume") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.volume") }
+    }
+    private var storedStreaming: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.tts.streaming") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.streaming") }
+    }
+    private var storedInterruptible: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.tts.interruptible") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.interruptible") }
+    }
+    private var storedSSMLSupport: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.tts.ssmlSupport") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.ssmlSupport") }
+    }
+    private var storedAutoPlay: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.tts.autoPlay") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.autoPlay") }
+    }
     
     // MARK: - Types
     

@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import Darwin
 #if os(iOS) || os(visionOS)
 import UIKit
 import Metal

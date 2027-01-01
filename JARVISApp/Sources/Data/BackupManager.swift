@@ -19,7 +19,8 @@ import CryptoKit
 import UIKit
 #endif
 
-// ExportFormat is defined in ExportManager
+// Use canonical ExportFormat from ExportManager
+typealias ExportFormat = ExportManager.ExportFormat
 
 // MARK: - Backup Types
 
@@ -83,8 +84,6 @@ public struct BackupScope: OptionSet, Codable, Sendable {
         self.rawValue = rawValue
     }
 }
-
-// ExportFormat is defined in ExportManager
 
 /// Backup metadata.
 public struct BackupMetadata: Codable, Sendable {

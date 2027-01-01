@@ -68,12 +68,29 @@ public final class StartResearchMissionTool: JARVISTool {
             return ToolExecutionResult(toolId: Self.toolId, success: false, error: "Not connected to JARVIS MCP server. Connect first.", startedAt: startTime, completedAt: Date(), durationMs: Date().timeIntervalSince(startTime) * 1000, capabilitiesRequired: Self.requiredCapabilities, permissionsGranted: [:])
         }
 
-        let result = await mcpClient.callTool("start_research_mission", arguments: [
-            "topic": AnyCodable(topic),
-            "priority": AnyCodable(priority),
-            "maxAgents": AnyCodable(maxAgents),
-            "context": AnyCodable(context)
-        ])
+        // Convert AnyCodable values to Any for MCPClient
+        let arguments: [String: Any] = [
+            "topic": topic,
+            "priority": priority,
+            "maxAgents": maxAgents,
+            "context": context.mapValues { $0.value }
+        ]
+        
+        let result: MCPToolResult
+        do {
+            result = try await mcpClient.callTool("start_research_mission", arguments: arguments)
+        } catch {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "MCP call failed: \(error.localizedDescription)",
+                startedAt: startTime,
+                completedAt: Date(),
+                durationMs: Date().timeIntervalSince(startTime) * 1000,
+                capabilitiesRequired: Self.requiredCapabilities,
+                permissionsGranted: [:]
+            )
+        }
 
         let output: ToolOutput
         if result.success, let outputStr = result.output {

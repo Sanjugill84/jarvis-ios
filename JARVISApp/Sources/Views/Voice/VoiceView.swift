@@ -383,12 +383,12 @@ struct VoiceView: View {
         // Switch to chat tab and send message
         // This would typically be done via a coordinator or app state
         if var conversation = appState.activeConversation {
-            let message = Message(text: text, isUser: true)
+            let message = JARVISIdentity.Message(text: text, isUser: true)
             appState.memoryManager.addMessage(message, to: conversation)
         } else {
             appState.startNewConversation()
             if let conversation = appState.activeConversation {
-                let message = Message(text: text, isUser: true)
+                let message = JARVISIdentity.Message(text: text, isUser: true)
                 appState.memoryManager.addMessage(message, to: conversation)
             }
         }

@@ -121,7 +121,7 @@ struct JARVISControlWidget: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind) {
             ControlWidgetButton(
-                action: JARVISStartVoiceControlAction(),
+                action: JARVISStartVoiceIntent(),
                 label: {
                     Label("JARVIS", systemImage: "waveform")
                 }
@@ -133,13 +133,14 @@ struct JARVISControlWidget: ControlWidget {
 }
 
 @available(iOS 18.0, *)
-struct JARVISStartVoiceControlAction: ControlAction {
+struct JARVISStartVoiceIntent: AppIntent, ControlActionIntent {
     static var title: LocalizedStringResource = "Start Voice Session"
+    static var description: IntentDescription = "Start a voice interaction session with JARVIS"
     
     func perform() async throws -> some IntentResult {
-        // Trigger voice session via AppState or VoiceManager
+        // Trigger voice session via VoiceManager
         await MainActor.run {
-            VoiceManager.shared.startSession()
+            VoiceManager.shared.startListening { _ in }
         }
         return .result()
     }

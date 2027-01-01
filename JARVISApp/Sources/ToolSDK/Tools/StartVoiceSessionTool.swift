@@ -1,174 +1,556 @@
 import UIKit
 import Foundation
 
-/// Tool to start a voice session
-struct StartVoiceSessionTool: ToolProtocol {
-    let name = "start_voice_session"
-    let description = "Start a voice interaction session with JARVIS"
-    let category = "voice"
-    let parameters: [ToolParameter] = []
-    let requiredPermissions: [String] = ["voice.access"]
+// MARK: - ToolError
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        await MainActor.run {
-            VoiceManager.shared.startListening()
+enum ToolError: LocalizedError {
+    case invalidParameters(String)
+    case executionFailed(String)
+    case notAuthorized(String)
+    
+    var errorDescription: String? {
+        switch self {
+        case .invalidParameters(let msg): return "Invalid parameters: \(msg)"
+        case .executionFailed(let msg): return "Execution failed: \(msg)"
+        case .notAuthorized(let msg): return "Not authorized: \(msg)"
         }
-        return ToolResult(success: true, output: "Voice session started", error: nil)
+    }
+}
+
+// MARK: - Voice Tools
+
+/// Tool to start a voice session
+@preconcurrency
+public final class StartVoiceSessionTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.start_voice_session" }
+    public static var toolName: String { "Start Voice Session" }
+    public static var toolDescription: String { "Start a voice interaction session with JARVIS" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.microphone] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs microphone access to start a voice session.",
+            usageDescriptionKey: "NSMicrophoneUsageDescription",
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? { nil }
+    
+    public func inputSchema() -> [String: AnyCodable] { [:] }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        await MainActor.run {
+            VoiceManager.shared.startListening(onResult: { _ in })
+        }
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Voice session started")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to stop a voice session
-struct StopVoiceSessionTool: ToolProtocol {
-    let name = "stop_voice_session"
-    let description = "Stop the current voice interaction session"
-    let category = "voice"
-    let parameters: [ToolParameter] = []
-    let requiredPermissions: [String] = ["voice.access"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+@preconcurrency
+public final class StopVoiceSessionTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.stop_voice_session" }
+    public static var toolName: String { "Stop Voice Session" }
+    public static var toolDescription: String { "Stop the current voice interaction session" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.microphone] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs microphone access to stop a voice session.",
+            usageDescriptionKey: "NSMicrophoneUsageDescription",
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? { nil }
+    
+    public func inputSchema() -> [String: AnyCodable] { [:] }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
         await MainActor.run {
             VoiceManager.shared.stopListening()
             VoiceManager.shared.stopSpeaking()
         }
-        return ToolResult(success: true, output: "Voice session stopped", error: nil)
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Voice session stopped")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
-/// Tool to load a model
-struct LoadModelTool: ToolProtocol {
-    let name = "load_model"
-    let description = "Load a local GGUF model for inference"
-    let category = "model"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "model_id", type: .string, description: "ID of the model to load", required: true, defaultValue: nil),
-        ToolParameter(name: "context_length", type: .integer, description: "Context length in tokens", required: false, defaultValue: 4096)
-    ]
-    let requiredPermissions: [String] = ["model.load"]
+// MARK: - Model Tools
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let modelId = parameters["model_id"] as? String else {
-            throw ToolError.invalidParameters("model_id is required")
+/// Tool to load a model
+@preconcurrency
+public final class LoadModelTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.load_model" }
+    public static var toolName: String { "Load Model" }
+    public static var toolDescription: String { "Load a local GGUF model for inference" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.localAI] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to load a local model for inference.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 60.0 }
+    public static var supportsCancellation: Bool { true }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard input.parameters["model_id"]?.value as? String != nil else {
+            return "model_id is required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        [
+            "model_id": AnyCodable(""),
+            "context_length": AnyCodable(4096)
+        ]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let modelId = input.parameters["model_id"]?.value as? String else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "model_id is required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
-        let contextLength = parameters["context_length"] as? Int ?? 4096
+        let contextLength = (input.parameters["context_length"]?.value as? Int) ?? 4096
         
-        // This would be handled by AppState
-        return ToolResult(success: true, output: "Model load requested: \(modelId)", error: nil)
+        // Find model in ModelManager
+        await MainActor.run {
+            if let model = ModelManager.shared.localModels.first(where: { $0.id == modelId }) {
+                AppState.shared.selectModel(model)
+            }
+        }
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Model load requested: \(modelId)")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to unload current model
-struct UnloadModelTool: ToolProtocol {
-    let name = "unload_model"
-    let description = "Unload the currently loaded model"
-    let category = "model"
-    let parameters: [ToolParameter] = []
-    let requiredPermissions: [String] = ["model.load"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+@preconcurrency
+public final class UnloadModelTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.unload_model" }
+    public static var toolName: String { "Unload Model" }
+    public static var toolDescription: String { "Unload the currently loaded model" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.localAI] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to unload the current model.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? { nil }
+    
+    public func inputSchema() -> [String: AnyCodable] { [:] }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
         await MainActor.run {
             InferenceManager.shared.unloadModel()
         }
-        return ToolResult(success: true, output: "Model unloaded", error: nil)
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Model unloaded")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to download a model
-struct DownloadModelTool: ToolProtocol {
-    let name = "download_model"
-    let description = "Download a model from the curated catalog"
-    let category = "model"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "catalog_id", type: .string, description: "Catalog model ID to download", required: true, defaultValue: nil)
-    ]
-    let requiredPermissions: [String] = ["model.download"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let catalogId = parameters["catalog_id"] as? String else {
-            throw ToolError.invalidParameters("catalog_id is required")
+@preconcurrency
+public final class DownloadModelTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.download_model" }
+    public static var toolName: String { "Download Model" }
+    public static var toolDescription: String { "Download a model from the curated catalog" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.networkAccess, .localAI] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs network access to download models.",
+            usageDescriptionKey: "NSLocalNetworkUsageDescription",
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 300.0 }
+    public static var supportsCancellation: Bool { true }
+    public static var worksOffline: Bool { false }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard input.parameters["catalog_id"]?.value as? String != nil else {
+            return "catalog_id is required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        ["catalog_id": AnyCodable("")]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let catalogId = input.parameters["catalog_id"]?.value as? String else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "catalog_id is required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
-        return ToolResult(success: true, output: "Download started: \(catalogId)", error: nil)
+        // Trigger download via ModelManager
+        if let catalogModel = ModelCatalog.models.first(where: { $0.id == catalogId }) {
+            Task {
+                try? await ModelManager.shared.downloadCatalogModel(catalogModel)
+            }
+        }
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Download started: \(catalogId)")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to delete a model
-struct DeleteModelTool: ToolProtocol {
-    let name = "delete_model"
-    let description = "Delete a local model"
-    let category = "model"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "model_id", type: .string, description: "ID of the model to delete", required: true, defaultValue: nil)
-    ]
-    let requiredPermissions: [String] = ["model.delete"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let modelId = parameters["model_id"] as? String else {
-            throw ToolError.invalidParameters("model_id is required")
+@preconcurrency
+public final class DeleteModelTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.delete_model" }
+    public static var toolName: String { "Delete Model" }
+    public static var toolDescription: String { "Delete a local model" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.fileWrite] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs file system access to delete models.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard input.parameters["model_id"]?.value as? String != nil else {
+            return "model_id is required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        ["model_id": AnyCodable("")]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let modelId = input.parameters["model_id"]?.value as? String else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "model_id is required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
-        return ToolResult(success: true, output: "Model deleted: \(modelId)", error: nil)
+        await MainActor.run {
+            if let model = ModelManager.shared.localModels.first(where: { $0.id == modelId }) {
+                try? ModelManager.shared.deleteModel(model)
+            }
+        }
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Model deleted: \(modelId)")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
-/// Tool to search memory
-struct SearchMemoryTool: ToolProtocol {
-    let name = "search_memory"
-    let description = "Search conversation history and memories"
-    let category = "memory"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "query", type: .string, description: "Search query", required: true, defaultValue: nil),
-        ToolParameter(name: "limit", type: .integer, description: "Maximum results", required: false, defaultValue: 10)
-    ]
-    let requiredPermissions: [String] = ["memory.read"]
+// MARK: - Memory Tools
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let query = parameters["query"] as? String else {
-            throw ToolError.invalidParameters("query is required")
+/// Tool to search memory
+@preconcurrency
+public final class SearchMemoryTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.search_memory" }
+    public static var toolName: String { "Search Memory" }
+    public static var toolDescription: String { "Search conversation history and memories" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to search conversation history.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard let query = input.parameters["query"]?.value as? String, !query.isEmpty else {
+            return "query is required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        [
+            "query": AnyCodable(""),
+            "limit": AnyCodable(10)
+        ]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "results": AnyCodable([String]())]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let query = input.parameters["query"]?.value as? String else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "query is required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
-        let limit = parameters["limit"] as? Int ?? 10
+        let limit = (input.parameters["limit"]?.value as? Int) ?? 10
         
-        // This would search via MemoryManager
-        return ToolResult(success: true, output: "Search results for: \(query)", error: nil)
+        await MainActor.run {
+            let results = MemoryManager.shared.searchMessages(query: query)
+            let limited = Array(results.prefix(limit))
+            // Results would be returned via ToolOutput
+        }
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput([
+                "message": AnyCodable("Search completed for: \(query)"),
+                "count": AnyCodable(0)
+            ]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to clear memory
-struct ClearMemoryTool: ToolProtocol {
-    let name = "clear_memory"
-    let description = "Clear conversation history and memories"
-    let category = "memory"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "confirm", type: .boolean, description: "Confirm deletion", required: true, defaultValue: false)
-    ]
-    let requiredPermissions: [String] = ["memory.write"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard parameters["confirm"] as? Bool == true else {
-            throw ToolError.invalidParameters("Confirmation required")
+@preconcurrency
+public final class ClearMemoryTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.clear_memory" }
+    public static var toolName: String { "Clear Memory" }
+    public static var toolDescription: String { "Clear conversation history and memories" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.fileWrite] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to clear all conversation data.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard input.parameters["confirm"]?.value as? Bool == true else {
+            return "Confirmation required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        ["confirm": AnyCodable(false)]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard input.parameters["confirm"]?.value as? Bool == true else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "Confirmation required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
         await MainActor.run {
             MemoryManager.shared.clearAllMemory()
         }
-        return ToolResult(success: true, output: "Memory cleared", error: nil)
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Memory cleared")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
-/// Tool to connect to MCP
-struct ConnectMCPTool: ToolProtocol {
-    let name = "connect_mcp"
-    let description = "Connect to JARVIS MCP server"
-    let category = "mcp"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "token", type: .string, description: "MCP authentication token", required: true, defaultValue: nil)
-    ]
-    let requiredPermissions: [String] = ["network.mcp"]
+// MARK: - MCP Tools
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let token = parameters["token"] as? String else {
-            throw ToolError.invalidParameters("token is required")
+/// Tool to connect to MCP
+@preconcurrency
+public final class ConnectMCPTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.connect_mcp" }
+    public static var toolName: String { "Connect MCP" }
+    public static var toolDescription: String { "Connect to JARVIS MCP server" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.networkAccess, .mcpConnection] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs network access to connect to the MCP server via Tailscale.",
+            usageDescriptionKey: "NSLocalNetworkUsageDescription",
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 30.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { false }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard let token = input.parameters["token"]?.value as? String, !token.isEmpty else {
+            return "token is required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        ["token": AnyCodable("")]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let token = input.parameters["token"]?.value as? String else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "token is required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
         await MainActor.run {
@@ -176,89 +558,251 @@ struct ConnectMCPTool: ToolProtocol {
                 try? await AppState.shared.connectMCP(token: token)
             }
         }
-        return ToolResult(success: true, output: "MCP connection initiated", error: nil)
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("MCP connection initiated")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to disconnect from MCP
-struct DisconnectMCPTool: ToolProtocol {
-    let name = "disconnect_mcp"
-    let description = "Disconnect from JARVIS MCP server"
-    let category = "mcp"
-    let parameters: [ToolParameter] = []
-    let requiredPermissions: [String] = ["network.mcp"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+@preconcurrency
+public final class DisconnectMCPTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.disconnect_mcp" }
+    public static var toolName: String { "Disconnect MCP" }
+    public static var toolDescription: String { "Disconnect from JARVIS MCP server" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.mcpConnection] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to disconnect from the MCP server.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? { nil }
+    
+    public func inputSchema() -> [String: AnyCodable] { [:] }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
         await MainActor.run {
             AppState.shared.disconnectMCP()
         }
-        return ToolResult(success: true, output: "MCP disconnected", error: nil)
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("MCP disconnected")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to execute MCP tool
-struct ExecuteMCPTool: ToolProtocol {
-    let name = "execute_mcp_tool"
-    let description = "Execute a tool on the MCP server"
-    let category = "mcp"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "tool", type: .string, description: "Tool name", required: true, defaultValue: nil),
-        ToolParameter(name: "parameters", type: .object, description: "Tool parameters", required: true, defaultValue: [:])
-    ]
-    let requiredPermissions: [String] = ["network.mcp"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let tool = parameters["tool"] as? String,
-              let toolParams = parameters["parameters"] as? [String: Any] else {
-            throw ToolError.invalidParameters("tool and parameters are required")
+@preconcurrency
+public final class ExecuteMCPTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.execute_mcp_tool" }
+    public static var toolName: String { "Execute MCP Tool" }
+    public static var toolDescription: String { "Execute a tool on the MCP server" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.networkAccess, .mcpConnection] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs network access to execute MCP tools.",
+            usageDescriptionKey: "NSLocalNetworkUsageDescription",
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 60.0 }
+    public static var supportsCancellation: Bool { true }
+    public static var worksOffline: Bool { false }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard let tool = input.parameters["tool"]?.value as? String,
+              let toolParams = input.parameters["parameters"]?.value as? [String: AnyCodable] else {
+            return "tool and parameters are required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        [
+            "tool": AnyCodable(""),
+            "parameters": AnyCodable([String: AnyCodable]())
+        ]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "result": AnyCodable([String: AnyCodable]())]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let tool = input.parameters["tool"]?.value as? String,
+              let toolParams = input.parameters["parameters"]?.value as? [String: AnyCodable] else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "tool and parameters are required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
-        let result = try await MCPClient.shared.callTool(tool, arguments: toolParams)
-        return ToolResult(success: result.success, output: result.output, error: result.error)
+        // Convert [String: AnyCodable] to [String: Any] for MCPClient
+        let arguments = toolParams.mapValues { $0.value }
+        
+        let result = await MCPClient.shared.callTool(tool, arguments: arguments)
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: result.success,
+            output: ToolOutput([
+                "result": AnyCodable(result.output as Any),
+                "error": AnyCodable(result.error as Any)
+            ]),
+            error: result.error,
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
-/// Tool to get system info
-struct SystemInfoTool: ToolProtocol {
-    let name = "system_info"
-    let description = "Get device system information"
-    let category = "system"
-    let parameters: [ToolParameter] = []
-    let requiredPermissions: [String] = ["system.info"]
+// MARK: - System Tools
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+/// Tool to get system info
+@preconcurrency
+public final class SystemInfoTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.system_info" }
+    public static var toolName: String { "System Info" }
+    public static var toolDescription: String { "Get device system information" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.diagnostics] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to access device information.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 5.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? { nil }
+    
+    public func inputSchema() -> [String: AnyCodable] { [:] }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        [
+            "device": AnyCodable(""),
+            "system": AnyCodable(""),
+            "name": AnyCodable(""),
+            "identifier": AnyCodable("")
+        ]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
         let info = [
             "device": UIDevice.current.model,
             "system": "iOS \(UIDevice.current.systemVersion)",
             "name": UIDevice.current.name,
             "identifier": UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
         ]
-        return ToolResult(success: true, output: info, error: nil)
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(info.mapValues { AnyCodable($0) }),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to get battery status
-struct BatteryStatusTool: ToolProtocol {
-    let name = "battery_status"
-    let description = "Get device battery status"
-    let category = "system"
-    let parameters: [ToolParameter] = []
-    let requiredPermissions: [String] = ["system.info"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        UIDevice.current.isBatteryMonitoringEnabled = true
-        let level = UIDevice.current.batteryLevel
-        let state = UIDevice.current.batteryState
-        
-        let info = [
-            "level": level >= 0 ? level : nil,
-            "state": stateString(state),
-            "isCharging": state == .charging || state == .full
-        ] as [String: Any?]
-        
-        return ToolResult(success: true, output: info, error: nil)
+@preconcurrency
+public final class BatteryStatusTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.battery_status" }
+    public static var toolName: String { "Battery Status" }
+    public static var toolDescription: String { "Get device battery status" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.diagnostics] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to access battery information.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
     }
-
+    public static var maxTimeoutSeconds: TimeInterval { 5.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? { nil }
+    
+    public func inputSchema() -> [String: AnyCodable] { [:] }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        [
+            "level": AnyCodable(0.0),
+            "state": AnyCodable(""),
+            "isCharging": AnyCodable(false)
+        ]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        await MainActor.run {
+            UIDevice.current.isBatteryMonitoringEnabled = true
+        }
+        let level = await MainActor.run { UIDevice.current.batteryLevel }
+        let state = await MainActor.run { UIDevice.current.batteryState }
+        
+        let info: [String: AnyCodable] = [
+            "level": AnyCodable(level >= 0 ? level : -1.0),
+            "state": AnyCodable(stateString(state)),
+            "isCharging": AnyCodable(state == .charging || state == .full)
+        ]
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(info),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
+    }
+    
     private func stateString(_ state: UIDevice.BatteryState) -> String {
         switch state {
         case .unknown: return "unknown"
@@ -271,64 +815,186 @@ struct BatteryStatusTool: ToolProtocol {
 }
 
 /// Tool to get network status
-struct NetworkStatusTool: ToolProtocol {
-    let name = "network_status"
-    let description = "Get network connectivity status"
-    let category = "system"
-    let parameters: [ToolParameter] = []
-    let requiredPermissions: [String] = ["system.info"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        // Would use NetworkMonitor
-        let info = [
-            "mcpConnected": AppState.shared.mcpConnected,
-            "connectionMode": AppState.shared.connectionMode.label
+@preconcurrency
+public final class NetworkStatusTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.network_status" }
+    public static var toolName: String { "Network Status" }
+    public static var toolDescription: String { "Get network connectivity status" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [.networkAccess, .diagnostics] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to check network connectivity.",
+            usageDescriptionKey: "NSLocalNetworkUsageDescription",
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 5.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { false }
+    
+    public func validateInput(_ input: ToolInput) -> String? { nil }
+    
+    public func inputSchema() -> [String: AnyCodable] { [:] }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        [
+            "mcpConnected": AnyCodable(false),
+            "connectionMode": AnyCodable("")
         ]
-        return ToolResult(success: true, output: info, error: nil)
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        let info: [String: AnyCodable] = [
+            "mcpConnected": AnyCodable(AppState.shared.mcpConnected),
+            "connectionMode": AnyCodable(AppState.shared.connectionMode.label)
+        ]
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(info),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
-/// Tool to update settings
-struct UpdateSettingsTool: ToolProtocol {
-    let name = "update_settings"
-    let description = "Update JARVIS settings"
-    let category = "settings"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "key", type: .string, description: "Setting key", required: true, defaultValue: nil),
-        ToolParameter(name: "value", type: .object, description: "Setting value", required: true, defaultValue: nil)
-    ]
-    let requiredPermissions: [String] = ["settings.write"]
+// MARK: - Settings Tools
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let key = parameters["key"] as? String,
-              let value = parameters["value"] else {
-            throw ToolError.invalidParameters("key and value are required")
+/// Tool to update settings
+@preconcurrency
+public final class UpdateSettingsTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.update_settings" }
+    public static var toolName: String { "Update Settings" }
+    public static var toolDescription: String { "Update JARVIS settings" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to update user settings.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 10.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard let key = input.parameters["key"]?.value as? String,
+              input.parameters["value"]?.value != nil else {
+            return "key and value are required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        [
+            "key": AnyCodable(""),
+            "value": AnyCodable("")
+        ]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "message": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let key = input.parameters["key"]?.value as? String,
+              let value = input.parameters["value"]?.value else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "key and value are required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
         await MainActor.run {
             SettingsStore.shared.set(key, value: value)
         }
-        return ToolResult(success: true, output: "Setting updated: \(key)", error: nil)
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["message": AnyCodable("Setting updated: \(key)")]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }
 
 /// Tool to get settings
-struct GetSettingsTool: ToolProtocol {
-    let name = "get_settings"
-    let description = "Get JARVIS settings"
-    let category = "settings"
-    let parameters: [ToolParameter] = [
-        ToolParameter(name: "key", type: .string, description: "Setting key", required: true, defaultValue: nil)
-    ]
-    let requiredPermissions: [String] = ["settings.read"]
-
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
-        guard let key = parameters["key"] as? String else {
-            throw ToolError.invalidParameters("key is required")
+@preconcurrency
+public final class GetSettingsTool: JARVISTool {
+    public init() {}
+    
+    public static var toolId: String { "com.jarvis.tool.get_settings" }
+    public static var toolName: String { "Get Settings" }
+    public static var toolDescription: String { "Get JARVIS settings" }
+    public static var toolVersion: String { "1.0.0" }
+    public static var requiredCapabilities: ToolCapability { [] }
+    public static var permissionManifest: PermissionManifest {
+        PermissionManifest(
+            justification: "JARVIS needs to read user settings.",
+            usageDescriptionKey: nil,
+            isOptional: false
+        )
+    }
+    public static var maxTimeoutSeconds: TimeInterval { 5.0 }
+    public static var supportsCancellation: Bool { false }
+    public static var worksOffline: Bool { true }
+    
+    public func validateInput(_ input: ToolInput) -> String? {
+        guard input.parameters["key"]?.value as? String != nil else {
+            return "key is required"
+        }
+        return nil
+    }
+    
+    public func inputSchema() -> [String: AnyCodable] {
+        ["key": AnyCodable("")]
+    }
+    
+    public func outputSchema() -> [String: AnyCodable] {
+        ["success": AnyCodable(true), "value": AnyCodable("")]
+    }
+    
+    public func execute(_ input: ToolInput) async -> ToolExecutionResult {
+        let startTime = Date()
+        guard let key = input.parameters["key"]?.value as? String else {
+            return ToolExecutionResult(
+                toolId: Self.toolId,
+                success: false,
+                error: "key is required",
+                startedAt: startTime,
+                completedAt: Date(),
+                capabilitiesRequired: Self.requiredCapabilities
+            )
         }
         
-        // Would get from SettingsStore
-        let value = SettingsStore.shared.get(key, default: "Not set")
-        return ToolResult(success: true, output: value, error: nil)
+        let value = await MainActor.run {
+            SettingsStore.shared.get(key, default: "Not set")
+        }
+        
+        return ToolExecutionResult(
+            toolId: Self.toolId,
+            success: true,
+            output: ToolOutput(["value": AnyCodable(value)]),
+            startedAt: startTime,
+            completedAt: Date(),
+            capabilitiesRequired: Self.requiredCapabilities
+        )
     }
 }

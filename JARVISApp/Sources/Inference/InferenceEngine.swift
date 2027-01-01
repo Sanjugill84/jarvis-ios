@@ -522,10 +522,14 @@ public final class InferenceEngine: ObservableObject {
 
     private func loadFoundationModels(_ model: ModelInfo, config: ModelLoadConfig) async throws -> LoadedModelSummary {
         if foundationModelsEngine == nil {
-            foundationModelsEngine = FoundationModelsEngine()
+            foundationModelsEngine = FoundationModelsEngine.shared
         }
-        let summary = try await foundationModelsEngine!.load(model: model, config: config)
-        return summary
+        if #available(iOS 26.0, *) {
+            let summary = try await foundationModelsEngine!.load(model: model, config: config)
+            return summary
+        } else {
+            throw InferenceEngineError.backendUnavailable(.foundationModels, reason: "Foundation Models requires iOS 26.0+")
+        }
     }
 
     private func loadRemote(_ model: ModelInfo, config: ModelLoadConfig) async throws -> LoadedModelSummary {
@@ -555,11 +559,11 @@ public final class InferenceEngine: ObservableObject {
         do {
             switch backend {
             case .llamaMetal:
-                try await runLlamaMetal(request, continuation: continuation)
+                try await runLlamaMetal(request: request, continuation: continuation)
             case .foundationModels:
-                try await runFoundationModels(request, continuation: continuation)
+                try await runFoundationModels(request: request, continuation: continuation)
             case .remote:
-                try await runRemote(request, continuation: continuation)
+                try await runRemote(request: request, continuation: continuation)
             }
         } catch {
             // Try fallback on error if in automatic mode
@@ -596,7 +600,7 @@ public final class InferenceEngine: ObservableObject {
     // MARK: - Backend Implementations
 
     private func runLlamaMetal(
-        _ request: InferenceRequest,
+        request: InferenceRequest,
         continuation: AsyncThrowingStream<InferenceEvent, Error>.Continuation
     ) async throws {
         let messages = request.messages
@@ -693,7 +697,7 @@ public final class InferenceEngine: ObservableObject {
     }
 
     private func runFoundationModels(
-        _ request: InferenceRequest,
+        request: InferenceRequest,
         continuation: AsyncThrowingStream<InferenceEvent, Error>.Continuation
     ) async throws {
         guard let engine = foundationModelsEngine else {
@@ -709,7 +713,7 @@ public final class InferenceEngine: ObservableObject {
     }
 
     private func runRemote(
-        _ request: InferenceRequest,
+        request: InferenceRequest,
         continuation: AsyncThrowingStream<InferenceEvent, Error>.Continuation
     ) async throws {
         let stream = remoteClient.streamEvents(for: request)
@@ -1050,8 +1054,3 @@ struct StreamingToolFilter {
     }
 }
 
-/// Tool result from InferenceEvents
-typealias ToolResult = InferenceEvents.ToolResult
-
-/// Tool call from InferenceEvents
-typealias ToolCall = InferenceEvents.ToolCall

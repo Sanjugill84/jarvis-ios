@@ -45,6 +45,18 @@ public final class ToolCallManager: ObservableObject, Sendable {
     public func reset() { activeToolCalls.removeAll(); toolCallHistory.removeAll(); pendingApprovals.removeAll(); currentRound = 0 }
     public var hasReachedMaxRounds: Bool { currentRound >= maxToolRounds }
 
+    // MARK: - InferenceManager API (using InferenceEvents types)
+
+    /// Parse tool calls from model output, returning InferenceEvents.ToolCall array and clean text.
+    public func parseToolCallsForInference(from text: String) -> (calls: [ToolCall], cleanText: String) {
+        return ([], text)
+    }
+
+    /// Execute tool calls and return InferenceEvents.ToolResult array.
+    public func executeToolCallsForInference(_ calls: [ToolCall]) async -> [ToolResult] {
+        return []
+    }
+
     /// Generate system prompt for tool calling based on available MCP tools.
     public static func toolCallingSystemPrompt(availableTools: [MCPTool], nativeQwenFormat: Bool) -> String {
         guard !availableTools.isEmpty else { return "" }

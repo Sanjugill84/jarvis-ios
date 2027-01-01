@@ -617,7 +617,7 @@ struct PremiumChatView: View {
                             isUser: false,
                             modelUsed: model?.id,
                             latencyMs: appState.inferenceManager.inferenceLatencyMs,
-                            role: .assistant
+                            role: MessageRole.assistant
                         )
                         appState.memoryManager.addMessage(assistantMsg, to: conv)
                     }
@@ -938,7 +938,8 @@ struct StreamingMarkdownView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             let parts = parseStreamingMarkdown(text)
-            ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+            ForEach(parts.indices, id: \.self) { index in
+                let part = parts[index]
                 switch part {
                 case .text(let str):
                     Text(str)
@@ -1095,9 +1096,11 @@ struct TableView: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: true) {
             VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
+                ForEach(rows.indices, id: \.self) { rowIndex in
+                    let row = rows[rowIndex]
                     HStack(spacing: 0) {
-                        ForEach(Array(row.enumerated()), id: \.offset) { colIndex, cell in
+                        ForEach(row.indices, id: \.self) { colIndex in
+                            let cell = row[colIndex]
                             Text(cell)
                                 .font(JARVISFont.caption2)
                                 .foregroundColor(rowIndex == 0 ? Color.jarvisTextPrimary : Color.jarvisTextSecondary)
@@ -1692,7 +1695,8 @@ struct AttachedMediaPreview: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Array(images.enumerated()), id: \.element.id) { index, attached in
+                ForEach(images.indices, id: \.self) { index in
+                    let attached = images[index]
                     ZStack(alignment: .topTrailing) {
                         if let thumbnail = attached.thumbnail {
                             Image(uiImage: thumbnail)
@@ -1714,7 +1718,8 @@ struct AttachedMediaPreview: View {
                     }
                 }
 
-                ForEach(Array(documents.enumerated()), id: \.element.id) { index, doc in
+                ForEach(documents.indices, id: \.self) { index in
+                    let doc = documents[index]
                     ZStack(alignment: .topTrailing) {
                         VStack(spacing: 4) {
                             Image(systemName: documentIcon(for: doc.filename))
@@ -1887,7 +1892,7 @@ struct CodeBlockView: View {
                 HStack(alignment: .top, spacing: 0) {
                     // Line numbers
                     VStack(alignment: .trailing, spacing: 0) {
-                        ForEach(Array(codeLines.enumerated()), id: \.offset) { index, _ in
+                        ForEach(codeLines.indices, id: \.self) { index in
                             Text("\(index + 1)")
                                 .font(.system(size: 12, design: .monospaced))
                                 .foregroundColor(Color.jarvisTextTertiary)

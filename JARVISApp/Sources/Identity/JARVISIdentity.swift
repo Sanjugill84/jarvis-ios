@@ -220,6 +220,10 @@ public struct Message: Codable, Identifiable, Sendable, Hashable {
     public let latencyMs: Double?
     public let role: MessageRole
 
+    private enum CodingKeys: String, CodingKey {
+        case id, text, isUser, timestamp, modelUsed, tokensIn, tokensOut, latencyMs, role
+    }
+
     public init(
         text: String,
         isUser: Bool,
@@ -238,6 +242,55 @@ public struct Message: Codable, Identifiable, Sendable, Hashable {
         self.tokensOut = tokensOut
         self.latencyMs = latencyMs
         self.role = role
+    }
+
+    /// Internal initializer for decoding - preserves original ID and timestamp.
+    init(
+        id: UUID,
+        text: String,
+        isUser: Bool,
+        timestamp: Date,
+        modelUsed: String?,
+        tokensIn: Int?,
+        tokensOut: Int?,
+        latencyMs: Double?,
+        role: MessageRole
+    ) {
+        self.id = id
+        self.text = text
+        self.isUser = isUser
+        self.timestamp = timestamp
+        self.modelUsed = modelUsed
+        self.tokensIn = tokensIn
+        self.tokensOut = tokensOut
+        self.latencyMs = latencyMs
+        self.role = role
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.text = try container.decode(String.self, forKey: .text)
+        self.isUser = try container.decode(Bool.self, forKey: .isUser)
+        self.timestamp = try container.decode(Date.self, forKey: .timestamp)
+        self.modelUsed = try container.decodeIfPresent(String.self, forKey: .modelUsed)
+        self.tokensIn = try container.decodeIfPresent(Int.self, forKey: .tokensIn)
+        self.tokensOut = try container.decodeIfPresent(Int.self, forKey: .tokensOut)
+        self.latencyMs = try container.decodeIfPresent(Double.self, forKey: .latencyMs)
+        self.role = try container.decode(MessageRole.self, forKey: .role)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(text, forKey: .text)
+        try container.encode(isUser, forKey: .isUser)
+        try container.encode(timestamp, forKey: .timestamp)
+        try container.encodeIfPresent(modelUsed, forKey: .modelUsed)
+        try container.encodeIfPresent(tokensIn, forKey: .tokensIn)
+        try container.encodeIfPresent(tokensOut, forKey: .tokensOut)
+        try container.encodeIfPresent(latencyMs, forKey: .latencyMs)
+        try container.encode(role, forKey: .role)
     }
 
     /// Creates a system message with the JARVIS identity prompt.

@@ -30,11 +30,26 @@ final class PhononTTS: ObservableObject {
     
     // MARK: - Configuration
     
-    @AppStorage("voice.tts.phonon.voice") private var storedVoice = "samantha"
-    @AppStorage("voice.tts.phonon.speed") private var storedSpeed = 1.0
-    @AppStorage("voice.tts.phonon.pitch") private var storedPitch = 1.0
-    @AppStorage("voice.tts.phonon.volume") private var storedVolume = 1.0
-    @AppStorage("voice.tts.phonon.streaming") private var storedStreaming = true
+    private var storedVoice: String {
+        get { UserDefaults.standard.string(forKey: "voice.tts.phonon.voice") ?? "samantha" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.phonon.voice") }
+    }
+    private var storedSpeed: Double {
+        get { UserDefaults.standard.double(forKey: "voice.tts.phonon.speed") == 0 ? 1.0 : UserDefaults.standard.double(forKey: "voice.tts.phonon.speed") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.phonon.speed") }
+    }
+    private var storedPitch: Double {
+        get { UserDefaults.standard.double(forKey: "voice.tts.phonon.pitch") == 0 ? 1.0 : UserDefaults.standard.double(forKey: "voice.tts.phonon.pitch") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.phonon.pitch") }
+    }
+    private var storedVolume: Double {
+        get { UserDefaults.standard.double(forKey: "voice.tts.phonon.volume") == 0 ? 1.0 : UserDefaults.standard.double(forKey: "voice.tts.phonon.volume") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.phonon.volume") }
+    }
+    private var storedStreaming: Bool {
+        get { UserDefaults.standard.object(forKey: "voice.tts.phonon.streaming") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.tts.phonon.streaming") }
+    }
     
     // MARK: - Types
     

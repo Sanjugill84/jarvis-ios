@@ -241,7 +241,7 @@ public final class KVCacheManager: ObservableObject, Sendable {
         availableRAMGB: Double? = nil
     ) -> KVCacheManagerCacheType {
         let ram = availableRAMGB ?? deviceRAMGB
-        let modelSizeGB = modelParameterCount * 2.0 * (1.0 - modelQuantization.bitsPerParameter / 16.0) // Rough model size
+        let modelSizeGB = modelParameterCount * 2.0 * (1.0 - modelQuantization.bitsPerParam / 16.0) // Rough model size
         let modelRAMGB = modelSizeGB * 1.1 // With overhead
 
         // Available RAM for KV cache
@@ -280,7 +280,7 @@ public final class KVCacheManager: ObservableObject, Sendable {
         availableRAMGB: Double
     ) -> [KVCacheOption] {
         let ram = availableRAMGB
-        let modelSizeGB = modelParameterCount * 2.0 * (1.0 - modelQuantization.bitsPerParameter / 16.0)
+        let modelSizeGB = modelParameterCount * 2.0 * (1.0 - modelQuantization.bitsPerParam / 16.0)
         let modelRAMGB = modelSizeGB * 1.1
         let kvBudgetGB = max(0, ram * 0.8 - modelRAMGB)
         let kvBudgetMB = kvBudgetGB * 1024
@@ -533,24 +533,5 @@ public struct KVCacheModelLoadConfig: Sendable, Codable, Hashable {
 
 // MARK: - Integration with QuantizationFormat
 
-// Note: QuantizationFormat is defined in ModelCatalog.swift
-// We need to add a bitsPerParameter property there, but it's already there
-// Extension for convenience:
-extension QuantizationFormat {
-    var bitsPerParameter: Double {
-        // Defined in ModelCatalog.swift
-        switch self {
-        case .q2K: return 2.5
-        case .q3KM: return 3.4
-        case .q4KM: return 4.5
-        case .q5KM: return 5.5
-        case .q6K: return 6.5
-        case .q8_0: return 8.5
-        case .iq4XS: return 4.25
-        case .iq4NL: return 4.5
-        case .iq3XXS: return 3.0
-        case .f16: return 16
-        case .f32: return 32
-        }
-    }
-}
+// Note: QuantizationFormat is defined in ModelCatalog.swift with bitsPerParam property
+// No extension needed - use bitsPerParam directly

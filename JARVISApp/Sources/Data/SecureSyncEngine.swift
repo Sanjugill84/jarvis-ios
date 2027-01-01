@@ -12,6 +12,9 @@
 import Foundation
 import CryptoKit
 import os.log
+#if canImport(UIKit)
+import UIKit
+#endif
 
 // MARK: - Sync Types
 
@@ -74,7 +77,13 @@ public struct SyncChange: Codable, Identifiable, Sendable {
         status: SyncOperationStatus = .pending,
         retryCount: Int = 0,
         error: String? = nil,
-        deviceId: String = UIDevice.current.identifierForVendor?.uuidString ?? "unknown",
+        deviceId: String = {
+            #if canImport(UIKit)
+            return UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
+            #else
+            return ProcessInfo.processInfo.globallyUniqueString
+            #endif
+        }(),
         version: Int = 1
     ) {
         self.id = id
@@ -779,5 +788,4 @@ public enum SyncError: LocalizedError, Sendable {
 
 // MARK: - Export Imports (re-export from other stores)
 
-import Foundation
 // ConversationExport, BenchmarkExport are defined in their respective store files

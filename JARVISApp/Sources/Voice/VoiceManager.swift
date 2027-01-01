@@ -49,13 +49,34 @@ final class VoiceManager: ObservableObject {
     
     // MARK: - Configuration
     
-    @AppStorage("voice.pipeline.mode") private var storedMode = "push_to_talk"
-    @AppStorage("voice.pipeline.autoSend") private var autoSend = true
-    @AppStorage("voice.pipeline.showTranscript") private var showTranscript = true
-    @AppStorage("voice.pipeline.hapticFeedback") private var hapticFeedback = true
-    @AppStorage("voice.pipeline.interruptOnWake") private var interruptOnWake = true
-    @AppStorage("voice.pipeline.continueAfterTTS") private var continueAfterTTS = false
-    @AppStorage("voice.pipeline.maxTurns") private var maxTurns = 10
+    private var storedMode: String {
+        get { UserDefaults.standard.string(forKey: "voice.pipeline.mode") ?? "push_to_talk" }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.pipeline.mode") }
+    }
+    private var autoSend: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.pipeline.autoSend") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.pipeline.autoSend") }
+    }
+    private var showTranscript: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.pipeline.showTranscript") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.pipeline.showTranscript") }
+    }
+    private var hapticFeedback: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.pipeline.hapticFeedback") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.pipeline.hapticFeedback") }
+    }
+    private var interruptOnWake: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.pipeline.interruptOnWake") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.pipeline.interruptOnWake") }
+    }
+    private var continueAfterTTS: Bool {
+        get { UserDefaults.standard.bool(forKey: "voice.pipeline.continueAfterTTS") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.pipeline.continueAfterTTS") }
+    }
+    private var maxTurns: Int {
+        get { UserDefaults.standard.integer(forKey: "voice.pipeline.maxTurns") == 0 ? 10 : UserDefaults.standard.integer(forKey: "voice.pipeline.maxTurns") }
+        set { UserDefaults.standard.set(newValue, forKey: "voice.pipeline.maxTurns") }
+    }
     
     // MARK: - Types
     
@@ -801,6 +822,11 @@ final class VoiceManager: ObservableObject {
 
     /// Push-to-talk start
     func startPushToTalk() async {
+        await startListening { _ in }
+    }
+
+    /// Start voice session (alias for startListening for compatibility)
+    func startSession() async {
         await startListening { _ in }
     }
 

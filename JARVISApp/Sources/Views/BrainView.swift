@@ -421,12 +421,12 @@ struct BrainView: View {
                 return matchesFamily && matchesSearch
             }
 
-            let sortedModels = filteredModels.sorted { lhs, rhs in
+            let sortedModels = filteredModels.sorted { (lhs: CatalogModel, rhs: CatalogModel) in
                 switch sortOrder {
                 case .recommended:
                     return (lhs.isRecommended ? 0 : 1) < (rhs.isRecommended ? 0 : 1)
                 case .size:
-                    return lhs.sizeBytes < rhs.sizeBytes
+                    return lhs.defaultSizeMB < rhs.defaultSizeMB
                 case .speed:
                     return lhs.approxRAMGB < rhs.approxRAMGB
                 case .quality:
@@ -515,7 +515,7 @@ struct BrainView: View {
 
             if !appState.modelManager.localModels.isEmpty {
                 LazyVStack(spacing: 10) {
-                    ForEach(models) { model in
+                    ForEach(appState.modelManager.localModels) { model in
                         LocalModelRow(
                             model: model,
                             isSelected: appState.currentModel?.id == model.id,

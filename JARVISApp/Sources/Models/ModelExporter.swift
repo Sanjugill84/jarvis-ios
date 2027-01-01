@@ -2,33 +2,10 @@ import Foundation
 import UniformTypeIdentifiers
 import UIKit
 
+// Use canonical ExportFormat from ExportManager
+typealias ExportFormat = ExportManager.ExportFormat
+
 // MARK: - Export Types
-
-/// Export format options.
-public enum ExportFormat: String, CaseIterable, Sendable, Codable {
-    case json = "json"
-    case markdown = "markdown"
-    case cycloneDX = "cycloneDX"
-    case spdx = "spdx"
-
-    public var displayName: String {
-        switch self {
-        case .json: return "JSON"
-        case .markdown: return "Markdown"
-        case .cycloneDX: return "CycloneDX SBOM"
-        case .spdx: return "SPDX"
-        }
-    }
-
-    public var fileExtension: String {
-        switch self {
-        case .json: return "json"
-        case .markdown: return "md"
-        case .cycloneDX: return "json"
-        case .spdx: return "spdx.json"
-        }
-    }
-}
 
 /// What to include in export.
 public struct ExportOptions: Sendable, Codable, Hashable {
@@ -343,7 +320,7 @@ public final class ModelExporter: ObservableObject, Sendable {
             url = try await exportJSON(exportData, options: options)
         case .markdown:
             url = try await exportMarkdown(exportData, options: options)
-        case .cycloneDX:
+        case .cyclonedx:
             url = try await exportCycloneDX(exportData, options: options)
         case .spdx:
             url = try await exportSPDX(exportData, options: options)
@@ -376,7 +353,7 @@ public final class ModelExporter: ObservableObject, Sendable {
         markdown += "**Exported:** \(data.metadata.exportedAt.formatted())\n"
         markdown += "**App Version:** \(data.metadata.appVersion) (\(data.metadata.appBuild))\n"
         markdown += "**Device:** \(data.metadata.deviceModel) running iOS \(data.metadata.iOSVersion)\n"
-        markdown += "**Options:** \(options.format.displayName)\n\n"
+        markdown += "**Options:** \(options.format.description)\n\n"
 
         // Models
         if let models = data.models, !models.isEmpty {

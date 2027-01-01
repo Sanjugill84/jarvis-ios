@@ -182,6 +182,9 @@ struct LiveActivityPreviewView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("liveActivity.style") private var activityStyle = "compact"
     @AppStorage("liveActivity.showOrb") private var showOrb = true
+    @AppStorage("liveActivity.showTokenCount") private var showTokenCount = true
+    @AppStorage("liveActivity.showTokensPerSecond") private var showTPS = true
+    @AppStorage("liveActivity.showProgressBar") private var showProgressBar = true
     @State private var tokensGenerated = 1247
     @State private var tokensPerSecond = 42.3
     @State private var isGenerating = true
@@ -204,6 +207,9 @@ struct LiveActivityPreviewView: View {
                         LockScreenActivityView(
                             style: activityStyle,
                             showOrb: showOrb,
+                            showTokenCount: showTokenCount,
+                            showTPS: showTPS,
+                            showProgressBar: showProgressBar,
                             tokensGenerated: tokensGenerated,
                             tokensPerSecond: tokensPerSecond,
                             modelName: "Nemotron 3 Ultra",
@@ -266,6 +272,9 @@ struct LiveActivityPreviewView: View {
 struct LockScreenActivityView: View {
     let style: String
     let showOrb: Bool
+    let showTokenCount: Bool
+    let showTPS: Bool
+    let showProgressBar: Bool
     let tokensGenerated: Int
     let tokensPerSecond: Double
     let modelName: String

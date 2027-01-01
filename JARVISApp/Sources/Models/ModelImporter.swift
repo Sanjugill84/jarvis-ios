@@ -142,6 +142,53 @@ public struct ModelMetadata: Sendable, Codable, Hashable {
         generalLicense: nil,
         tags: []
     )
+    
+    // Mutable copy for parser
+    public init(
+        fileName: String = "",
+        fileSize: Int64 = 0,
+        sha256: String = "",
+        ggufMagic: Bool = false,
+        architecture: String? = nil,
+        parameterCount: String? = nil,
+        quantization: QuantizationFormat? = nil,
+        contextLength: Int? = nil,
+        embeddingLength: Int? = nil,
+        blockCount: Int? = nil,
+        feedForwardLength: Int? = nil,
+        attentionHeadCount: Int? = nil,
+        attentionHeadCountKV: Int? = nil,
+        ropeDimensionCount: Int? = nil,
+        ropeFreqBase: Double? = nil,
+        tokenizerModel: String? = nil,
+        generalName: String? = nil,
+        generalDescription: String? = nil,
+        generalAuthor: String? = nil,
+        generalLicense: String? = nil,
+        tags: [String] = []
+    ) {
+        self.fileName = fileName
+        self.fileSize = fileSize
+        self.sha256 = sha256
+        self.ggufMagic = ggufMagic
+        self.architecture = architecture
+        self.parameterCount = parameterCount
+        self.quantization = quantization
+        self.contextLength = contextLength
+        self.embeddingLength = embeddingLength
+        self.blockCount = blockCount
+        self.feedForwardLength = feedForwardLength
+        self.attentionHeadCount = attentionHeadCount
+        self.attentionHeadCountKV = attentionHeadCountKV
+        self.ropeDimensionCount = ropeDimensionCount
+        self.ropeFreqBase = ropeFreqBase
+        self.tokenizerModel = tokenizerModel
+        self.generalName = generalName
+        self.generalDescription = generalDescription
+        self.generalAuthor = generalAuthor
+        self.generalLicense = generalLicense
+        self.tags = tags
+    }
 }
 
 // MARK: - GGUF Parser
@@ -186,11 +233,12 @@ public struct GGUFParser {
         let kvCount = kvCountData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
 
         // Parse metadata key-value pairs
-        var metadata = ModelMetadata.empty
-        metadata.ggufMagic = true
-        metadata.fileName = url.lastPathComponent
-        let fileSize = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        metadata.fileSize = Int64(fileSize)
+        var metadata = ModelMetadata(
+            fileName: url.lastPathComponent,
+            fileSize: Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0),
+            sha256: "",
+            ggufMagic: true
+        )
 
         // Calculate SHA-256
         metadata.sha256 = try calculateSHA256(url)
@@ -217,43 +265,97 @@ public struct GGUFParser {
         }
 
         // Extract known fields
-        metadata.architecture = dict["general.architecture"] as? String
-        metadata.generalName = dict["general.name"] as? String
-        metadata.generalDescription = dict["general.description"] as? String
-        metadata.generalAuthor = dict["general.author"] as? String
-        metadata.generalLicense = dict["general.license"] as? String
+        let architecture = dict["general.architecture"] as? String
+        let generalName = dict["general.name"] as? String
+        let generalDescription = dict["general.description"] as? String
+        let generalAuthor = dict["general.author"] as? String
+        let generalLicense = dict["general.license"] as? String
+        
+        metadata = ModelMetadata(
+            fileName: metadata.fileName,
+            fileSize: metadata.fileSize,
+            sha256: metadata.sha256,
+            ggufMagic: metadata.ggufMagic,
+            architecture: architecture,
+            parameterCount: metadata.parameterCount,
+            quantization: metadata.quantization,
+            contextLength: metadata.contextLength,
+            embeddingLength: metadata.embeddingLength,
+            blockCount: metadata.blockCount,
+            feedForwardLength: metadata.feedForwardLength,
+            attentionHeadCount: metadata.attentionHeadCount,
+            attentionHeadCountKV: metadata.attentionHeadCountKV,
+            ropeDimensionCount: metadata.ropeDimensionCount,
+            ropeFreqBase: metadata.ropeFreqBase,
+            tokenizerModel: metadata.tokenizerModel,
+            generalName: generalName,
+            generalDescription: generalDescription,
+            generalAuthor: generalAuthor,
+            generalLicense: generalLicense,
+            tags: metadata.tags
+        )
 
+        // Extract all fields
+        let parameterCount: String?
         if let paramCount = dict["llama.parameter_count"] as? UInt64 {
-            metadata.parameterCount = formatParameterCount(paramCount)
+            parameterCount = formatParameterCount(paramCount)
         } else if let paramCount = dict["general.parameter_count"] as? UInt64 {
-            metadata.parameterCount = formatParameterCount(paramCount)
+            parameterCount = formatParameterCount(paramCount)
+        } else {
+            parameterCount = metadata.parameterCount
         }
 
-        metadata.quantization = (dict["general.quantization_version"] as? String).flatMap(QuantizationFormat.init(rawValue:))
+        let quantization = (dict["general.quantization_version"] as? String).flatMap(QuantizationFormat.init(rawValue:))
             ?? (dict["general.file_type"] as? UInt32).flatMap { QuantizationFormat.fromGGMLType($0) }
+            ?? metadata.quantization
 
-        metadata.contextLength = (dict["llama.context_length"] as? UInt32).map(Int.init)
+        let contextLength = (dict["llama.context_length"] as? UInt32).map(Int.init)
             ?? (dict["general.context_length"] as? UInt32).map(Int.init)
+            ?? metadata.contextLength
 
-        metadata.embeddingLength = (dict["llama.embedding_length"] as? UInt32).map(Int.init)
-        metadata.blockCount = (dict["llama.block_count"] as? UInt32).map(Int.init)
-        metadata.feedForwardLength = (dict["llama.feed_forward_length"] as? UInt32).map(Int.init)
-        metadata.attentionHeadCount = (dict["llama.attention.head_count"] as? UInt32).map(Int.init)
-        metadata.attentionHeadCountKV = (dict["llama.attention.head_count_kv"] as? UInt32).map(Int.init)
-        metadata.ropeDimensionCount = (dict["llama.rope.dimension_count"] as? UInt32).map(Int.init)
-        metadata.ropeFreqBase = (dict["llama.rope.freq_base"] as? Double)
-        metadata.tokenizerModel = dict["tokenizer.ggml.model"] as? String
+        let embeddingLength = (dict["llama.embedding_length"] as? UInt32).map(Int.init) ?? metadata.embeddingLength
+        let blockCount = (dict["llama.block_count"] as? UInt32).map(Int.init) ?? metadata.blockCount
+        let feedForwardLength = (dict["llama.feed_forward_length"] as? UInt32).map(Int.init) ?? metadata.feedForwardLength
+        let attentionHeadCount = (dict["llama.attention.head_count"] as? UInt32).map(Int.init) ?? metadata.attentionHeadCount
+        let attentionHeadCountKV = (dict["llama.attention.head_count_kv"] as? UInt32).map(Int.init) ?? metadata.attentionHeadCountKV
+        let ropeDimensionCount = (dict["llama.rope.dimension_count"] as? UInt32).map(Int.init) ?? metadata.ropeDimensionCount
+        let ropeFreqBase = (dict["llama.rope.freq_base"] as? Double) ?? metadata.ropeFreqBase
+        let tokenizerModel = dict["tokenizer.ggml.model"] as? String ?? metadata.tokenizerModel
 
         // Extract tags
-        if let tags = dict["general.tags"] as? [String] {
-            metadata.tags = tags
+        let tags: [String]
+        if let tagArray = dict["general.tags"] as? [String] {
+            tags = tagArray
         } else if let tagStr = dict["general.tags"] as? String {
-            metadata.tags = tagStr.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
+            tags = tagStr.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }
         } else {
-            metadata.tags = []
+            tags = metadata.tags
         }
 
-        return metadata
+        // Return final metadata
+        return ModelMetadata(
+            fileName: metadata.fileName,
+            fileSize: metadata.fileSize,
+            sha256: metadata.sha256,
+            ggufMagic: metadata.ggufMagic,
+            architecture: architecture,
+            parameterCount: parameterCount,
+            quantization: quantization,
+            contextLength: contextLength,
+            embeddingLength: embeddingLength,
+            blockCount: blockCount,
+            feedForwardLength: feedForwardLength,
+            attentionHeadCount: attentionHeadCount,
+            attentionHeadCountKV: attentionHeadCountKV,
+            ropeDimensionCount: ropeDimensionCount,
+            ropeFreqBase: ropeFreqBase,
+            tokenizerModel: tokenizerModel,
+            generalName: generalName,
+            generalDescription: generalDescription,
+            generalAuthor: generalAuthor,
+            generalLicense: generalLicense,
+            tags: tags
+        )
     }
 
     private static func readGGUFValue(handle: FileHandle, type: UInt32) throws -> Any {
@@ -364,9 +466,7 @@ extension QuantizationFormat {
 /// Parse model metadata from filename using heuristics.
 public struct FilenameParser {
     public static func parse(_ filename: String) -> ModelMetadata {
-        var metadata = ModelMetadata.empty
-        metadata.fileName = filename
-        metadata.ggufMagic = filename.lowercased().hasSuffix(".gguf")
+        let ggufMagic = filename.lowercased().hasSuffix(".gguf")
 
         let name = filename
             .replacingOccurrences(of: ".gguf", with: "", options: .caseInsensitive)
@@ -378,6 +478,7 @@ public struct FilenameParser {
         // repo/Model-Name-Q4_K_M.gguf
 
         var working = name
+        var quantization: QuantizationFormat? = nil
 
         // Extract quantization
         for quant in QuantizationFormat.allCases {
@@ -389,15 +490,16 @@ public struct FilenameParser {
             ]
             for pattern in patterns {
                 if working.uppercased().contains(pattern.uppercased()) {
-                    metadata.quantization = quant
+                    quantization = quant
                     working = working.replacingOccurrences(of: pattern, with: "", options: .caseInsensitive)
                     break
                 }
             }
-            if metadata.quantization != nil { break }
+            if quantization != nil { break }
         }
 
         // Extract parameter count (e.g., "7b", "1.5b", "700m")
+        var parameterCount: String? = nil
         let paramPattern = #"(\d+(?:\.\d+)?)\s*([bm])"#
         if let regex = try? NSRegularExpression(pattern: paramPattern, options: .caseInsensitive),
            let match = regex.firstMatch(in: working, range: NSRange(working.startIndex..., in: working)),
@@ -406,28 +508,51 @@ public struct FilenameParser {
             let num = Double(working[numRange]) ?? 0
             let unit = working[unitRange].lowercased()
             if unit == "b" {
-                metadata.parameterCount = String(format: "%.1fB", num)
+                parameterCount = String(format: "%.1fB", num)
             } else if unit == "m" {
-                metadata.parameterCount = String(format: "%.0fM", num)
+                parameterCount = String(format: "%.0fM", num)
             }
         }
 
         // Remaining is likely model name
-        metadata.generalName = working
+        let generalName = working
             .replacingOccurrences(of: "-", with: " ")
             .replacingOccurrences(of: "_", with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         // Try to detect architecture from name
         let lower = name.lowercased()
-        if lower.contains("qwen") { metadata.architecture = "qwen" }
-        else if lower.contains("llama") { metadata.architecture = "llama" }
-        else if lower.contains("gemma") { metadata.architecture = "gemma" }
-        else if lower.contains("lfm") || lower.contains("liquid") { metadata.architecture = "lfm" }
-        else if lower.contains("mistral") { metadata.architecture = "mistral" }
-        else if lower.contains("phi") { metadata.architecture = "phi" }
+        var architecture: String? = nil
+        if lower.contains("qwen") { architecture = "qwen" }
+        else if lower.contains("llama") { architecture = "llama" }
+        else if lower.contains("gemma") { architecture = "gemma" }
+        else if lower.contains("lfm") || lower.contains("liquid") { architecture = "lfm" }
+        else if lower.contains("mistral") { architecture = "mistral" }
+        else if lower.contains("phi") { architecture = "phi" }
 
-        return metadata
+        return ModelMetadata(
+            fileName: filename,
+            fileSize: 0,
+            sha256: "",
+            ggufMagic: ggufMagic,
+            architecture: architecture,
+            parameterCount: parameterCount,
+            quantization: quantization,
+            contextLength: nil,
+            embeddingLength: nil,
+            blockCount: nil,
+            feedForwardLength: nil,
+            attentionHeadCount: nil,
+            attentionHeadCountKV: nil,
+            ropeDimensionCount: nil,
+            ropeFreqBase: nil,
+            tokenizerModel: nil,
+            generalName: generalName,
+            generalDescription: nil,
+            generalAuthor: nil,
+            generalLicense: nil,
+            tags: []
+        )
     }
 }
 
@@ -711,7 +836,14 @@ public final class ModelImporter: ObservableObject, Sendable {
                 downloadURL: match.matchedVariant.downloadURL?.absoluteString,
                 contextLength: match.catalogModel.contextLength,
                 supportsVision: match.catalogModel.supportsVision,
-                supportsTools: match.catalogModel.supportsTools
+                supportsTools: match.catalogModel.supportsTools,
+                supportsReasoning: match.catalogModel.supportsReasoning,
+                quantization: match.matchedVariant.quantization.rawValue,
+                parameterCount: nil,
+                architecture: fileMetadata.architecture,
+                description: match.catalogModel.notes,
+                hfRepo: match.matchedVariant.repo,
+                sha256: match.matchedVariant.sha256
             )
         }
 
@@ -732,7 +864,14 @@ public final class ModelImporter: ObservableObject, Sendable {
             downloadURL: nil,
             contextLength: fileMetadata.contextLength ?? 4096,
             supportsVision: false,
-            supportsTools: false
+            supportsTools: false,
+            supportsReasoning: false,
+            quantization: quant,
+            parameterCount: nil,
+            architecture: fileMetadata.architecture,
+            description: fileMetadata.generalDescription,
+            hfRepo: nil,
+            sha256: fileMetadata.sha256.isEmpty ? nil : fileMetadata.sha256
         )
     }
 

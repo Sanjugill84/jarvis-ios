@@ -33,7 +33,7 @@ public final class SettingRecord: Identifiable, Sendable {
         value: String,
         type: SettingType,
         category: String,
-        description: String? = nil,
+        settingDescription: String? = nil,
         isUserVisible: Bool = true,
         version: Int = 1
     ) {
@@ -41,7 +41,7 @@ public final class SettingRecord: Identifiable, Sendable {
         self.value = value
         self.type = type
         self.category = category
-        self.settingDescription = description
+        self.settingDescription = settingDescription
         self.isUserVisible = isUserVisible
         self.modifiedAt = Date()
         self.version = version
@@ -573,7 +573,7 @@ public final class SettingsStore: ObservableObject, Sendable {
                 value: encodeValue(value),
                 type: inferType(T.self),
                 category: category?.rawValue ?? "General",
-                description: description
+                settingDescription: description
             )
             upsertRecord(record)
         }

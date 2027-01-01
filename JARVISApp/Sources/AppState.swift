@@ -172,9 +172,18 @@ final class AppState: ObservableObject {
     }
 
     // MARK: - Analytics
-
+    
     func trackTabSelection(_ tab: ContentView.Tab) {
         // Analytics tracking
+    }
+    
+    // MARK: - Diagnostics
+    
+    /// Run system diagnostics and return a report.
+    func runDiagnostics() async -> JARVISSupport.DiagnosticsReport {
+        let report = await inferenceManager.runDiagnostics()
+        diagnostics = report
+        return report
     }
 }
 
