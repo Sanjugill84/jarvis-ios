@@ -131,5 +131,3 @@ struct JARVISControlWidget: ControlWidget {
         .description("Start a voice session with JARVIS")
     }
 }
-
-@available(iOS 18.0, *)
