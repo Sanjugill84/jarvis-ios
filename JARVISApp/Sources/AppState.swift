@@ -81,11 +81,12 @@ final class AppState: ObservableObject {
     // MARK: - Model Management
 
     func selectModel(_ model: LocalModel) {
-        let modelInfo: ModelInfo = model.toModelInfo()
-        Task {
+        let modelInfo = model.toModelInfo()
+        let manager = inferenceManager
+        Task { @MainActor in
             do {
-                try await inferenceManager?.loadModel(modelInfo)
-                currentModel = inferenceManager?.currentModel
+                try await manager?.loadModel(modelInfo)
+                currentModel = manager?.currentModel
             } catch {
                 mcpError = error.localizedDescription
             }
