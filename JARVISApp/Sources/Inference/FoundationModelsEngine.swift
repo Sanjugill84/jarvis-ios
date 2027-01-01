@@ -346,4 +346,4 @@ extension ModelInfo {
             sha256: nil
         )
     }
-}
+

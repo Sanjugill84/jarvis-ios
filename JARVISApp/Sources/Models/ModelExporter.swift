@@ -739,7 +739,7 @@ extension ExportedBenchmark {
         self.timestamp = benchmark.startTime
         self.deviceModel = UIDevice.current.modelIdentifier
         self.iOSVersion = UIDevice.current.systemVersion
-    }   }
+    }
 }
 
 extension ExportedSystemInfo {
