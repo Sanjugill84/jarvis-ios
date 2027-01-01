@@ -1250,7 +1250,8 @@ public enum ModelCatalog {
         var dict: [String: [CatalogModel]] = [:]
         for model in models {
             dict[model.family, default: []].append(model)
-                // Sort within each family by parameter count (descending)
+        }
+        // Sort within each family by parameter count (descending)
         for key in dict.keys {
             dict[key]?.sort { lhs, rhs in
                 // Extract parameter count for sorting
