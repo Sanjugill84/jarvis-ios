@@ -21,7 +21,7 @@ enum ToolError: LocalizedError {
 
 /// Tool to start a voice session
 @preconcurrency
-public final class StartVoiceSessionTool: JARVISTool {
+public final class StartVoiceSessionTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.start_voice_session" }
@@ -66,7 +66,7 @@ public final class StartVoiceSessionTool: JARVISTool {
 
 /// Tool to stop a voice session
 @preconcurrency
-public final class StopVoiceSessionTool: JARVISTool {
+public final class StopVoiceSessionTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.stop_voice_session" }
@@ -114,7 +114,7 @@ public final class StopVoiceSessionTool: JARVISTool {
 
 /// Tool to load a model
 @preconcurrency
-public final class LoadModelTool: JARVISTool {
+public final class LoadModelTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.load_model" }
@@ -186,7 +186,7 @@ public final class LoadModelTool: JARVISTool {
 
 /// Tool to unload current model
 @preconcurrency
-public final class UnloadModelTool: JARVISTool {
+public final class UnloadModelTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.unload_model" }
@@ -231,7 +231,7 @@ public final class UnloadModelTool: JARVISTool {
 
 /// Tool to download a model
 @preconcurrency
-public final class DownloadModelTool: JARVISTool {
+public final class DownloadModelTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.download_model" }
@@ -298,7 +298,7 @@ public final class DownloadModelTool: JARVISTool {
 
 /// Tool to delete a model
 @preconcurrency
-public final class DeleteModelTool: JARVISTool {
+public final class DeleteModelTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.delete_model" }
@@ -366,7 +366,7 @@ public final class DeleteModelTool: JARVISTool {
 
 /// Tool to search memory
 @preconcurrency
-public final class SearchMemoryTool: JARVISTool {
+public final class SearchMemoryTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.search_memory" }
@@ -440,7 +440,7 @@ public final class SearchMemoryTool: JARVISTool {
 
 /// Tool to clear memory
 @preconcurrency
-public final class ClearMemoryTool: JARVISTool {
+public final class ClearMemoryTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.clear_memory" }
@@ -506,7 +506,7 @@ public final class ClearMemoryTool: JARVISTool {
 
 /// Tool to connect to MCP
 @preconcurrency
-public final class ConnectMCPTool: JARVISTool {
+public final class ConnectMCPTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.connect_mcp" }
@@ -572,7 +572,7 @@ public final class ConnectMCPTool: JARVISTool {
 
 /// Tool to disconnect from MCP
 @preconcurrency
-public final class DisconnectMCPTool: JARVISTool {
+public final class DisconnectMCPTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.disconnect_mcp" }
@@ -618,7 +618,7 @@ public final class DisconnectMCPTool: JARVISTool {
 
 /// Tool to execute MCP tool
 @preconcurrency
-public final class ExecuteMCPTool: JARVISTool {
+public final class ExecuteMCPTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.execute_mcp_tool" }
@@ -694,7 +694,7 @@ public final class ExecuteMCPTool: JARVISTool {
 
 /// Tool to get system info
 @preconcurrency
-public final class SystemInfoTool: JARVISTool {
+public final class SystemInfoTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.system_info" }
@@ -748,7 +748,7 @@ public final class SystemInfoTool: JARVISTool {
 
 /// Tool to get battery status
 @preconcurrency
-public final class BatteryStatusTool: JARVISTool {
+public final class BatteryStatusTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.battery_status" }
@@ -816,7 +816,7 @@ public final class BatteryStatusTool: JARVISTool {
 
 /// Tool to get network status
 @preconcurrency
-public final class NetworkStatusTool: JARVISTool {
+public final class NetworkStatusTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.network_status" }
@@ -868,7 +868,7 @@ public final class NetworkStatusTool: JARVISTool {
 
 /// Tool to update settings
 @preconcurrency
-public final class UpdateSettingsTool: JARVISTool {
+public final class UpdateSettingsTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.update_settings" }
@@ -937,7 +937,7 @@ public final class UpdateSettingsTool: JARVISTool {
 
 /// Tool to get settings
 @preconcurrency
-public final class GetSettingsTool: JARVISTool {
+public final class GetSettingsTool: JARVISTool, ToolProtocol {
     public init() {}
     
     public static var toolId: String { "com.jarvis.tool.get_settings" }

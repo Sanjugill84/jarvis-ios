@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import Support
 
 /// Central app state coordinator
 @MainActor

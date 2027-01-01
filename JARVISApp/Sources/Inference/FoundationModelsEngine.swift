@@ -20,8 +20,8 @@ import Combine
 @available(iOS 26.0, *)
 @MainActor
 private final class FoundationModelsState {
-    var session: LanguageModelSession?
-    var tools: [LanguageModelTool] = []
+    var session: Any?  // LanguageModelSession
+    var tools: [Any] = []  // [LanguageModelTool]
 }
 #endif
 
@@ -45,6 +45,7 @@ public final class FoundationModelsEngine: ObservableObject {
 
     // MARK: Private State
     #if os(iOS) || os(visionOS)
+    @available(iOS 26.0, *)
     private var state: FoundationModelsState?
     #endif
     private var currentConfig: ModelLoadConfig = .default

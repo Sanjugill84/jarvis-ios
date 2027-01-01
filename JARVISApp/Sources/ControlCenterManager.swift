@@ -133,7 +133,7 @@ struct JARVISControlWidget: ControlWidget {
 }
 
 @available(iOS 18.0, *)
-struct JARVISStartVoiceIntent: AppIntent, ControlActionIntent {
+struct JARVISStartVoiceIntent: AppIntent {
     static var title: LocalizedStringResource = "Start Voice Session"
     static var description: IntentDescription = "Start a voice interaction session with JARVIS"
     

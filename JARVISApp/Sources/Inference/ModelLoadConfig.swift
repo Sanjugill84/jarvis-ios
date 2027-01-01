@@ -808,7 +808,4 @@ public struct ValidationResult: Sendable, Codable, Equatable {
 // MARK: - String Extensions
 
 extension String {
-    func truncatingCharacters(in set: CharacterSet) -> String {
-        return self.trimmingCharacters(in: set)
-    }
 }

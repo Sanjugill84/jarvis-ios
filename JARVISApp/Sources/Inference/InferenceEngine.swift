@@ -291,7 +291,9 @@ public final class InferenceEngine: ObservableObject {
         activeTask?.cancel()
         activeStreamID = nil
         await llamaEngine.unload()
-        foundationModelsEngine?.unload()
+        if #available(iOS 26.0, *) {
+            foundationModelsEngine?.unload()
+        }
         await remoteClient.unload()
         currentModel = nil
         currentBackend = .llamaMetal
@@ -1027,30 +1029,5 @@ extension LlamaEngine {
 // MARK: - Supporting Types
 
 /// Filter for streaming tool call content
-struct StreamingToolFilter {
-    private var buffer = ""
-    private var emitted = ""
-    
-    var emittedText: String { emitted }
-    
-    mutating func consume(_ text: String) -> String {
-        buffer += text
-        // Simple heuristic: if buffer contains tool call markers, don't emit yet
-        if buffer.contains("<tool_call>") || buffer.contains("{\"name\":") {
-            return ""
-        }
-        // If we've passed the tool call section, emit everything
-        if emitted.contains("</tool_call>") || emitted.contains("}") && buffer.contains("}") {
-            let newText = buffer
-            buffer = ""
-            emitted += newText
-            return newText
-        }
-        // Otherwise emit progressively
-        let newText = buffer
-        buffer = ""
-        emitted += newText
-        return newText
-    }
 }
 

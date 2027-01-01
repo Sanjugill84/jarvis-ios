@@ -103,7 +103,7 @@ public struct ExportScope: OptionSet, Codable, Sendable {
 }
 
 /// Export metadata.
-public struct ExportMetadata: Codable, Sendable {
+public struct ExportMetadata: Codable, Sendable, Codable, Sendable {
     public let id: UUID
     public let createdAt: Date
     public let version: Int

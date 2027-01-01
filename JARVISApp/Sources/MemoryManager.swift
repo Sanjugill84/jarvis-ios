@@ -30,7 +30,7 @@ final class MemoryManager: ObservableObject {
         }
     }
 
-    func addMessage(_ message: JARVISIdentity.Message, to conversation: ChatConversation) {
+    func addMessage(_ message: Message, to conversation: ChatConversation) {
         conversation.messages.append(message)
         conversation.updatedAt = Date()
         
@@ -42,7 +42,7 @@ final class MemoryManager: ObservableObject {
         saveConversations(conversations)
     }
 
-    func searchMessages(query: String) -> [JARVISIdentity.Message] {
+    func searchMessages(query: String) -> [Message] {
         conversations.flatMap { $0.messages }
             .filter { $0.text.localizedCaseInsensitiveContains(query) }
     }
