@@ -545,7 +545,8 @@ public final class InferenceEngine: ObservableObject {
         }
 
         // Ensure model is loaded on current backend
-        if !await isModelLoadedOnCurrentBackend(model) {
+        let isLoaded = await isModelLoadedOnCurrentBackend(model)
+        if !isLoaded {
             _ = try await loadModel(model, config: currentLoadConfig)
         }
 

@@ -355,6 +355,7 @@ public enum FoundationModelsError: Error, LocalizedError, Sendable {
         }
     }
 }
+}
 
 // MARK: - ModelInfo Extension
 
