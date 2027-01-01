@@ -17,6 +17,7 @@ import Combine
 // MARK: - Private iOS 26+ State Container
 
 #if os(iOS) || os(visionOS)
+#if os(iOS) || os(visionOS)
 @available(iOS 26.0, *)
 @MainActor
 private final class FoundationModelsState {
@@ -33,6 +34,7 @@ private final class FoundationModelsState {
         set { tools = newValue }
     }
 }
+#endif
 #endif
 
 // MARK: - Foundation Models Engine

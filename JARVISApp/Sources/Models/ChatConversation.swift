@@ -6,10 +6,10 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
     public var title: String
     public var systemPrompt: String?
     public var modelId: String?
-    public var messages: [JARVISIdentity.Message] = []
+    public var messages: [Message] = []
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
-    // Track read state locally since JARVISIdentity.Message doesn't have isRead
+    // Track read state locally since Message doesn't have isRead
     private var readMessageIDs: Set<UUID> = []
     
     public init(
@@ -36,7 +36,7 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
         self.title = try container.decode(String.self, forKey: .title)
         self.systemPrompt = try container.decodeIfPresent(String.self, forKey: .systemPrompt)
         self.modelId = try container.decodeIfPresent(String.self, forKey: .modelId)
-        self.messages = try container.decode([JARVISIdentity.Message].self, forKey: .messages)
+        self.messages = try container.decode([Message].self, forKey: .messages)
         self.createdAt = try container.decode(Date.self, forKey: .createdAt)
         self.updatedAt = try container.decode(Date.self, forKey: .updatedAt)
         self.readMessageIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .readMessageIDs) ?? []
@@ -55,7 +55,7 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
     }
     
     /// Mark a message as read.
-    public func markAsRead(_ message: JARVISIdentity.Message) {
+    public func markAsRead(_ message: Message) {
         readMessageIDs.insert(message.id)
     }
     
@@ -65,7 +65,7 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
     }
     
     /// Check if a message is read.
-    public func isRead(_ message: JARVISIdentity.Message) -> Bool {
+    public func isRead(_ message: Message) -> Bool {
         readMessageIDs.contains(message.id)
     }
     
@@ -73,7 +73,7 @@ public final class ChatConversation: Identifiable, Codable, Sendable {
         messages.filter { !$0.isUser && !isRead($0) }.count
     }
     
-    public var lastMessage: JARVISIdentity.Message? {
+    public var lastMessage: Message? {
         messages.last
     }
     

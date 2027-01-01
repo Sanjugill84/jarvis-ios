@@ -181,7 +181,7 @@ final class AppState: ObservableObject {
     // MARK: - Diagnostics
     
     /// Run system diagnostics and return a report.
-    func runDiagnostics() async -> JARVISSupport.DiagnosticsReport {
+    func runDiagnostics() async -> DiagnosticsReport {
         let report = await inferenceManager.runDiagnostics()
         diagnostics = report
         return report

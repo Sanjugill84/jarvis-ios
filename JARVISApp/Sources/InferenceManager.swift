@@ -532,6 +532,9 @@ final class InferenceManager: ObservableObject {
             case .thinkingStart, .thinkingEnd:
                 // Thinking events are handled by the UI layer, not included in raw text
                 break
+            case .toolCallStarted, .toolCallFinished, .status:
+                // Tool call and status events are handled elsewhere
+                break
             }
         }
 

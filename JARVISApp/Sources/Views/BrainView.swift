@@ -914,7 +914,7 @@ struct ModelDetailView: View {
                         SpecRow(label: "Quantization", value: catalogModel.quantization)
                         SpecRow(label: "Est. RAM", value: "~\(String(format: "%.1f", catalogModel.approxRAMGB)) GB")
                         SpecRow(label: "License", value: catalogModel.license)
-                        SpecRow(label: "Repo", value: catalogModel.repo)
+                        SpecRow(label: "Repo", value: catalogModel.huggingFaceRepo)
                     }
                     .padding(16)
                     .glassPanel(cornerRadius: 14)
