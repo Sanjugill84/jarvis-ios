@@ -90,6 +90,11 @@ jobs:
         run: |
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/JARVIS.app/Info.plist
           /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" Payload/JARVIS.app/Info.plist
+          expected_version=$(awk '/^[[:space:]]+MARKETING_VERSION:/ {print $2; exit}' project.yml)
+          expected_build=$(awk '/^[[:space:]]+CURRENT_PROJECT_VERSION:/ {print $2; exit}' project.yml)
+          test -n "$expected_version" && test -n "$expected_build"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/JARVIS.app/Info.plist)" = "$expected_version"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/JARVIS.app/Info.plist)" = "$expected_build"
           file Payload/JARVIS.app/JARVIS || true
           codesign -dv Payload/JARVIS.app 2>&1 || true
 
