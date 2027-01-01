@@ -1,6 +1,6 @@
 import Foundation
 import SwiftUI
-import Support
+// import Support - not a module
 
 /// Central app state coordinator
 @MainActor

@@ -1029,5 +1029,3 @@ extension LlamaEngine {
 // MARK: - Supporting Types
 
 /// Filter for streaming tool call content
-}
-
