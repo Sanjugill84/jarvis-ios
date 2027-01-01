@@ -24,7 +24,7 @@ private final class FoundationModelsState {
     var session: Any?  // LanguageModelSession
     var tools: [Any] = []  // [LanguageModelTool]
     
-    // Type-safe accessors
+    // Type-safe accessors (only available on iOS 26+)
     @available(iOS 26.0, *)
     var languageModelSession: LanguageModelSession? {
         get { session as? LanguageModelSession }

@@ -718,7 +718,7 @@ public final class InferenceEngine: ObservableObject {
         request: InferenceRequest,
         continuation: AsyncThrowingStream<InferenceEvent, Error>.Continuation
     ) async throws {
-        let stream = if #available(iOS 26.0, *) { if #available(iOS 26.0, *) { if #available(iOS 26.0, *) { remoteClient.streamEvents(for: request) } else { continuation.finish(throwing: InferenceEngineError.remoteNotConfigured) } } else { continuation.finish(throwing: InferenceEngineError.remoteNotConfigured) } } else { continuation.finish(throwing: InferenceEngineError.remoteNotConfigured) }
+        let stream = if #available(iOS 26.0, *) { if #available(iOS 26.0, *) { if #available(iOS 26.0, *) { if #available(iOS 26.0, *) { remoteClient.streamEvents(for: request) } else { continuation.finish(throwing: InferenceEngineError.remoteNotConfigured) } } else { continuation.finish(throwing: InferenceEngineError.remoteNotConfigured) } } else { continuation.finish(throwing: InferenceEngineError.remoteNotConfigured) } } else { continuation.finish(throwing: InferenceEngineError.remoteNotConfigured) }
         for try await event in stream {
             if Task.isCancelled { throw CancellationError() }
             continuation.yield(event)
