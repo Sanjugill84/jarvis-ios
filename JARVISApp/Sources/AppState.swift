@@ -81,7 +81,7 @@ final class AppState: ObservableObject {
     // MARK: - Model Management
 
     func selectModel(_ model: LocalModel) {
-        let modelInfo = model.toModelInfo()
+        let modelInfo: ModelInfo = model.toModelInfo()
         Task {
             do {
                 try await inferenceManager?.loadModel(modelInfo)
