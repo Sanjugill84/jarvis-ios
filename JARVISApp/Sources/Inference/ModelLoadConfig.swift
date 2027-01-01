@@ -40,7 +40,7 @@ public enum KVCacheType: String, CaseIterable, Sendable, Codable {
     }
 
     /// Approximate memory savings vs F16.
-    public var memoryReduction: Double {
+    public var memoryReduction: Int {
         switch self {
         case .f16: return 1.0
         case .q8_0: return 0.5
@@ -104,7 +104,7 @@ public struct SpeculativeDecodingConfig: Sendable, Codable, Equatable {
     public let maxDraftTokens: Int
 
     /// Acceptance threshold (0.0-1.0). Higher = more strict verification.
-    public let acceptanceThreshold: Double
+    public let acceptanceThreshold: Int
 
     /// Temperature for draft model (usually lower than main model).
     public let draftTemperature: Float
@@ -122,7 +122,7 @@ public struct SpeculativeDecodingConfig: Sendable, Codable, Equatable {
         enabled: Bool = false,
         draftModelId: String? = nil,
         maxDraftTokens: Int = 8,
-        acceptanceThreshold: Double = 0.9,
+        acceptanceThreshold: Int = 0.9,
         draftTemperature: Float = 0.1,
         useDraftTokenizer: Bool = true,
         draftGpuLayers: Int = -1,
@@ -487,7 +487,7 @@ public struct ModelLoadConfig: Sendable, Codable, Equatable {
 
         // Context/KV cache memory
         let kvCacheBytesPerToken = kvCacheBytesPerToken()
-        let kvCacheMB = Double(contextLength) * kvCacheBytesPerToken / (1024 * 1024)
+        let kvCacheMB = Int(contextLength) * kvCacheBytesPerToken / (1024 * 1024)
 
         // Activation memory (depends on batch size, layers)
         let activationMB = estimateActivationMemory()
@@ -495,10 +495,10 @@ public struct ModelLoadConfig: Sendable, Codable, Equatable {
         // Overhead
         let overheadMB = 256.0 // Framework, buffers, etc.
 
-        return Int(modelMemoryMB + kvCacheMB + activationMB + overheadMB + Double(vramReservationMB))
+        return Int(modelMemoryMB + kvCacheMB + activationMB + overheadMB + Int(vramReservationMB))
     }
 
-    private func kvCacheBytesPerToken() -> Double {
+    private func kvCacheBytesPerToken() -> Int {
         // Approximate bytes per token for KV cache
         switch kvCacheType {
         case .f16: return 2.0 * 2.0 // K + V, 2 bytes each (FP16)
@@ -508,10 +508,10 @@ public struct ModelLoadConfig: Sendable, Codable, Equatable {
         }
     }
 
-    private func estimateActivationMemory() -> Double {
+    private func estimateActivationMemory() -> Int {
         // Rough estimate: batch_size * hidden_size * num_layers * 2 bytes
         // This is very approximate; actual depends on model architecture
-        return Double(batchSize) * 4096 * 32 * 2 / (1024 * 1024) // ~256MB for 512 batch
+        return Int(batchSize) * 4096 * 32 * 2 / (1024 * 1024) // ~256MB for 512 batch
     }
 
     /// Convert to llama.cpp command-line arguments.
@@ -666,7 +666,7 @@ public struct DeviceCapabilities: Sendable, Codable, Equatable {
     public let supportsSpeculativeDecoding: Bool
     public let maxContextLength: Int
     public let maxGpuLayers: Int
-    public let modelSizeMB: Double // Currently loaded model size
+    public let modelSizeMB: Int // Currently loaded model size
 
     public init(
         modelIdentifier: String,
@@ -681,7 +681,7 @@ public struct DeviceCapabilities: Sendable, Codable, Equatable {
         supportsSpeculativeDecoding: Bool = true,
         maxContextLength: Int = 16384,
         maxGpuLayers: Int = 999,
-        modelSizeMB: Double = 0
+        modelSizeMB: Int = 0
     ) {
         self.modelIdentifier = modelIdentifier
         self.systemVersion = systemVersion

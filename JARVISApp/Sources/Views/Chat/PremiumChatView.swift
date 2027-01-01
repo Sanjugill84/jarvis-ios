@@ -720,19 +720,7 @@ struct PremiumChatView: View {
     }
 
     private func setupKeyboardShortcuts() {
-        keyboardShortcuts = KeyboardShortcutsManager(
-            sendMessage: .init(.return, modifiers: []),
-            newConversation: .init("n", modifiers: [.command]),
-            toggleVoice: .init("v", modifiers: [.command, .shift]),
-            toggleSearch: .init("f", modifiers: [.command]),
-            newLine: .init(.return, modifiers: [.shift]),
-            focusInput: .init("l", modifiers: [.command]),
-            toggleReasoning: .init("r", modifiers: [.command]),
-            togglePin: .init("p", modifiers: [.command]),
-            toggleBookmark: .init("b", modifiers: [.command]),
-            regenerate: .init("g", modifiers: [.command]),
-            copyLast: .init("c", modifiers: [.command, .shift])
-        )
+        keyboardShortcuts = KeyboardShortcutsManager(shortcuts: .default)
     }
 
     private func refreshConversation() async {

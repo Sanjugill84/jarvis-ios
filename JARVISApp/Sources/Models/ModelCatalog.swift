@@ -1401,7 +1401,7 @@ public struct ModelRecommendation {
         }
 
         return candidates.compactMap { model in
-            guard let variant = model.variants.first(where: { $0.isAvailable }) else { return nil }
+            guard let variant = model.variants.first(where: { $0.isAvailable }) else { return ModelRecommendation(modelId: "", reason: "", priority: .low) }
 
             var score = 0.0
             var reasons: [String] = []

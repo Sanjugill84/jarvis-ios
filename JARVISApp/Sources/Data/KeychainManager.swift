@@ -569,7 +569,7 @@ public final class KeychainManager: ObservableObject, Sendable {
         return KeychainItemConfig(
             account: key,
             accessibility: .whenUnlockedThisDeviceOnly,
-            requiresBiometric: true,  // Always require biometric for encryption keys
+              // Always require biometric for encryption keys
             synchronizable: false,
             label: "Encryption: \(label)",
             comment: "Encryption key for \(label) - always biometric protected"

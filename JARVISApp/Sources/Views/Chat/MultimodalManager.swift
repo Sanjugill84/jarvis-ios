@@ -37,7 +37,7 @@ public struct AttachedImage: Identifiable, @unchecked Sendable {
         let image = UIImage(data: data) ?? UIImage()
         self.image = image
         self.filename = filename
-        self.mimeType = UTType(filenameExtension: filename.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        self.mimeType = UTType(filenameExtension: filename)?.preferredMIMEType ?? "application/octet-stream"
         self.size = data.count
     }
 }
@@ -56,17 +56,17 @@ public struct AttachedDocument: Identifiable, Sendable {
     public init(content: String, filename: String) {
         self.content = content
         self.filename = filename
-        self.mimeType = UTType(filenameExtension: filename.pathExtension)?.preferredMIMEType ?? "text/plain"
+        self.mimeType = UTType(filenameExtension: filename)?.preferredMIMEType ?? "text/plain"
         self.size = content.utf8.count
         self.pageCount = nil
     }
 
     public init(data: Data, filename: String) {
         self.filename = filename
-        self.mimeType = UTType(filenameExtension: filename.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        self.mimeType = UTType(filenameExtension: filename)?.preferredMIMEType ?? "application/octet-stream"
         self.size = data.count
 
-        let ext = filename.pathExtension.lowercased()
+        let ext = filename.lowercased()
         if ext == "pdf" {
             let pdfDoc = PDFDocument(data: data)
             let text = pdfDoc?.string ?? ""
@@ -250,7 +250,7 @@ public struct DocumentDisplayView: View {
     }
 
     private var documentIcon: String {
-        let ext = document.filename.pathExtension.lowercased()
+        let ext = document.filename.lowercased()
         switch ext {
         case "pdf": return "doc.fill"
         case "txt", "md": return "doc.text.fill"

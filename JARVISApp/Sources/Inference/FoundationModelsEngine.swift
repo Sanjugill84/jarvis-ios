@@ -20,8 +20,18 @@ import Combine
 @available(iOS 26.0, *)
 @MainActor
 private final class FoundationModelsState {
-    var session: Any?  // LanguageModelSession
+    var session: Any?  // LanguageModelSession - use Any for cross-version compatibility
     var tools: [Any] = []  // [LanguageModelTool]
+    
+    // Type-safe accessors
+    var languageModelSession: LanguageModelSession? {
+        get { session as? LanguageModelSession }
+        set { session = newValue }
+    }
+    var languageModelTools: [LanguageModelTool] {
+        get { tools as? [LanguageModelTool] ?? [] }
+        set { tools = newValue }
+    }
 }
 #endif
 

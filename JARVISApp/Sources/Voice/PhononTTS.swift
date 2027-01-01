@@ -501,10 +501,10 @@ final class PhononTTS: ObservableObject {
     /// Get voices with Core ML neural models available.
     private func getAvailableNeuralVoices() async -> [Voice] {
         // In iOS 17+, many system voices have neural variants
-        // Check AVSpeechSynthesisVoice for .isNeural property
+        // Check AVSpeechSynthesisVoice for .quality == .enhanced property
         let voices = AVSpeechSynthesisVoice.speechVoices()
         return Voice.allCases.compactMap { voice in
-            voices.first { $0.identifier == voice.identifier && $0.isNeural } != nil ? voice : nil
+            voices.first { $0.identifier == voice.identifier && $0.quality == .enhanced } != nil ? voice : nil
         }
     }
     
@@ -544,7 +544,7 @@ final class PhononTTS: ObservableObject {
         utterance.volume = useVolume
         
         // Use neural voice if available
-        if let neuralVoice = AVSpeechSynthesisVoice.speechVoices().first(where: { $0.identifier == useVoice.identifier && $0.isNeural }) {
+        if let neuralVoice = AVSpeechSynthesisVoice.speechVoices().first(where: { $0.identifier == useVoice.identifier && $0.quality == .enhanced }) {
             utterance.voice = neuralVoice
         }
         
@@ -563,7 +563,7 @@ final class PhononTTS: ObservableObject {
         synthesizer?.speak(utterance)
         
         // Start progress timer for non-neural voices
-        if utterance.voice?.isNeural != true {
+        if utterance.voice?.quality == .enhanced != true {
             startProgressTimer(for: utterance)
         }
     }
@@ -748,7 +748,7 @@ final class PhononTTS: ObservableObject {
             return .unavailable
         }
         
-        if sysVoice.isNeural {
+        if sysVoice.quality == .enhanced {
             return .neural
         } else if sysVoice.quality == .enhanced {
             return .premium

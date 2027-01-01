@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import UniformTypeIdentifiers
 
@@ -216,7 +217,7 @@ public struct GGUFParser {
         guard let versionData = try? handle.read(upToCount: 4), versionData.count == 4 else {
             throw ModelImportError.validationFailed("Cannot read version")
         }
-        let version = versionData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
+        let version = versionData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.bitPattern
         guard version >= 1 && version <= 3 else {
             throw ModelImportError.validationFailed("Unsupported GGUF version: \(version)")
         }
@@ -230,7 +231,7 @@ public struct GGUFParser {
         guard let kvCountData = try? handle.read(upToCount: 8), kvCountData.count == 8 else {
             throw ModelImportError.validationFailed("Cannot read KV count")
         }
-        let kvCount = kvCountData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
+        let kvCount = kvCountData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bitPattern
 
         // Parse metadata key-value pairs
         var metadata = ModelMetadata(
@@ -248,7 +249,7 @@ public struct GGUFParser {
         for _ in 0..<kvCount {
             // Read key length (8 bytes)
             guard let keyLenData = try? handle.read(upToCount: 8), keyLenData.count == 8 else { break }
-            let keyLen = keyLenData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
+            let keyLen = keyLenData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bitPattern
             guard keyLen > 0 && keyLen < 1024 else { break }
 
             // Read key
@@ -257,7 +258,7 @@ public struct GGUFParser {
 
             // Read value type (4 bytes)
             guard let typeData = try? handle.read(upToCount: 4), typeData.count == 4 else { break }
-            let valueType = typeData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
+            let valueType = typeData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.bitPattern
 
             // Read value based on type
             let value = try readGGUFValue(handle: handle, type: valueType)
@@ -305,8 +306,8 @@ public struct GGUFParser {
             parameterCount = metadata.parameterCount
         }
 
-        let quantization = (dict["general.quantization_version"] as? String).flatMap(QuantizationFormat.init(rawValue:))
-            ?? (dict["general.file_type"] as? UInt32).flatMap { QuantizationFormat.fromGGMLType($0) }
+        let quantization = (dict["general.quantization_version"] as? String).flatMap(ModelInfo.ModelFormat.init(rawValue:))
+            ?? (dict["general.file_type"] as? UInt32).flatMap { ModelInfo.ModelFormat.fromGGMLType($0) }
             ?? metadata.quantization
 
         let contextLength = (dict["llama.context_length"] as? UInt32).map(Int.init)
@@ -368,34 +369,34 @@ public struct GGUFParser {
             return Int8(bitPattern: data[0])
         case 2: // uint16
             guard let data = try? handle.read(upToCount: 2), data.count == 2 else { throw ModelImportError.validationFailed("Read uint16") }
-            return data.withUnsafeBytes { $0.loadUnaligned(as: UInt16.self) }.littleEndian
+            return data.withUnsafeBytes { $0.loadUnaligned(as: UInt16.self) }.bitPattern
         case 3: // int16
             guard let data = try? handle.read(upToCount: 2), data.count == 2 else { throw ModelImportError.validationFailed("Read int16") }
-            return Int16(bitPattern: data.withUnsafeBytes { $0.loadUnaligned(as: UInt16.self) }.littleEndian)
+            return Int16(bitPattern: data.withUnsafeBytes { $0.loadUnaligned(as: UInt16.self) }.bitPattern)
         case 4: // uint32
             guard let data = try? handle.read(upToCount: 4), data.count == 4 else { throw ModelImportError.validationFailed("Read uint32") }
-            return data.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
+            return data.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.bitPattern
         case 5: // int32
             guard let data = try? handle.read(upToCount: 4), data.count == 4 else { throw ModelImportError.validationFailed("Read int32") }
-            return Int32(bitPattern: data.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian)
+            return Int32(bitPattern: data.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.bitPattern)
         case 6: // float32
             guard let data = try? handle.read(upToCount: 4), data.count == 4 else { throw ModelImportError.validationFailed("Read float32") }
-            return data.withUnsafeBytes { $0.loadUnaligned(as: Float32.self) }.littleEndian
+            return data.withUnsafeBytes { $0.loadUnaligned(as: Float32.self) }.bitPattern
         case 7: // bool
             guard let data = try? handle.read(upToCount: 1), data.count == 1 else { throw ModelImportError.validationFailed("Read bool") }
             return data[0] != 0
         case 8: // string
             guard let lenData = try? handle.read(upToCount: 8), lenData.count == 8 else { throw ModelImportError.validationFailed("Read string len") }
-            let len = lenData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
+            let len = lenData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bitPattern
             guard len > 0 && len < 1024*1024 else { throw ModelImportError.validationFailed("Invalid string len") }
             guard let data = try? handle.read(upToCount: Int(len)), data.count == len,
                   let str = String(data: data, encoding: .utf8) else { throw ModelImportError.validationFailed("Read string") }
             return str
         case 9: // array
             guard let lenData = try? handle.read(upToCount: 8), lenData.count == 8 else { throw ModelImportError.validationFailed("Read array len") }
-            let len = lenData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
+            let len = lenData.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bitPattern
             guard let typeData = try? handle.read(upToCount: 4), typeData.count == 4 else { throw ModelImportError.validationFailed("Read array type") }
-            let elemType = typeData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian
+            let elemType = typeData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.bitPattern
             var array: [Any] = []
             for _ in 0..<len {
                 array.append(try readGGUFValue(handle: handle, type: elemType))
@@ -403,13 +404,13 @@ public struct GGUFParser {
             return array
         case 10: // uint64
             guard let data = try? handle.read(upToCount: 8), data.count == 8 else { throw ModelImportError.validationFailed("Read uint64") }
-            return data.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian
+            return data.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bitPattern
         case 11: // int64
             guard let data = try? handle.read(upToCount: 8), data.count == 8 else { throw ModelImportError.validationFailed("Read int64") }
-            return Int64(bitPattern: data.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.littleEndian)
+            return Int64(bitPattern: data.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }.bitPattern)
         case 12: // float64
             guard let data = try? handle.read(upToCount: 8), data.count == 8 else { throw ModelImportError.validationFailed("Read float64") }
-            return data.withUnsafeBytes { $0.loadUnaligned(as: Float64.self) }.littleEndian
+            return data.withUnsafeBytes { $0.loadUnaligned(as: Float64.self) }.bitPattern
         default:
             throw ModelImportError.validationFailed("Unknown GGUF value type: \(type)")
         }
@@ -443,11 +444,11 @@ extension QuantizationFormat {
     static func fromGGMLType(_ type: UInt32) -> QuantizationFormat? {
         // GGML quantization types
         switch type {
-        case 2: return .q4_0  // Q4_0
-        case 3: return .q4_1  // Q4_1
+        case 2: return .GGMLQuantization.q4_0  // Q4_0
+        case 3: return .GGMLQuantization.q4_1  // Q4_1
         case 8: return .q8_0  // Q8_0
-        case 10: return .q5_0 // Q5_0
-        case 11: return .q5_1 // Q5_1
+        case 10: return .GGMLQuantization.q5_0 // Q5_0
+        case 11: return .GGMLQuantization.q5_1 // Q5_1
         case 13: return .q2K  // Q2_K
         case 14: return .q3KM // Q3_K_M
         case 15: return .q4KM // Q4_K_M
@@ -481,7 +482,7 @@ public struct FilenameParser {
         var quantization: QuantizationFormat? = nil
 
         // Extract quantization
-        for quant in QuantizationFormat.allCases {
+        for quant in ModelInfo.ModelFormat.allCases {
             let patterns = [
                 "-\(quant.rawValue)",
                 "_\(quant.rawValue)",

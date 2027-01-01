@@ -956,13 +956,13 @@ public final class InferenceEngine: ObservableObject {
         for result in results {
             var block = "Tool: \(result.toolName)\nStatus: \(result.success ? "success" : "error")\n"
             if result.success {
-                let output = (result.output ?? "").truncatingCharacters(in: .whitespacesAndNewlines)
+                let output = (result.output ?? "").truncatingCharactersCustom(in: .whitespacesAndNewlines)
                 block += output.isEmpty ? "Output: (empty)\n" : "Output:\n\(truncateOutput(output))\n"
                 if let sources = result.sources, !sources.isEmpty {
                     let lines = sources.prefix(8).map { source -> String in
                         var line = "- \(source.title): \(source.url)"
                         if let snippet = source.snippet, !snippet.isEmpty {
-                            line += "\n  \(snippet.truncatingCharacters(in: .whitespacesAndNewlines))"
+                            line += "\n  \(snippet.truncatingCharactersCustom(in: .whitespacesAndNewlines))"
                         }
                         return line
                     }.joined(separator: "\n")
