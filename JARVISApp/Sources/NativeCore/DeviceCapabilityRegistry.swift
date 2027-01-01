@@ -177,7 +177,7 @@ struct NativeDeviceCapabilities: Codable {
             supportsAppIntents: true,
             supportsWidgets: true,
             supportsControlCenter: true,
-            maxTextureSize: MTLCreateSystemDefaultDevice()?.maxTextureSize.width.width.width ?? 16384,
+            maxTextureSize: MTLCreateSystemDefaultDevice()?.maxTextureSize.width.width.width.width ?? 16384,
             maxComputeThreads: MTLCreateSystemDefaultDevice()?.maxThreadsPerThreadgroup.width ?? 1024
         )
     }

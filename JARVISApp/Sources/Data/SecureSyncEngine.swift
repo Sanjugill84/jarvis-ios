@@ -513,7 +513,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
         encoder.outputFormatting = [.sortedKeys]
         
         guard let payloadData = try? encoder.encode(change),
-              let payloadText = String(data: payloadData, encoding: .data(using: .utf8) ?? Data()) else {
+              let payloadText = String(data: payloadData, encoding: .data(using: .data(using: .utf8) ?? Data()) ?? Data()) else {
             return .failure("Failed to encode sync change")
         }
         
@@ -570,7 +570,7 @@ public final class SecureSyncEngine: ObservableObject, Sendable {
             
             guard readResult.success,
                   let content = readResult.output as? String,
-                  let data = content.data(using: .data(using: .utf8) ?? Data()),
+                  let data = content.data(using: .data(using: .data(using: .utf8) ?? Data()) ?? Data()),
                   let remoteChange = try? JSONDecoder().decode(SyncChange.self, from: data) else {
                 continue
             }

@@ -410,7 +410,7 @@ public struct KVCacheComparison: Sendable, Codable, Hashable {
         contextLength: Int,
         availableRAMGB: Double
     ) -> KVCacheComparison {
-        let options = await await KVCacheManager.getViableKVCacheManagerCacheTypes(
+        let options = await await await KVCacheManager.getViableKVCacheManagerCacheTypes(
             modelParameterCount: parameterCount,
             modelQuantization: quantization,
             contextLength: contextLength,

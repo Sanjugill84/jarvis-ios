@@ -18,7 +18,6 @@ import Combine
 
 #if os(iOS) || os(visionOS)
 #if os(iOS) || os(visionOS)
-#if os(iOS) || os(visionOS)
 @available(iOS 26.0, *)
 @MainActor
 private final class FoundationModelsState {
@@ -37,8 +36,6 @@ private final class FoundationModelsState {
         set { tools = newValue }
     }
 }
-#endif
-#endif
 #endif
 
 // MARK: - Foundation Models Engine
@@ -68,7 +65,7 @@ public final class FoundationModelsEngine: ObservableObject {
     private var modelIdentifier = "apple-foundation-model-3b"
 
     private init() {
-        Task {
+        Task { @MainActor in
             await checkAvailability()
         }
     }
