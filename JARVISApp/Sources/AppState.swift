@@ -82,13 +82,13 @@ final class AppState: ObservableObject {
 
     func selectModel(_ model: LocalModel) {
         let modelInfo = model.toModelInfo()
-        let manager = inferenceManager
-        Task { @MainActor in
+        Task.detached { @MainActor [weak self] in
+            guard let self = self else { return }
             do {
-                try await manager?.loadModel(modelInfo)
-                currentModel = manager?.currentModel
+                try await self.inferenceManager?.loadModel(modelInfo)
+                self.currentModel = self.inferenceManager?.currentModel
             } catch {
-                mcpError = error.localizedDescription
+                self.mcpError = error.localizedDescription
             }
         }
     }
