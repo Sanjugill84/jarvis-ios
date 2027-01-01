@@ -13,7 +13,7 @@ settings:
     CODE_SIGN_IDENTITY: ""
     CODE_SIGNING_ALLOWED: NO
     CODE_SIGNING_REQUIRED: NO
-    SWIFT_VERSION: 6.0
+    SWIFT_VERSION: 5.0
     CLANG_CXX_LANGUAGE_STANDARD: "c++20"
     ENABLE_BITCODE: NO
     MACOSX_DEPLOYMENT_TARGET: 14.0
@@ -83,7 +83,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
         ENABLE_BITCODE: NO
         OTHER_LDFLAGS: -framework AVFoundation -framework Speech -framework CoreML -framework Accelerate
@@ -100,7 +100,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
         ENABLE_BITCODE: NO
         OTHER_SWIFT_FLAGS: -D FOUNDATION_MODELS_AVAILABLE
@@ -117,7 +117,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -134,7 +134,7 @@ targets:
         product: LlamaSwift
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
         ENABLE_BITCODE: NO
     entitlements:
@@ -150,7 +150,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -165,7 +165,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -180,7 +180,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -195,7 +195,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -210,7 +210,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -225,7 +225,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -240,7 +240,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -255,7 +255,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -270,7 +270,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -285,7 +285,7 @@ targets:
       - target: JARVISApp
     settings:
       base:
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -304,7 +304,7 @@ targets:
         INFOPLIST_FILE: JARVISApp/Widgets/JARVISWidgetExtension/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.sanju.jarvis.agi.WidgetExtension
         PRODUCT_NAME: JARVISWidgetExtension
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -323,7 +323,7 @@ targets:
         INFOPLIST_FILE: JARVISApp/AppIntents/JARVISAppIntentsExtension/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.sanju.jarvis.agi.AppIntentsExtension
         PRODUCT_NAME: JARVISAppIntentsExtension
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements
@@ -342,7 +342,7 @@ targets:
         INFOPLIST_FILE: JARVISApp/LiveActivities/JARVISLiveActivityExtension/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.sanju.jarvis.agi.LiveActivityExtension
         PRODUCT_NAME: JARVISLiveActivityExtension
-        SWIFT_VERSION: 6.0
+        SWIFT_VERSION: 5.0
         IPHONEOS_DEPLOYMENT_TARGET: 17.0
     entitlements:
       path: JARVISApp/JARVISApp.entitlements

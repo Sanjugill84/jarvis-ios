@@ -80,6 +80,8 @@ struct JARVISFont {
     static let monoBody = Font.system(.body, design: .monospaced)
     static let monoCaption = Font.system(.caption, design: .monospaced)
     static let monoCaption2 = Font.system(.caption2, design: .monospaced)
+    static let mono = Font.system(.body, design: .monospaced)
+    static let monospace = Font.system(.body, design: .monospaced)
 }
 
 // MARK: - Glass Panel Modifier

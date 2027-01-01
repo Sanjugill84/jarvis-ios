@@ -823,23 +823,6 @@ public final class Conversation: Codable, Identifiable, @unchecked Sendable {
     }
 }
 
-public final class InferenceSettings: ObservableObject {
-    public static let shared = InferenceSettings()
-    
-    public var systemPrompt: String = ""
-    public var temperature: Double = 0.7
-    public var topP: Double = 0.9
-    public var topK: Int = 40
-    public var minP: Double = 0.05
-    public var repeatPenalty: Double = 1.1
-    public var maxTokens: Int = 1024
-    public var contextLength: Int = 4096
-    public var enableThinking: Bool = false
-    public var autoLoadOnLaunch: Bool = true
-    
-    private init() {}
-}
-
 public struct ExporterBenchmarkResult: Identifiable, Codable, Sendable {
     public let id: UUID
     public let modelId: String
