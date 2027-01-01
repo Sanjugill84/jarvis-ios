@@ -1,8 +1,8 @@
 import Foundation
 import SwiftUI
 
-// Use InferenceEvents.ModelFormat for local models
-typealias LocalModelFormat = InferenceEvents.ModelFormat
+// Use ModelInfo.ModelFormat from InferenceEvents for local models
+typealias LocalModelFormat = ModelInfo.ModelFormat
 
 /// Model manager for local and remote model management
 @MainActor
