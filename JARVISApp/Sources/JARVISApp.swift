@@ -59,16 +59,6 @@ struct JARVISApp: App {
                     handleOpenURL(url)
                 }
         }
-        #if os(iOS)
-        // App Intents extension
-        .appIntent(JARVISAppIntent.self)
-        // Widgets
-        .widgetBundle(JARVISWidgetBundle.self)
-        // Live Activities
-        .liveActivity(JARVISLiveActivityAttributes.self)
-        // Controls
-        .control(JARVISControlWidget.self)
-        #endif
     }
 
     /// Handle GGUF files opened from Files, Share Sheet, or AirDrop.
@@ -144,7 +134,7 @@ struct JARVISApp: App {
 
         Task {
             await scheduler.processPendingTasks()
-            await appState.mcpClient.connectToJarvisMCP(token: MCPKeychain.load())
+            try? await appState.mcpClient.connectToJarvisMCP(token: MCPKeychain.load())
         }
 
         // 15. Update last seen
@@ -155,41 +145,42 @@ struct JARVISApp: App {
 /// Register all JARVIS tools with the tool manager
 private func registerAllJARVISTools() {
     let toolManager = JARVISToolManager.shared
+    let legacyRegistry = LegacyToolRegistry.shared
     
     // Research & Intelligence
-    toolManager.register(StartResearchMissionTool())
-    toolManager.register(CaptureThoughtTool())
+    toolManager.register(StartResearchMissionTool.self)
+    toolManager.register(CaptureThoughtTool.self)
     
     // Device Diagnostics
-    toolManager.register(DeviceDiagnosticsTool())
+    toolManager.register(DeviceDiagnosticsTool.self)
     
     // Voice Tools
-    toolManager.register(StartVoiceSessionTool())
-    toolManager.register(StopVoiceSessionTool())
+    legacyRegistry.register(StartVoiceSessionTool())
+    legacyRegistry.register(StopVoiceSessionTool())
     
     // Model Management
-    toolManager.register(LoadModelTool())
-    toolManager.register(UnloadModelTool())
-    toolManager.register(DownloadModelTool())
-    toolManager.register(DeleteModelTool())
+    legacyRegistry.register(LoadModelTool())
+    legacyRegistry.register(UnloadModelTool())
+    legacyRegistry.register(DownloadModelTool())
+    legacyRegistry.register(DeleteModelTool())
     
     // Memory Tools
-    toolManager.register(SearchMemoryTool())
-    toolManager.register(ClearMemoryTool())
+    legacyRegistry.register(SearchMemoryTool())
+    legacyRegistry.register(ClearMemoryTool())
     
     // MCP Tools
-    toolManager.register(ConnectMCPTool())
-    toolManager.register(DisconnectMCPTool())
-    toolManager.register(ExecuteMCPTool())
+    legacyRegistry.register(ConnectMCPTool())
+    legacyRegistry.register(DisconnectMCPTool())
+    legacyRegistry.register(ExecuteMCPTool())
     
     // System Tools
-    toolManager.register(SystemInfoTool())
-    toolManager.register(BatteryStatusTool())
-    toolManager.register(NetworkStatusTool())
+    legacyRegistry.register(SystemInfoTool())
+    legacyRegistry.register(BatteryStatusTool())
+    legacyRegistry.register(NetworkStatusTool())
     
     // Settings Tools
-    toolManager.register(UpdateSettingsTool())
-    toolManager.register(GetSettingsTool())
+    legacyRegistry.register(UpdateSettingsTool())
+    legacyRegistry.register(GetSettingsTool())
 }
 
 // MARK: - Supporting Types for App Intents, Widgets, Live Activities, Controls
@@ -213,35 +204,34 @@ struct JARVISAppIntent: AppIntent {
 struct JARVISWidgetBundle: WidgetBundle {
     var body: some Widget {
         JARVISWidget()
-        JARVISStatusWidget()
-        JARVISModelWidget()
-        JARVISVoiceWidget()
     }
 }
 
-struct JARVISLiveActivityAttributes: ActivityAttributes {
-    public struct ContentState: Codable, Hashable {
-        var status: String
-        var progress: Double
-        var modelName: String?
-    }
-    
-    public var sessionId: String
-    public var startTime: Date
-}
-
-struct JARVISControlWidget: ControlWidget {
-    static var kind: String = "com.sanju.jarvis.agi.control"
-    
-    var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: Self.kind) {
-            ControlWidgetButton("JARVIS") {
-                // Start voice session
-            } label: {
-                Label("JARVIS", systemImage: "waveform")
-            }
+struct JARVISWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "com.sanju.jarvis.agi.widget", provider: JARVISWidgetTimelineProvider()) { _ in
+            Text("JARVIS")
         }
-        .displayName("JARVIS Voice")
-        .description("Start a voice session with JARVIS")
+        .configurationDisplayName("JARVIS")
+        .description("JARVIS status widget")
     }
 }
+
+struct JARVISWidgetEntry: TimelineEntry {
+    let date: Date
+}
+
+struct JARVISWidgetTimelineProvider: TimelineProvider {
+    func placeholder(in context: Context) -> JARVISWidgetEntry {
+        JARVISWidgetEntry(date: Date())
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (JARVISWidgetEntry) -> Void) {
+        completion(JARVISWidgetEntry(date: Date()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<JARVISWidgetEntry>) -> Void) {
+        completion(Timeline(entries: [JARVISWidgetEntry(date: Date())], policy: .never))
+    }
+}
+

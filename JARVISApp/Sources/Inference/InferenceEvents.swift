@@ -444,20 +444,20 @@ public struct ChatMessage: Sendable, Codable, Equatable {
 
 /// Sampling options for token generation.
 public struct SamplingOptions: Sendable, Codable, Equatable {
-    public let temperature: Float
-    public let topP: Float
-    public let topK: Int32
-    public let minP: Float
-    public let repeatPenalty: Float
-    public let repeatLastN: Int32
-    public let maxTokens: Int
-    public let seed: UInt64
-    public let enableThinking: Bool
-    public let mirostat: Int
-    public let mirostatTau: Float
-    public let mirostatEta: Float
-    public let grammar: String?
-    public let jsonSchema: String?
+    public var temperature: Float
+    public var topP: Float
+    public var topK: Int32
+    public var minP: Float
+    public var repeatPenalty: Float
+    public var repeatLastN: Int32
+    public var maxTokens: Int
+    public var seed: UInt64
+    public var enableThinking: Bool
+    public var mirostat: Int
+    public var mirostatTau: Float
+    public var mirostatEta: Float
+    public var grammar: String?
+    public var jsonSchema: String?
 
     public init(
         temperature: Float = 0.7,

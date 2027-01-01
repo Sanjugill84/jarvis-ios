@@ -18,7 +18,7 @@ struct MemoryView: View {
                             NavigationLink {
                                 ConversationDetailView(conversation: conversation)
                             } label: {
-                                ConversationRow(conversation: conversation, isActive: appState.activeConversation?.id == conversation.id)
+                                MemoryConversationRow(conversation: conversation, isActive: appState.activeConversation?.id == conversation.id)
                             }
                         }
                         .onDelete { indexSet in
@@ -51,7 +51,7 @@ struct MemoryView: View {
     }
 }
 
-struct ConversationRow: View {
+struct MemoryConversationRow: View {
     let conversation: ChatConversation
     let isActive: Bool
 

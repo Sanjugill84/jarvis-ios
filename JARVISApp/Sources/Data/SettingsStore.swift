@@ -184,7 +184,7 @@ public struct DefaultSettings {
     public static let defaultRepeatPenalty: Double = 1.1
     public static let defaultMaxTokens: Int = 2048
     public static let defaultContextSize: Int = 4096
-    public static let defaultSystemPrompt: String = JARVISIdentity.systemPrompt
+    public static let defaultSystemPrompt: String = StoredJARVISIdentity.systemPrompt
     public static let reasoningEnabled: Bool = true
     public static let reasoningMaxTokens: Int = 2048
     
@@ -204,7 +204,7 @@ public struct DefaultSettings {
     public static let defaultQuantization: Quantization = .q4km
     public static let autoLoadOnLaunch: Bool = true
     public static let autoSwitchToRemote: Bool = false
-    public static let preferredModelFormat: ModelFormat = .gguf
+    public static let preferredModelFormat: StoredModelFormat = .gguf
     
     // Voice
     public static let sttModel: STTModel = .base
@@ -234,7 +234,7 @@ public struct DefaultSettings {
     public static let tailscaleEnabled: Bool = false
     
     // UI
-    public static let theme: AppTheme = .system
+    public static let theme: StoredAppTheme = .system
     public static let fontSize: FontSize = .medium
     public static let showTokenUsage: Bool = true
     public static let showReasoning: Bool = true
@@ -283,7 +283,7 @@ public enum Quantization: String, Codable, CaseIterable, Sendable {
     case iq4xs = "iq4_xs"
 }
 
-public enum ModelFormat: String, Codable, CaseIterable, Sendable {
+public enum StoredModelFormat: String, Codable, CaseIterable, Sendable {
     case gguf = "gguf"
     case mlx = "mlx"
     case safetensors = "safetensors"
@@ -306,7 +306,7 @@ public enum VADSensitivity: String, Codable, CaseIterable, Sendable {
 
 // Types like BackupFrequency and ExportFormat are defined in BackupManager and ExportManager respectively
 
-public enum AppTheme: String, Codable, CaseIterable, Sendable {
+public enum StoredAppTheme: String, Codable, CaseIterable, Sendable {
     case light = "light"
     case dark = "dark"
     case system = "system"
@@ -321,7 +321,7 @@ public enum FontSize: String, Codable, CaseIterable, Sendable {
 
 // MARK: - JARVIS Identity (for default system prompt)
 
-private struct JARVISIdentity {
+private struct StoredJARVISIdentity {
     static let systemPrompt = """
         You are JARVIS, an advanced AI assistant created by Sanjugill84.
         You run locally on iOS devices via llama.cpp with Metal acceleration.
@@ -716,8 +716,8 @@ public final class SettingsStore: ObservableObject, Sendable {
         set { set(SettingsKeys.autoSwitchToRemote, value: newValue, category: .model) }
     }
     
-    public var preferredModelFormat: ModelFormat {
-        get { ModelFormat(rawValue: get(SettingsKeys.preferredModelFormat, default: DefaultSettings.preferredModelFormat.rawValue)) ?? .gguf }
+    public var preferredModelFormat: StoredModelFormat {
+        get { StoredModelFormat(rawValue: get(SettingsKeys.preferredModelFormat, default: DefaultSettings.preferredModelFormat.rawValue)) ?? .gguf }
         set { set(SettingsKeys.preferredModelFormat, value: newValue.rawValue, category: .model) }
     }
     
@@ -826,8 +826,8 @@ public final class SettingsStore: ObservableObject, Sendable {
     
     // MARK: - Typed Accessors (UI)
     
-    public var theme: AppTheme {
-        get { AppTheme(rawValue: get(SettingsKeys.theme, default: DefaultSettings.theme.rawValue)) ?? .system }
+    public var theme: StoredAppTheme {
+        get { StoredAppTheme(rawValue: get(SettingsKeys.theme, default: DefaultSettings.theme.rawValue)) ?? .system }
         set { set(SettingsKeys.theme, value: newValue.rawValue, category: .ui) }
     }
     

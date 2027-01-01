@@ -154,8 +154,8 @@ public actor LlamaEngine {
     public static let shared = LlamaEngine()
 
     // MARK: Private State
-    private var model: LLMModel?
-    private var context: LLMContext?
+    var model: LLMModel?
+    var context: LLMContext?
     private var summary: LoadedModelSummary?
     private var loadedPath: String?
     private var loadedConfig: ModelLoadConfig?
@@ -205,7 +205,7 @@ public actor LlamaEngine {
            loadedConfig?.threads == threads,
            loadedConfig?.batchSize == config.batchSize,
            loadedConfig?.uBatchSize == config.uBatchSize,
-           loadedConfig?.useFlashAttention == (config.flashAttention != .disabled),
+           loadedConfig?.flashAttention == config.flashAttention,
            loadedConfig?.kvCacheType == config.kvCacheType,
            loadedConfig?.useMmap == config.useMmap {
             return summary
@@ -218,11 +218,6 @@ public actor LlamaEngine {
 
         unloadLocked()
         let start = Date()
-
-        // Apply memory management settings
-        if config.useMlock {
-            llama_mlock()
-        }
 
         // Load model with GPU offload and mmap
         var modelParams = LLMModelParams.default
@@ -938,49 +933,6 @@ public actor LlamaEngine {
     private func statusMessage(_ message: String) {
         // Could emit to a status stream if needed
         print("[LlamaEngine] \(message)")
-    }
-}
-
-// MARK: - Sampler Chain
-
-/// Simplified sampler chain wrapper.
-public struct LLMSamplerChain: Sendable {
-    let nVocab: Int
-    let options: SamplingOptions
-    private var samplerChain: OpaquePointer? // llama_sampler_chain*
-
-    public init?(nVocab: Int, options: SamplingOptions) {
-        self.nVocab = nVocab
-        self.options = options
-        // In real implementation, this would create llama_sampler_chain
-        // For now, we assume it works
-    }
-
-    public func sample(context: LLMContext) -> LLMToken {
-        // Real implementation would use llama_sampler_chain_sample
-        // This is a placeholder
-        return context.sample(options: options)
-    }
-}
-
-// MARK: - LLMContext Extensions
-
-extension LLMContext {
-    /// Sample a token using the given options.
-    fileprivate func sample(options: SamplingOptions) -> LLMToken {
-        // This would use llama_sampler_chain in real implementation
-        // Placeholder for compilation
-        return llama_sample_token(self.ctx, options.toLlamaSamplerParams(), nil, 0)
-    }
-}
-
-// MARK: - Sampling Options Conversion
-
-extension SamplingOptions {
-    fileprivate func toLlamaSamplerParams() -> llama_sampler_params {
-        // Convert to llama.cpp sampler params
-        // Placeholder
-        return llama_sampler_params()
     }
 }
 

@@ -71,7 +71,7 @@ public struct ExportOptions: Sendable, Codable, Hashable {
 
 /// Complete export data structure.
 public struct ExportData: Sendable, Codable {
-    public let metadata: ExportMetadata
+    public let metadata: ModelExportMetadata
     public let models: [ExportedModel]?
     public let conversations: [ExportedConversation]?
     public let settings: ExportedSettings?
@@ -79,7 +79,7 @@ public struct ExportData: Sendable, Codable {
     public let systemInfo: ExportedSystemInfo?
 
     public init(
-        metadata: ExportMetadata,
+        metadata: ModelExportMetadata,
         models: [ExportedModel]? = nil,
         conversations: [ExportedConversation]? = nil,
         settings: ExportedSettings? = nil,
@@ -96,7 +96,7 @@ public struct ExportData: Sendable, Codable {
 }
 
 /// Export metadata.
-public struct ExportMetadata: Sendable, Codable {
+public struct ModelExportMetadata: Sendable, Codable {
     public let version: String
     public let exportedAt: Date
     public let exportedBy: String
@@ -106,8 +106,8 @@ public struct ExportMetadata: Sendable, Codable {
     public let iOSVersion: String
     public let options: ExportOptions
 
-    public static func create(options: ExportOptions) -> ExportMetadata {
-        ExportMetadata(
+    public static func create(options: ExportOptions) -> ModelExportMetadata {
+        ModelExportMetadata(
             version: "2.0",
             exportedAt: Date(),
             exportedBy: "JARVIS iOS",
@@ -286,7 +286,7 @@ public final class ModelExporter: ObservableObject, Sendable {
 
         // Collect data
         exportProgress = 0.1
-        let metadata = ExportMetadata.create(options: options)
+        let metadata = ModelExportMetadata.create(options: options)
 
         let exportedModels = options.includeModels ? models.map(ExportedModel.init) : nil
         exportProgress = 0.3
@@ -501,7 +501,7 @@ public final class ModelExporter: ObservableObject, Sendable {
 
     /// Export to SPDX format.
     private func exportSPDX(_ data: ExportData, options: ExportOptions) async throws -> URL {
-        var spdx = SPDXDocument(
+        var spdx = ModelSPDXDocument(
             spdxVersion: "SPDX-2.3",
             dataLicense: "CC0-1.0",
             spdxId: "SPDXRef-DOCUMENT",
@@ -513,7 +513,7 @@ public final class ModelExporter: ObservableObject, Sendable {
                 licenseListVersion: "3.21"
             ),
             packages: data.models?.map { model in
-                SPDXPackage(
+                ModelSPDXPackage(
                     spdxId: "SPDXRef-Package-\(model.id)",
                     name: model.name,
                     downloadLocation: model.downloadURL ?? "NOASSERTION",
@@ -603,14 +603,14 @@ private struct CycloneDXProperty: Codable {
 
 // MARK: - SPDX Models
 
-private struct SPDXDocument: Codable {
+private struct ModelSPDXDocument: Codable {
     let spdxVersion: String
     let dataLicense: String
     let spdxId: String
     let name: String
     let documentNamespace: String
     let creationInfo: SPDXCreationInfo
-    let packages: [SPDXPackage]
+    let packages: [ModelSPDXPackage]
     let relationships: [String]
 }
 
@@ -620,7 +620,7 @@ private struct SPDXCreationInfo: Codable {
     let licenseListVersion: String
 }
 
-private struct SPDXPackage: Codable {
+private struct ModelSPDXPackage: Codable {
     let spdxId: String
     let name: String
     let downloadLocation: String

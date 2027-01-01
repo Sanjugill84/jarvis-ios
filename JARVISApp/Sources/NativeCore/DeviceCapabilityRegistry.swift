@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import UIKit
 import Metal
 import MetalPerformanceShaders
@@ -8,15 +9,15 @@ import MetalPerformanceShaders
 final class DeviceCapabilityRegistry: ObservableObject {
     static let shared = DeviceCapabilityRegistry()
 
-    @Published var deviceInfo: DeviceInfo
-    @Published var capabilities: DeviceCapabilities
+    @Published var deviceInfo: NativeDeviceInfo
+    @Published var capabilities: NativeDeviceCapabilities
     @Published var thermalState: ProcessInfo.ThermalState = .nominal
     @Published var batteryLevel: Float = -1
     @Published var batteryState: UIDevice.BatteryState = .unknown
 
     private init() {
-        self.deviceInfo = DeviceInfo.current()
-        self.capabilities = DeviceCapabilities.detect()
+        self.deviceInfo = NativeDeviceInfo.current()
+        self.capabilities = NativeDeviceCapabilities.detect()
         startMonitoring()
     }
 
@@ -52,8 +53,8 @@ final class DeviceCapabilityRegistry: ObservableObject {
     }
 
     func refresh() {
-        deviceInfo = DeviceInfo.current()
-        capabilities = DeviceCapabilities.detect()
+        deviceInfo = NativeDeviceInfo.current()
+        capabilities = NativeDeviceCapabilities.detect()
     }
 
     func canRunModel(_ spec: ModelSpec) -> Bool {
@@ -88,7 +89,7 @@ struct NativeDeviceInfo: Codable {
     let processorCount: Int
     let isSimulator: Bool
 
-    static func current() -> DeviceInfo {
+    static func current() -> NativeDeviceInfo {
         var modelIdentifier = ""
         var modelName = ""
         
@@ -131,7 +132,7 @@ struct NativeDeviceInfo: Codable {
 
 // MARK: - Device Capabilities
 
-struct DeviceCapabilities: Codable {
+struct NativeDeviceCapabilities: Codable {
     let hasNeuralEngine: Bool
     let hasMetalGPU: Bool
     let metalGPUFamily: String
@@ -148,7 +149,7 @@ struct DeviceCapabilities: Codable {
     let maxTextureSize: Int
     let maxComputeThreads: Int
 
-    static func detect() -> DeviceCapabilities {
+    static func detect() -> NativeDeviceCapabilities {
         let processInfo = ProcessInfo.processInfo
         
         // Estimate available memory (conservative)
@@ -162,10 +163,10 @@ struct DeviceCapabilities: Codable {
         let supportsBF16 = ProcessInfo.processInfo.physicalMemory >= 4_000_000_000 // A14+ typically
         let supportsFP16 = true // All Metal devices support FP16
         
-        return DeviceCapabilities(
+        return NativeDeviceCapabilities(
             hasNeuralEngine: hasNeuralEngine,
             hasMetalGPU: true, // All iOS devices have Metal
-            metalGPUFamily: MTLDevice.systemDefault()?.name ?? "Unknown",
+            metalGPUFamily: MTLCreateSystemDefaultDevice()?.name ?? "Unknown",
             supportsBF16: supportsBF16,
             supportsFP16: supportsFP16,
             availableMemoryGB: Double(availableMemory) / (1024 * 1024 * 1024),
@@ -176,8 +177,8 @@ struct DeviceCapabilities: Codable {
             supportsAppIntents: true,
             supportsWidgets: true,
             supportsControlCenter: true,
-            maxTextureSize: MTLDevice.systemDefault()?.maxTextureSize ?? 16384,
-            maxComputeThreads: MTLDevice.systemDefault()?.maxThreadsPerThreadgroup ?? 1024
+            maxTextureSize: MTLCreateSystemDefaultDevice()?.maxTextureSize ?? 16384,
+            maxComputeThreads: MTLCreateSystemDefaultDevice()?.maxThreadsPerThreadgroup ?? 1024
         )
     }
 
@@ -199,5 +200,20 @@ struct DeviceCapabilities: Codable {
             }
         } catch {}
         return 0
+    }
+}
+
+// MARK: - Model Specification
+
+/// Minimal model specification used for capability checks.
+struct ModelSpec: Codable, Sendable {
+    let id: String
+    let name: String
+    let estimatedRAMGB: Double
+
+    init(id: String = "", name: String = "", estimatedRAMGB: Double) {
+        self.id = id
+        self.name = name
+        self.estimatedRAMGB = estimatedRAMGB
     }
 }

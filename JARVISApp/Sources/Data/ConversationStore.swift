@@ -207,14 +207,6 @@ public final class MessageRecord: Identifiable, Sendable {
     }
 }
 
-/// Message role enumeration.
-public enum MessageRole: String, Codable, Sendable {
-    case system = "system"
-    case user = "user"
-    case assistant = "assistant"
-    case tool = "tool"
-}
-
 /// Tool call record for persistence.
 @Model
 public final class ToolCallRecord: Identifiable, Sendable {

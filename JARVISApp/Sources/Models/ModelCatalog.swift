@@ -1456,7 +1456,7 @@ public struct ModelRecommendation {
 // MARK: - Quantization Comparison
 
 /// Data for comparing quantizations side-by-side.
-public struct QuantizationComparison: Sendable, Codable {
+public struct ModelCatalogQuantizationComparison: Sendable, Codable {
     public let model: CatalogModel
     public let variants: [QuantizationVariant]
     public let deviceRAMGB: Double

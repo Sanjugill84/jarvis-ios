@@ -33,7 +33,7 @@ public enum SyncOperation: String, Codable, Sendable {
 }
 
 /// Sync status for an entity.
-public enum SyncStatus: String, Codable, Sendable {
+public enum SyncOperationStatus: String, Codable, Sendable {
     case synced = "synced"
     case pending = "pending"
     case conflict = "conflict"
@@ -58,7 +58,7 @@ public struct SyncChange: Codable, Identifiable, Sendable {
     public let data: Data  // Encrypted payload
     public let localTimestamp: Date
     public var serverTimestamp: Date?
-    public var status: SyncStatus
+    public var status: SyncOperationStatus
     public var retryCount: Int
     public var error: String?
     public var deviceId: String
@@ -72,7 +72,7 @@ public struct SyncChange: Codable, Identifiable, Sendable {
         data: Data,
         localTimestamp: Date = Date(),
         serverTimestamp: Date? = nil,
-        status: SyncStatus = .pending,
+        status: SyncOperationStatus = .pending,
         retryCount: Int = 0,
         error: String? = nil,
         deviceId: String = UIDevice.current.identifierForVendor?.uuidString ?? "unknown",

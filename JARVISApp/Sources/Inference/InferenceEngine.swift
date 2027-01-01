@@ -910,55 +910,6 @@ public final class InferenceEngine: ObservableObject {
     }
 }
 
-// MARK: - Streaming Tool Filter (from InferenceManager)
-
-/// Holds back trailing characters that might be the start of a tool-call marker,
-/// and suppresses everything from a tool-call marker onward so raw markup never
-/// leaks into the visible chat bubble while a tool call is streaming.
-fileprivate struct StreamingToolFilter {
-    private static let markers = ["\u{3C}tool_call", "\u{3C}tool:"]
-    private var raw = ""
-    private(set) var emitted = ""
-
-    mutating func consume(_ delta: String) -> String {
-        raw += delta
-
-        var cut = raw.endIndex
-        for marker in Self.markers {
-            if let range = raw.range(of: marker, options: [.caseInsensitive]), range.lowerBound < cut {
-                cut = range.lowerBound
-            }
-        }
-
-        let prefix = raw[raw.startIndex..<cut]
-        let maxMarkerLength = Self.markers.map(\.count).max() ?? 16
-        var holdCount = 0
-        let tailLength = min(maxMarkerLength - 1, prefix.count)
-        if tailLength > 0 {
-            for length in stride(from: tailLength, through: 1, by: -1) {
-                let suffix = String(prefix.suffix(length)).lowercased()
-                if Self.markers.contains(where: { $0.hasPrefix(suffix) }) {
-                    holdCount = length
-                    break
-                }
-            }
-        }
-
-        var visibleEnd = cut
-        if holdCount > 0 {
-            visibleEnd = raw.index(visibleEnd, offsetBy: -holdCount)
-        }
-        guard visibleEnd >= raw.startIndex, visibleEnd <= raw.endIndex else { return "" }
-
-        let visible = String(raw[raw.startIndex..<visibleEnd])
-        guard visible.count > emitted.count, visible.hasPrefix(emitted) else { return "" }
-        let start = visible.index(visible.startIndex, offsetBy: emitted.count)
-        let newText = String(visible[start...])
-        emitted = visible
-        return newText
-    }
-}
-
 // MARK: - Imports for LlamaEngine extensions
 
 import LlamaSwift
@@ -999,21 +950,5 @@ extension LlamaEngine {
     public func isEndOfGeneration(_ token: LLMToken) async -> Bool {
         guard let context else { return true }
         return context.isEndOfGeneration(token)
-    }
-}
-
-/// Sampler chain for benchmarking.
-struct LLMSamplerChain {
-    let nVocab: Int
-    let options: SamplingOptions
-
-    init?(nVocab: Int, options: SamplingOptions) {
-        self.nVocab = nVocab
-        self.options = options
-    }
-
-    func sample(context: LLMContext?) -> LLMToken {
-        // Simplified - real implementation would use llama.cpp sampler
-        return 0
     }
 }

@@ -41,7 +41,7 @@ struct SystemControlView: View {
                 }
 
                 Section("Memory") {
-                    MemoryRow()
+                    SystemMemoryRow()
                 }
 
                 Section("Network") {
@@ -176,7 +176,7 @@ struct ThermalRow: View {
     }
 }
 
-struct MemoryRow: View {
+struct SystemMemoryRow: View {
     var body: some View {
         let total = ProcessInfo.processInfo.physicalMemory
         let available = ProcessInfo.processInfo.physicalMemoryAvailable

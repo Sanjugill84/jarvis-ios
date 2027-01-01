@@ -113,6 +113,7 @@ enum ControlAction {
 import SwiftUI
 import WidgetKit
 
+@available(iOS 18.0, *)
 struct JARVISControlWidget: ControlWidget {
     static var kind: String = "com.sanju.jarvis.agi.control"
 

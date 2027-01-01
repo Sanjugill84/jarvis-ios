@@ -1,9 +1,10 @@
+import SwiftUI
 import Foundation
 
 /// Tool registry for JARVIS tool management
 @MainActor
-final class JARVISToolManager: ObservableObject {
-    static let shared = JARVISToolManager()
+final class LegacyToolRegistry: ObservableObject {
+    static let shared = LegacyToolRegistry()
 
     @Published var registeredTools: [String: any ToolProtocol] = [:]
     @Published var toolCategories: [ToolCategory] = []
@@ -38,7 +39,7 @@ final class JARVISToolManager: ObservableObject {
         return cat.tools.compactMap { registeredTools[$0] }
     }
 
-    func executeTool(_ name: String, parameters: [String: Any]) async throws -> ToolResult {
+    func executeTool(_ name: String, parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let tool = registeredTools[name] else {
             throw ToolError.toolNotFound(name)
         }
@@ -69,7 +70,7 @@ protocol ToolProtocol {
     var parameters: [ToolParameter] { get }
     var requiredPermissions: [String] { get }
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult
 }
 
 struct ToolParameter {
@@ -89,7 +90,7 @@ enum ParameterType: String {
     case object = "object"
 }
 
-struct ToolResult {
+struct LegacyToolResult {
     let success: Bool
     let output: Any?
     let error: String?

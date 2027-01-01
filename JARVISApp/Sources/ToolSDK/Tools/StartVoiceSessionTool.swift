@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 
 /// Tool to start a voice session
@@ -8,11 +9,11 @@ struct StartVoiceSessionTool: ToolProtocol {
     let parameters: [ToolParameter] = []
     let requiredPermissions: [String] = ["voice.access"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         await MainActor.run {
             VoiceManager.shared.startListening { _ in }
         }
-        return ToolResult(success: true, output: "Voice session started", error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: "Voice session started", error: nil, metadata: nil)
     }
 }
 
@@ -24,12 +25,12 @@ struct StopVoiceSessionTool: ToolProtocol {
     let parameters: [ToolParameter] = []
     let requiredPermissions: [String] = ["voice.access"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         await MainActor.run {
             VoiceManager.shared.stopListening()
             VoiceManager.shared.stopSpeaking()
         }
-        return ToolResult(success: true, output: "Voice session stopped", error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: "Voice session stopped", error: nil, metadata: nil)
     }
 }
 
@@ -44,7 +45,7 @@ struct LoadModelTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["model.load"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let modelId = parameters["model_id"] as? String else {
             throw ToolError.invalidParameters("model_id is required")
         }
@@ -52,7 +53,7 @@ struct LoadModelTool: ToolProtocol {
         let contextLength = parameters["context_length"] as? Int ?? 4096
         
         // This would be handled by AppState
-        return ToolResult(success: true, output: "Model load requested: \(modelId)", error: nil, metadata: ["model_id": modelId, "context_length": contextLength])
+        return LegacyToolResult(success: true, output: "Model load requested: \(modelId)", error: nil, metadata: ["model_id": modelId, "context_length": contextLength])
     }
 }
 
@@ -64,11 +65,11 @@ struct UnloadModelTool: ToolProtocol {
     let parameters: [ToolParameter] = []
     let requiredPermissions: [String] = ["model.load"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         await MainActor.run {
             InferenceManager.shared.unloadModel()
         }
-        return ToolResult(success: true, output: "Model unloaded", error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: "Model unloaded", error: nil, metadata: nil)
     }
 }
 
@@ -82,12 +83,12 @@ struct DownloadModelTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["model.download"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let catalogId = parameters["catalog_id"] as? String else {
             throw ToolError.invalidParameters("catalog_id is required")
         }
         
-        return ToolResult(success: true, output: "Download started: \(catalogId)", error: nil, metadata: ["catalog_id": catalogId])
+        return LegacyToolResult(success: true, output: "Download started: \(catalogId)", error: nil, metadata: ["catalog_id": catalogId])
     }
 }
 
@@ -101,12 +102,12 @@ struct DeleteModelTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["model.delete"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let modelId = parameters["model_id"] as? String else {
             throw ToolError.invalidParameters("model_id is required")
         }
         
-        return ToolResult(success: true, output: "Model deleted: \(modelId)", error: nil, metadata: ["model_id": modelId])
+        return LegacyToolResult(success: true, output: "Model deleted: \(modelId)", error: nil, metadata: ["model_id": modelId])
     }
 }
 
@@ -121,7 +122,7 @@ struct SearchMemoryTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["memory.read"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let query = parameters["query"] as? String else {
             throw ToolError.invalidParameters("query is required")
         }
@@ -129,7 +130,7 @@ struct SearchMemoryTool: ToolProtocol {
         let limit = parameters["limit"] as? Int ?? 10
         
         // This would search via MemoryManager
-        return ToolResult(success: true, output: "Search results for: \(query)", error: nil, metadata: ["query": query, "limit": limit])
+        return LegacyToolResult(success: true, output: "Search results for: \(query)", error: nil, metadata: ["query": query, "limit": limit])
     }
 }
 
@@ -143,7 +144,7 @@ struct ClearMemoryTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["memory.write"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard parameters["confirm"] as? Bool == true else {
             throw ToolError.invalidParameters("Confirmation required")
         }
@@ -151,7 +152,7 @@ struct ClearMemoryTool: ToolProtocol {
         await MainActor.run {
             MemoryManager.shared.clearAllMemory()
         }
-        return ToolResult(success: true, output: "Memory cleared", error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: "Memory cleared", error: nil, metadata: nil)
     }
 }
 
@@ -165,7 +166,7 @@ struct ConnectMCPTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["network.mcp"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let token = parameters["token"] as? String else {
             throw ToolError.invalidParameters("token is required")
         }
@@ -175,7 +176,7 @@ struct ConnectMCPTool: ToolProtocol {
                 try? await AppState.shared.connectMCP(token: token)
             }
         }
-        return ToolResult(success: true, output: "MCP connection initiated", error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: "MCP connection initiated", error: nil, metadata: nil)
     }
 }
 
@@ -187,11 +188,11 @@ struct DisconnectMCPTool: ToolProtocol {
     let parameters: [ToolParameter] = []
     let requiredPermissions: [String] = ["network.mcp"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         await MainActor.run {
             AppState.shared.disconnectMCP()
         }
-        return ToolResult(success: true, output: "MCP disconnected", error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: "MCP disconnected", error: nil, metadata: nil)
     }
 }
 
@@ -206,14 +207,14 @@ struct ExecuteMCPTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["network.mcp"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let tool = parameters["tool"] as? String,
               let toolParams = parameters["parameters"] as? [String: Any] else {
             throw ToolError.invalidParameters("tool and parameters are required")
         }
         
         let result = try await MCPClient.shared.executeTool(tool, parameters: toolParams)
-        return ToolResult(success: result.success, output: result.result, error: result.error, metadata: nil)
+        return LegacyToolResult(success: result.success, output: result.result, error: result.error, metadata: nil)
     }
 }
 
@@ -225,14 +226,14 @@ struct SystemInfoTool: ToolProtocol {
     let parameters: [ToolParameter] = []
     let requiredPermissions: [String] = ["system.info"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         let info = [
             "device": UIDevice.current.model,
             "system": "iOS \(UIDevice.current.systemVersion)",
             "name": UIDevice.current.name,
             "identifier": UIDevice.current.identifierForVendor?.uuidString ?? "unknown"
         ]
-        return ToolResult(success: true, output: info, error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: info, error: nil, metadata: nil)
     }
 }
 
@@ -244,7 +245,7 @@ struct BatteryStatusTool: ToolProtocol {
     let parameters: [ToolParameter] = []
     let requiredPermissions: [String] = ["system.info"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         UIDevice.current.isBatteryMonitoringEnabled = true
         let level = UIDevice.current.batteryLevel
         let state = UIDevice.current.batteryState
@@ -255,7 +256,7 @@ struct BatteryStatusTool: ToolProtocol {
             "isCharging": state == .charging || state == .full
         ] as [String: Any?]
         
-        return ToolResult(success: true, output: info, error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: info, error: nil, metadata: nil)
     }
 
     private func stateString(_ state: UIDevice.BatteryState) -> String {
@@ -277,13 +278,13 @@ struct NetworkStatusTool: ToolProtocol {
     let parameters: [ToolParameter] = []
     let requiredPermissions: [String] = ["system.info"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         // Would use NetworkMonitor
         let info = [
             "mcpConnected": AppState.shared.mcpConnected,
             "connectionMode": AppState.shared.connectionMode.label
         ]
-        return ToolResult(success: true, output: info, error: nil, metadata: nil)
+        return LegacyToolResult(success: true, output: info, error: nil, metadata: nil)
     }
 }
 
@@ -298,7 +299,7 @@ struct UpdateSettingsTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["settings.write"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let key = parameters["key"] as? String,
               let value = parameters["value"] else {
             throw ToolError.invalidParameters("key and value are required")
@@ -307,7 +308,7 @@ struct UpdateSettingsTool: ToolProtocol {
         await MainActor.run {
             SettingsManager.shared.setPreference(key: key, value: value)
         }
-        return ToolResult(success: true, output: "Setting updated: \(key)", error: nil, metadata: ["key": key])
+        return LegacyToolResult(success: true, output: "Setting updated: \(key)", error: nil, metadata: ["key": key])
     }
 }
 
@@ -321,12 +322,12 @@ struct GetSettingsTool: ToolProtocol {
     ]
     let requiredPermissions: [String] = ["settings.read"]
 
-    func execute(parameters: [String: Any]) async throws -> ToolResult {
+    func execute(parameters: [String: Any]) async throws -> LegacyToolResult {
         guard let key = parameters["key"] as? String else {
             throw ToolError.invalidParameters("key is required")
         }
         
         // Would get from SettingsManager
-        return ToolResult(success: true, output: "Setting value for: \(key)", error: nil, metadata: ["key": key])
+        return LegacyToolResult(success: true, output: "Setting value for: \(key)", error: nil, metadata: ["key": key])
     }
 }

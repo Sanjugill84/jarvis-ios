@@ -539,25 +539,25 @@ final class VoiceManager: ObservableObject {
     
     // MARK: - Message Building
     
-    private func buildMessages(for userText: String) -> [ChatMessage] {
-        var messages: [ChatMessage] = []
+    private func buildMessages(for userText: String) -> [VoiceChatMessage] {
+        var messages: [VoiceChatMessage] = []
         
         // System prompt
         let systemPrompt = InferenceSettings.shared.systemPrompt
         if !systemPrompt.isEmpty {
-            messages.append(ChatMessage(role: .system, content: systemPrompt))
+            messages.append(VoiceChatMessage(role: .system, content: systemPrompt))
         }
         
         // Add recent conversation history (last 5 turns)
         if let activeConversation = appState.activeConversation {
             let recentMessages = activeConversation.messages.suffix(10)
             for message in recentMessages {
-                messages.append(ChatMessage(role: message.isUser ? .user : .assistant, content: message.text))
+                messages.append(VoiceChatMessage(role: message.isUser ? .user : .assistant, content: message.text))
             }
         }
         
         // Current user input
-        messages.append(ChatMessage(role: .user, content: userText))
+        messages.append(VoiceChatMessage(role: .user, content: userText))
         
         return messages
     }
@@ -712,7 +712,7 @@ protocol VoiceProvider: Sendable {}
 
 // MARK: - Chat Message
 
-struct ChatMessage: Sendable {
+struct VoiceChatMessage: Sendable {
     enum Role: String, Sendable { case system, user, assistant }
     let role: Role
     let content: String

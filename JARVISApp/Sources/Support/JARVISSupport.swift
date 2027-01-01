@@ -29,6 +29,43 @@ extension ProcessInfo {
     }
 }
 
+// MARK: - Diagnostics Report
+
+/// Snapshot of device and runtime health produced by `InferenceManager.runDiagnostics()`.
+public struct DiagnosticsReport: Sendable, Codable, Equatable {
+    public let deviceModel: String
+    public let iosVersion: String
+    public let memoryUsageMB: Double
+    public let diskFreeMB: Double
+    public let localModelLoaded: Bool
+    public let mcpConnected: Bool
+    public let tailscaleConnected: Bool
+    public let inferenceLatencyMs: Double
+    public let timestamp: Date
+
+    public init(
+        deviceModel: String,
+        iosVersion: String,
+        memoryUsageMB: Double,
+        diskFreeMB: Double,
+        localModelLoaded: Bool,
+        mcpConnected: Bool,
+        tailscaleConnected: Bool,
+        inferenceLatencyMs: Double,
+        timestamp: Date = Date()
+    ) {
+        self.deviceModel = deviceModel
+        self.iosVersion = iosVersion
+        self.memoryUsageMB = memoryUsageMB
+        self.diskFreeMB = diskFreeMB
+        self.localModelLoaded = localModelLoaded
+        self.mcpConnected = mcpConnected
+        self.tailscaleConnected = tailscaleConnected
+        self.inferenceLatencyMs = inferenceLatencyMs
+        self.timestamp = timestamp
+    }
+}
+
 // MARK: - String Helpers
 
 extension String {

@@ -43,86 +43,14 @@ final class JARVISIntentDonator: ObservableObject {
     }
 }
 
-// MARK: - App Intents
-
-struct JARVISStartVoiceIntent: AppIntent {
-    static var title: LocalizedStringResource = "Start Voice Session"
-    static var description: IntentDescription = "Start a voice interaction session with JARVIS"
-    static var openAppWhenRun: Bool = true
-
-    func perform() async throws -> some IntentResult {
-        await MainActor.run {
-            VoiceManager.shared.startListening { _ in }
-        }
-        return .result()
-    }
-}
-
-struct JARVISSendMessageIntent: AppIntent {
-    static var title: LocalizedStringResource = "Send Message to JARVIS"
-    static var description: IntentDescription = "Send a text message to JARVIS"
-    static var openAppWhenRun: Bool = true
-
-    @Parameter(title: "Message", description: "The message to send")
-    var message: String
-
-    init(message: String = "") {
-        self.message = message
-    }
-
-    func perform() async throws -> some IntentResult {
-        // Would send message via AppState
-        return .result()
-    }
-}
-
-struct JARVISSwitchModelIntent: AppIntent {
-    static var title: LocalizedStringResource = "Switch JARVIS Model"
-    static var description: IntentDescription = "Switch the active JARVIS model"
-    static var openAppWhenRun: Bool = true
-
-    @Parameter(title: "Model", description: "The model to switch to")
-    var model: String
-
-    init(model: String = "") {
-        self.model = model
-    }
-
-    func perform() async throws -> some IntentResult {
-        // Would switch model via AppState
-        return .result()
-    }
-}
-
-struct JARVISRunDiagnosticsIntent: AppIntent {
-    static var title: LocalizedStringResource = "Run JARVIS Diagnostics"
-    static var description: IntentDescription = "Run system diagnostics on JARVIS"
-    static var openAppWhenRun: Bool = true
-
-    func perform() async throws -> some IntentResult {
-        // Would run diagnostics via AppState
-        return .result()
-    }
-}
-
-struct JARVISGetStatusIntent: AppIntent {
-    static var title: LocalizedStringResource = "Get JARVIS Status"
-    static var description: IntentDescription = "Get the current status of JARVIS"
-    static var openAppWhenRun: Bool = false
-
-    func perform() async throws -> some IntentResult {
-        let status = "JARVIS is running. Model: \(AppState.shared.currentModel?.name ?? "None"). MCP: \(AppState.shared.mcpConnected ? "Connected" : "Disconnected")"
-        return .result(value: status)
-    }
-}
-
 // MARK: - Widget Intents
 
 struct JARVISWidgetConfigurationIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "JARVIS Widget"
     static var description: IntentDescription = "Configure the JARVIS widget"
 
-    @Parameter(title: "Widget Type", default: .status)
+    @Parameter(title: "Widget Type")
+    var widgetType: WidgetType = .status
     var widgetType: WidgetType
 
     enum WidgetType: String, AppEnum {
@@ -149,31 +77,4 @@ struct JARVISLiveActivityIntent: LiveActivityIntent {
 
     @Parameter(title: "Session ID")
     var sessionId: String
-}
-
-// MARK: - Control Intents
-
-struct JARVISControlIntent: ControlWidgetIntent {
-    static var title: LocalizedStringResource = "JARVIS Control"
-    static var description: IntentDescription = "JARVIS Control Center widget"
-
-    @Parameter(title: "Action", default: .voice)
-    var action: ControlAction
-
-    enum ControlAction: String, AppEnum {
-        case voice = "Voice Session"
-        case chat = "Quick Chat"
-        case model = "Switch Model"
-        case mcp = "Toggle MCP"
-        case diagnostics = "Run Diagnostics"
-
-        static var typeDisplayRepresentation: TypeDisplayRepresentation = "Control Action"
-        static var caseDisplayRepresentations: [ControlAction: DisplayRepresentation] = [
-            .voice: "Voice Session",
-            .chat: "Quick Chat",
-            .model: "Switch Model",
-            .mcp: "Toggle MCP",
-            .diagnostics: "Run Diagnostics"
-        ]
-    }
 }

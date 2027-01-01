@@ -18,7 +18,7 @@ final class DataManager: ObservableObject {
             let schema = Schema([
                 ConversationModel.self,
                 MessageModel.self,
-                ModelMetadata.self,
+                StoredModelMetadata.self,
                 UserPreference.self,
                 InferenceSession.self
             ])
@@ -87,20 +87,20 @@ final class DataManager: ObservableObject {
 
     // MARK: - Model Metadata
 
-    func saveModelMetadata(_ metadata: ModelMetadata) {
+    func saveModelMetadata(_ metadata: StoredModelMetadata) {
         insert(metadata)
         save()
     }
 
-    func fetchModelMetadata(id: String) -> ModelMetadata? {
+    func fetchModelMetadata(id: String) -> StoredModelMetadata? {
         guard let context = modelContainer?.mainContext else { return nil }
-        let descriptor = FetchDescriptor<ModelMetadata>(predicate: #Predicate { $0.id == id })
+        let descriptor = FetchDescriptor<StoredModelMetadata>(predicate: #Predicate { $0.id == id })
         return try? context.fetch(descriptor).first
     }
 
-    func fetchAllModelMetadata() -> [ModelMetadata] {
+    func fetchAllModelMetadata() -> [StoredModelMetadata] {
         guard let context = modelContainer?.mainContext else { return [] }
-        let descriptor = FetchDescriptor<ModelMetadata>(sortBy: [SortDescriptor(\.name)])
+        let descriptor = FetchDescriptor<StoredModelMetadata>(sortBy: [SortDescriptor(\.name)])
         return (try? context.fetch(descriptor)) ?? []
     }
 
@@ -237,7 +237,7 @@ final class MessageModel {
 }
 
 @Model
-final class ModelMetadata {
+final class StoredModelMetadata {
     @Attribute(.unique) var id: String
     var name: String
     var family: String

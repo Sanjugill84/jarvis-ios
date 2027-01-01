@@ -39,7 +39,7 @@ public final class SpeculativeDecoder: ObservableObject {
     private var config: SpeculativeDecodingConfig = .disabled
     private var stats = SpeculativeStats()
 
-    private init() {}
+    public init() {}
 
     // MARK: Public API
 
@@ -585,18 +585,3 @@ extension LlamaEngine {
 // MARK: - Sampler Chain (simplified for compilation)
 
 /// Simplified sampler chain for speculative decoding.
-fileprivate struct LLMSamplerChain {
-    let nVocab: Int
-    let options: SamplingOptions
-
-    init?(nVocab: Int, options: SamplingOptions) {
-        self.nVocab = nVocab
-        self.options = options
-    }
-
-    func sample(context: LLMContext) -> LLMToken {
-        // In real implementation, this would use llama_sampler_chain
-        // For compilation, return a dummy token
-        return 1
-    }
-}

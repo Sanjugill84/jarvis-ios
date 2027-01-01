@@ -440,7 +440,7 @@ struct CustomShortcutsListView: View {
             } else {
                 ForEach(shortcuts) { shortcut in
                     NavigationLink {
-                        CustomShortcutEditorView(shortcut: shortcut)
+                        ActionShortcutEditorView(shortcut: shortcut)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(shortcut.name)
@@ -469,7 +469,7 @@ struct CustomShortcutsListView: View {
     }
 }
 
-struct CustomShortcutEditorView: View {
+struct ActionShortcutEditorView: View {
     let shortcut: CustomShortcutsListView.CustomShortcut
     @Environment(\.dismiss) private var dismiss
     

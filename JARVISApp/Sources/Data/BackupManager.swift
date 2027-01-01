@@ -448,10 +448,10 @@ public final class BackupManager: ObservableObject, Sendable {
         return try settingsStore.exportSettings()
     }
     
-    private func exportModels(format: ExportFormat) throws -> [ModelExport] {
+    private func exportModels(format: ExportFormat) throws -> [BackupModelExport] {
         // This would export model metadata (not the actual model files which are large)
         return ModelManager.shared.localModels.map { model in
-            ModelExport(
+            BackupModelExport(
                 id: model.id,
                 name: model.name,
                 format: model.format.rawValue,
@@ -469,7 +469,7 @@ public final class BackupManager: ObservableObject, Sendable {
         // Export keychain metadata (not actual secrets - those stay in keychain)
         // This creates a manifest of what keys exist
         let keys = keychainManager.listStoredAPIKeys()
-        let manifest = KeychainManifest(
+        let manifest = BackupKeychainManifest(
             apiKeys: keys,
             hasMCPAuth: keychainManager.mcpAuthToken != nil,
             hasTailscaleAuth: keychainManager.tailscaleAuthKey != nil,
@@ -659,11 +659,11 @@ private struct BackupContainer: Codable, Sendable {
     var conversations: [ConversationExport]?
     var benchmarks: [BenchmarkExport]?
     var settings: Data?
-    var models: [ModelExport]?
+    var models: [BackupModelExport]?
     var keychain: Data?
 }
 
-private struct ModelExport: Codable, Sendable {
+private struct BackupModelExport: Codable, Sendable {
     let id: String
     let name: String
     let format: String
@@ -675,7 +675,7 @@ private struct ModelExport: Codable, Sendable {
     let supportsTools: Bool
 }
 
-private struct KeychainManifest: Codable, Sendable {
+private struct BackupKeychainManifest: Codable, Sendable {
     let apiKeys: [String]
     let hasMCPAuth: Bool
     let hasTailscaleAuth: Bool

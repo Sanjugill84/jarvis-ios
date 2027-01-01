@@ -181,9 +181,3 @@ struct RemoteModel: Identifiable, Codable, Hashable {
     let maxContextLength: Int
 }
 
-enum ModelFormat: String, Codable, CaseIterable {
-    case gguf = "GGUF"
-    case mlx = "MLX"
-    case coreml = "CoreML"
-    case pytorch = "PyTorch"
-}

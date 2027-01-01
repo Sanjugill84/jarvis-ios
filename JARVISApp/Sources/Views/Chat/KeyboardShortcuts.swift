@@ -11,10 +11,10 @@
 import SwiftUI
 import Combine
 
-// MARK: - KeyboardShortcut
+// MARK: - JARVISKeyboardShortcut
 
 /// Represents a keyboard shortcut with key and modifiers.
-public struct KeyboardShortcut: Hashable, Sendable {
+public struct JARVISKeyboardShortcut: Hashable, Sendable {
     public let key: Key
     public let modifiers: Modifiers
 
@@ -28,6 +28,7 @@ public struct KeyboardShortcut: Hashable, Sendable {
         case escape = "escape"
         case tab = "tab"
         case space = "space"
+        case comma = ","
         case delete = "delete"
         case home = "home"
         case end = "end"
@@ -84,7 +85,7 @@ public struct KeyboardShortcut: Hashable, Sendable {
         }
     }
 
-    public struct Modifiers: OptionSet, Sendable {
+    public struct Modifiers: OptionSet, Hashable, Sendable {
         public let rawValue: Int
 
         public init(rawValue: Int) {
@@ -105,6 +106,8 @@ public struct KeyboardShortcut: Hashable, Sendable {
 /// Manages all keyboard shortcuts for the chat interface.
 @MainActor
 public final class KeyboardShortcutsManager: ObservableObject, Sendable {
+    public static let shared = KeyboardShortcutsManager()
+
     @Published public private(set) var shortcuts: ShortcutSet
     @Published public private(set) var isEnabled = true
 
@@ -117,42 +120,42 @@ public final class KeyboardShortcutsManager: ObservableObject, Sendable {
 
     /// Default shortcut set.
     public struct ShortcutSet: Equatable, Sendable {
-        public var sendMessage: KeyboardShortcut
-        public var newConversation: KeyboardShortcut
-        public var toggleVoice: KeyboardShortcut
-        public var toggleSearch: KeyboardShortcut
-        public var newLine: KeyboardShortcut
-        public var focusInput: KeyboardShortcut
-        public var toggleReasoning: KeyboardShortcut
-        public var togglePin: KeyboardShortcut
-        public var toggleBookmark: KeyboardShortcut
-        public var regenerate: KeyboardShortcut
-        public var copyLast: KeyboardShortcut
-        public var scrollToBottom: KeyboardShortcut
-        public var scrollToTop: KeyboardShortcut
-        public var nextConversation: KeyboardShortcut
-        public var previousConversation: KeyboardShortcut
-        public var openSettings: KeyboardShortcut
-        public var openModels: KeyboardShortcut
+        public var sendMessage: JARVISKeyboardShortcut
+        public var newConversation: JARVISKeyboardShortcut
+        public var toggleVoice: JARVISKeyboardShortcut
+        public var toggleSearch: JARVISKeyboardShortcut
+        public var newLine: JARVISKeyboardShortcut
+        public var focusInput: JARVISKeyboardShortcut
+        public var toggleReasoning: JARVISKeyboardShortcut
+        public var togglePin: JARVISKeyboardShortcut
+        public var toggleBookmark: JARVISKeyboardShortcut
+        public var regenerate: JARVISKeyboardShortcut
+        public var copyLast: JARVISKeyboardShortcut
+        public var scrollToBottom: JARVISKeyboardShortcut
+        public var scrollToTop: JARVISKeyboardShortcut
+        public var nextConversation: JARVISKeyboardShortcut
+        public var previousConversation: JARVISKeyboardShortcut
+        public var openSettings: JARVISKeyboardShortcut
+        public var openModels: JARVISKeyboardShortcut
 
         public static let `default` = ShortcutSet(
-            sendMessage: KeyboardShortcut(.returnKey, modifiers: []),
-            newConversation: KeyboardShortcut(.n, modifiers: [.command]),
-            toggleVoice: KeyboardShortcut(.v, modifiers: [.command, .shift]),
-            toggleSearch: KeyboardShortcut(.f, modifiers: [.command]),
-            newLine: KeyboardShortcut(.returnKey, modifiers: [.shift]),
-            focusInput: KeyboardShortcut(.l, modifiers: [.command]),
-            toggleReasoning: KeyboardShortcut(.r, modifiers: [.command]),
-            togglePin: KeyboardShortcut(.p, modifiers: [.command]),
-            toggleBookmark: KeyboardShortcut(.b, modifiers: [.command]),
-            regenerate: KeyboardShortcut(.g, modifiers: [.command]),
-            copyLast: KeyboardShortcut(.c, modifiers: [.command, .shift]),
-            scrollToBottom: KeyboardShortcut(.downArrow, modifiers: [.command]),
-            scrollToTop: KeyboardShortcut(.upArrow, modifiers: [.command]),
-            nextConversation: KeyboardShortcut(.rightArrow, modifiers: [.command, .shift]),
-            previousConversation: KeyboardShortcut(.leftArrow, modifiers: [.command, .shift]),
-            openSettings: KeyboardShortcut(.comma, modifiers: [.command]),
-            openModels: KeyboardShortcut(.m, modifiers: [.command])
+            sendMessage: JARVISKeyboardShortcut(.returnKey, modifiers: []),
+            newConversation: JARVISKeyboardShortcut(.n, modifiers: [.command]),
+            toggleVoice: JARVISKeyboardShortcut(.v, modifiers: [.command, .shift]),
+            toggleSearch: JARVISKeyboardShortcut(.f, modifiers: [.command]),
+            newLine: JARVISKeyboardShortcut(.returnKey, modifiers: [.shift]),
+            focusInput: JARVISKeyboardShortcut(.l, modifiers: [.command]),
+            toggleReasoning: JARVISKeyboardShortcut(.r, modifiers: [.command]),
+            togglePin: JARVISKeyboardShortcut(.p, modifiers: [.command]),
+            toggleBookmark: JARVISKeyboardShortcut(.b, modifiers: [.command]),
+            regenerate: JARVISKeyboardShortcut(.g, modifiers: [.command]),
+            copyLast: JARVISKeyboardShortcut(.c, modifiers: [.command, .shift]),
+            scrollToBottom: JARVISKeyboardShortcut(.downArrow, modifiers: [.command]),
+            scrollToTop: JARVISKeyboardShortcut(.upArrow, modifiers: [.command]),
+            nextConversation: JARVISKeyboardShortcut(.rightArrow, modifiers: [.command, .shift]),
+            previousConversation: JARVISKeyboardShortcut(.leftArrow, modifiers: [.command, .shift]),
+            openSettings: JARVISKeyboardShortcut(.comma, modifiers: [.command]),
+            openModels: JARVISKeyboardShortcut(.m, modifiers: [.command])
         )
     }
 
@@ -172,7 +175,7 @@ public final class KeyboardShortcutsManager: ObservableObject, Sendable {
     }
 
     /// Check if a shortcut matches the given key event.
-    public func matches(_ shortcut: KeyboardShortcut, key: String, modifiers: KeyboardShortcut.Modifiers) -> Bool {
+    public func matches(_ shortcut: JARVISKeyboardShortcut, key: String, modifiers: JARVISKeyboardShortcut.Modifiers) -> Bool {
         guard isEnabled else { return false }
         return shortcut.key.rawValue == key && shortcut.modifiers == modifiers
     }
@@ -212,108 +215,56 @@ public struct KeyboardShortcutsModifier: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content
-            .keyboardShortcut(
-                manager.shortcuts.sendMessage.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.sendMessage.modifiers)
-            ) {
-                if manager.matches(manager.shortcuts.sendMessage, key: "\r", modifiers: []) {
-                    actions.onSendMessage?()
-                }
+        content.background {
+            Group {
+                shortcutButton(manager.shortcuts.sendMessage, key: .returnKey) { actions.onSendMessage?() }
+                shortcutButton(manager.shortcuts.newConversation) { actions.onNewConversation?() }
+                shortcutButton(manager.shortcuts.toggleVoice) { actions.onToggleVoice?() }
+                shortcutButton(manager.shortcuts.toggleSearch) { actions.onToggleSearch?() }
+                shortcutButton(manager.shortcuts.focusInput) { actions.onFocusInput?() }
+                shortcutButton(manager.shortcuts.toggleReasoning) { actions.onToggleReasoning?() }
+                shortcutButton(manager.shortcuts.togglePin) { actions.onTogglePin?() }
+                shortcutButton(manager.shortcuts.toggleBookmark) { actions.onToggleBookmark?() }
+                shortcutButton(manager.shortcuts.regenerate) { actions.onRegenerate?() }
+                shortcutButton(manager.shortcuts.copyLast) { actions.onCopyLast?() }
+                shortcutButton(manager.shortcuts.scrollToBottom) { actions.onScrollToBottom?() }
+                shortcutButton(manager.shortcuts.scrollToTop) { actions.onScrollToTop?() }
+                shortcutButton(manager.shortcuts.nextConversation) { actions.onNextConversation?() }
+                shortcutButton(manager.shortcuts.previousConversation) { actions.onPreviousConversation?() }
+                shortcutButton(manager.shortcuts.openSettings) { actions.onOpenSettings?() }
+                shortcutButton(manager.shortcuts.openModels) { actions.onOpenModels?() }
             }
-            .keyboardShortcut(
-                manager.shortcuts.newConversation.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.newConversation.modifiers)
-            ) {
-                actions.onNewConversation?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.toggleVoice.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.toggleVoice.modifiers)
-            ) {
-                actions.onToggleVoice?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.toggleSearch.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.toggleSearch.modifiers)
-            ) {
-                actions.onToggleSearch?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.focusInput.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.focusInput.modifiers)
-            ) {
-                actions.onFocusInput?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.toggleReasoning.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.toggleReasoning.modifiers)
-            ) {
-                actions.onToggleReasoning?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.togglePin.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.togglePin.modifiers)
-            ) {
-                actions.onTogglePin?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.toggleBookmark.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.toggleBookmark.modifiers)
-            ) {
-                actions.onToggleBookmark?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.regenerate.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.regenerate.modifiers)
-            ) {
-                actions.onRegenerate?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.copyLast.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.copyLast.modifiers)
-            ) {
-                actions.onCopyLast?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.scrollToBottom.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.scrollToBottom.modifiers)
-            ) {
-                actions.onScrollToBottom?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.scrollToTop.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.scrollToTop.modifiers)
-            ) {
-                actions.onScrollToTop?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.nextConversation.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.nextConversation.modifiers)
-            ) {
-                actions.onNextConversation?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.previousConversation.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.previousConversation.modifiers)
-            ) {
-                actions.onPreviousConversation?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.openSettings.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.openSettings.modifiers)
-            ) {
-                actions.onOpenSettings?()
-            }
-            .keyboardShortcut(
-                manager.shortcuts.openModels.key.keyEquivalent,
-                modifiers: swiftUIModifiers(manager.shortcuts.openModels.modifiers)
-            ) {
-                actions.onOpenModels?()
-            }
+            .opacity(0)
+            .frame(width: 0, height: 0)
+        }
     }
 
-    private func swiftUIModifiers(_ modifiers: KeyboardShortcut.Modifiers) -> EventModifiers {
+    @ViewBuilder
+    private func shortcutButton(_ shortcut: JARVISKeyboardShortcut, key: JARVISKeyboardShortcut.Key? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) { EmptyView() }
+            .keyboardShortcut(keyEquivalent(for: key ?? shortcut.key), modifiers: swiftUIModifiers(shortcut.modifiers))
+    }
+
+    private func keyEquivalent(for key: JARVISKeyboardShortcut.Key) -> KeyEquivalent {
+        switch key {
+        case .returnKey: return .return
+        case .escape: return .escape
+        case .tab: return .tab
+        case .space: return .space
+        case .delete: return .delete
+        case .upArrow: return .upArrow
+        case .downArrow: return .downArrow
+        case .leftArrow: return .leftArrow
+        case .rightArrow: return .rightArrow
+        default:
+            if let character = key.rawValue.first {
+                return KeyEquivalent(character)
+            }
+            return .clear
+        }
+    }
+
+    private func swiftUIModifiers(_ modifiers: JARVISKeyboardShortcut.Modifiers) -> EventModifiers {
         var result: EventModifiers = []
         if modifiers.contains(.command) { result.insert(.command) }
         if modifiers.contains(.shift) { result.insert(.shift) }
@@ -349,32 +300,32 @@ public struct ChatKeyboardShortcutsSettingsView: View {
     public var body: some View {
         Form {
             Section("Chat Actions") {
-                ShortcutRow(title: "Send Message", shortcut: $shortcuts.sendMessage)
-                ShortcutRow(title: "New Line", shortcut: $shortcuts.newLine)
-                ShortcutRow(title: "Regenerate Response", shortcut: $shortcuts.regenerate)
-                ShortcutRow(title: "Copy Last Response", shortcut: $shortcuts.copyLast)
+                ChatShortcutRow(title: "Send Message", shortcut: $shortcuts.sendMessage)
+                ChatShortcutRow(title: "New Line", shortcut: $shortcuts.newLine)
+                ChatShortcutRow(title: "Regenerate Response", shortcut: $shortcuts.regenerate)
+                ChatShortcutRow(title: "Copy Last Response", shortcut: $shortcuts.copyLast)
             }
 
             Section("Navigation") {
-                ShortcutRow(title: "New Conversation", shortcut: $shortcuts.newConversation)
-                ShortcutRow(title: "Next Conversation", shortcut: $shortcuts.nextConversation)
-                ShortcutRow(title: "Previous Conversation", shortcut: $shortcuts.previousConversation)
-                ShortcutRow(title: "Scroll to Bottom", shortcut: $shortcuts.scrollToBottom)
-                ShortcutRow(title: "Scroll to Top", shortcut: $shortcuts.scrollToTop)
+                ChatShortcutRow(title: "New Conversation", shortcut: $shortcuts.newConversation)
+                ChatShortcutRow(title: "Next Conversation", shortcut: $shortcuts.nextConversation)
+                ChatShortcutRow(title: "Previous Conversation", shortcut: $shortcuts.previousConversation)
+                ChatShortcutRow(title: "Scroll to Bottom", shortcut: $shortcuts.scrollToBottom)
+                ChatShortcutRow(title: "Scroll to Top", shortcut: $shortcuts.scrollToTop)
             }
 
             Section("Features") {
-                ShortcutRow(title: "Toggle Voice", shortcut: $shortcuts.toggleVoice)
-                ShortcutRow(title: "Toggle Search", shortcut: $shortcuts.toggleSearch)
-                ShortcutRow(title: "Focus Input", shortcut: $shortcuts.focusInput)
-                ShortcutRow(title: "Toggle Reasoning", shortcut: $shortcuts.toggleReasoning)
-                ShortcutRow(title: "Toggle Pin", shortcut: $shortcuts.togglePin)
-                ShortcutRow(title: "Toggle Bookmark", shortcut: $shortcuts.toggleBookmark)
+                ChatShortcutRow(title: "Toggle Voice", shortcut: $shortcuts.toggleVoice)
+                ChatShortcutRow(title: "Toggle Search", shortcut: $shortcuts.toggleSearch)
+                ChatShortcutRow(title: "Focus Input", shortcut: $shortcuts.focusInput)
+                ChatShortcutRow(title: "Toggle Reasoning", shortcut: $shortcuts.toggleReasoning)
+                ChatShortcutRow(title: "Toggle Pin", shortcut: $shortcuts.togglePin)
+                ChatShortcutRow(title: "Toggle Bookmark", shortcut: $shortcuts.toggleBookmark)
             }
 
             Section("App") {
-                ShortcutRow(title: "Open Settings", shortcut: $shortcuts.openSettings)
-                ShortcutRow(title: "Open Models", shortcut: $shortcuts.openModels)
+                ChatShortcutRow(title: "Open Settings", shortcut: $shortcuts.openSettings)
+                ChatShortcutRow(title: "Open Models", shortcut: $shortcuts.openModels)
             }
 
             Button("Reset to Defaults") {
@@ -391,9 +342,9 @@ public struct ChatKeyboardShortcutsSettingsView: View {
 
 // MARK: - ShortcutRow
 
-private struct ShortcutRow: View {
+private struct ChatShortcutRow: View {
     let title: String
-    @Binding var shortcut: KeyboardShortcut
+    @Binding var shortcut: JARVISKeyboardShortcut
 
     var body: some View {
         HStack {
@@ -407,13 +358,13 @@ private struct ShortcutRow: View {
 // MARK: - ShortcutRecorder
 
 private struct ShortcutRecorder: View {
-    @Binding var shortcut: KeyboardShortcut
+    @Binding var shortcut: JARVISKeyboardShortcut
     @State private var isRecording = false
 
     var body: some View {
         Button(action: { isRecording = true }) {
             HStack(spacing: 4) {
-                ForEach(shortcut.modifiers.sorted(), id: \.self) { modifier in
+                ForEach(shortcut.modifiers.sorted, id: \.self) { modifier in
                     Text(modifierName(modifier))
                         .font(.system(size: 11, weight: .medium))
                         .padding(.horizontal, 6)
@@ -434,17 +385,9 @@ private struct ShortcutRecorder: View {
             isRecording ? Color.red.opacity(0.1) : Color.clear
         )
         .cornerRadius(6)
-        .onKeyPress(keys: [.returnKey, .escape, .tab, .space, .delete] + KeyboardShortcut.Key.allCases) { press in
-            if isRecording {
-                // In a real implementation, capture the actual key event
-                isRecording = false
-                return .handled
-            }
-            return .ignored
-        }
     }
 
-    private func modifierName(_ modifier: KeyboardShortcut.Modifiers) -> String {
+    private func modifierName(_ modifier: JARVISKeyboardShortcut.Modifiers) -> String {
         if modifier == .command { return "⌘" }
         if modifier == .shift { return "⇧" }
         if modifier == .option { return "⌥" }
@@ -452,7 +395,7 @@ private struct ShortcutRecorder: View {
         return ""
     }
 
-    private func keyName(_ key: KeyboardShortcut.Key) -> String {
+    private func keyName(_ key: JARVISKeyboardShortcut.Key) -> String {
         switch key {
         case .returnKey: return "⏎"
         case .escape: return "⎋"
@@ -469,9 +412,9 @@ private struct ShortcutRecorder: View {
 }
 
 // Extension to sort OptionSet elements
-extension KeyboardShortcut.Modifiers {
-    var sorted: [KeyboardShortcut.Modifiers] {
-        var result: [KeyboardShortcut.Modifiers] = []
+extension JARVISKeyboardShortcut.Modifiers {
+    var sorted: [JARVISKeyboardShortcut.Modifiers] {
+        var result: [JARVISKeyboardShortcut.Modifiers] = []
         if contains(.control) { result.append(.control) }
         if contains(.option) { result.append(.option) }
         if contains(.shift) { result.append(.shift) }

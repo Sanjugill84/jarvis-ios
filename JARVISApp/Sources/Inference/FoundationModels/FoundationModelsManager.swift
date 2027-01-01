@@ -1,3 +1,4 @@
+import SwiftUI
 import Foundation
 
 /// FoundationModels manager for iOS 26+ on-device LLM
@@ -111,7 +112,7 @@ final class FoundationModelsManager: ObservableObject {
         options: GenerationOptions = GenerationOptions()
     ) async throws -> String {
         guard isAvailable, #available(iOS 26.0, *) else {
-            throw FoundationModelsError.notAvailable
+            throw FoundationModelsManagerError.notAvailable
         }
 
         isGenerating = true
@@ -119,7 +120,7 @@ final class FoundationModelsManager: ObservableObject {
 
         let activeSession = session ?? currentSession
         guard let activeSession = activeSession else {
-            throw FoundationModelsError.noActiveSession
+            throw FoundationModelsManagerError.noActiveSession
         }
 
         do {
@@ -146,7 +147,7 @@ final class FoundationModelsManager: ObservableObject {
         onChunk: @escaping (String) -> Void
     ) async throws {
         guard isAvailable, #available(iOS 26.0, *) else {
-            throw FoundationModelsError.notAvailable
+            throw FoundationModelsManagerError.notAvailable
         }
 
         isGenerating = true
@@ -154,7 +155,7 @@ final class FoundationModelsManager: ObservableObject {
 
         let activeSession = session ?? currentSession
         guard let activeSession = activeSession else {
-            throw FoundationModelsError.noActiveSession
+            throw FoundationModelsManagerError.noActiveSession
         }
 
         do {
@@ -179,7 +180,7 @@ final class FoundationModelsManager: ObservableObject {
     /// Download a model
     func downloadModel(_ model: FoundationModelInfo) async throws {
         guard isAvailable, #available(iOS 26.0, *) else {
-            throw FoundationModelsError.notAvailable
+            throw FoundationModelsManagerError.notAvailable
         }
 
         // In reality, would use:
@@ -197,7 +198,7 @@ final class FoundationModelsManager: ObservableObject {
     /// Delete a downloaded model
     func deleteModel(_ model: FoundationModelInfo) async throws {
         guard isAvailable, #available(iOS 26.0, *) else {
-            throw FoundationModelsError.notAvailable
+            throw FoundationModelsManagerError.notAvailable
         }
 
         // In reality, would use:
@@ -276,47 +277,7 @@ struct GenerationOptions: Codable {
     }
 }
 
-struct AnyCodable: Codable {
-    let value: Any
-
-    init(_ value: Any) {
-        self.value = value
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        if let bool = try? container.decode(Bool.self) {
-            value = bool
-        } else if let int = try? container.decode(Int.self) {
-            value = int
-        } else if let double = try? container.decode(Double.self) {
-            value = double
-        } else if let string = try? container.decode(String.self) {
-            value = string
-        } else if let array = try? container.decode([AnyCodable].self) {
-            value = array.map { $0.value }
-        } else if let dict = try? container.decode([String: AnyCodable].self) {
-            value = dict.mapValues { $0.value }
-        } else {
-            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot decode value")
-        }
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        switch value {
-        case let bool as Bool: try container.encode(bool)
-        case let int as Int: try container.encode(int)
-        case let double as Double: try container.encode(double)
-        case let string as String: try container.encode(string)
-        case let array as [Any]: try container.encode(array.map(AnyCodable.init))
-        case let dict as [String: Any]: try container.encode(dict.mapValues(AnyCodable.init))
-        default: throw EncodingError.invalidValue(value, EncodingError.Context(codingPath: encoder.codingPath, debugDescription: "Cannot encode value"))
-        }
-    }
-}
-
-enum FoundationModelsError: LocalizedError {
+enum FoundationModelsManagerError: LocalizedError {
     case notAvailable
     case noActiveSession
     case modelNotDownloaded

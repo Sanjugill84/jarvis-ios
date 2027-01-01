@@ -14,7 +14,7 @@ import UIKit
 /// let missing = requiredCapabilities.subtracting(caps)
 /// ```
 ///
-/// - SeeAlso: `JARVISIdentity`, `JARVISConfiguration`, `DeviceCapabilities`
+/// - SeeAlso: `JARVISIdentity`, `JARVISConfiguration`, `JARVISDeviceCapabilities`
 public struct JARVISCapabilities: OptionSet, Sendable, Codable, Hashable {
 
     // MARK: - Raw Value
@@ -161,7 +161,7 @@ public struct JARVISCapabilities: OptionSet, Sendable, Codable, Hashable {
 ///
 /// - Note: All detection happens at initialization; results are cached.
 /// - Important: This runs on the current device (iOS), not the VM.
-public struct DeviceCapabilities: Sendable, Codable, Hashable {
+public struct JARVISDeviceCapabilities: Sendable, Codable, Hashable {
 
     // MARK: - Hardware Detection
 

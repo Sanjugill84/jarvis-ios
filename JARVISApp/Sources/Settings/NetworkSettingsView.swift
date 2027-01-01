@@ -336,9 +336,9 @@ struct NetworkDiagnosticsDetailView: View {
         NavigationStack {
             Form {
                 Section("Connectivity Tests") {
-                    DiagnosticRow(label: "Ping (8.8.8.8)", value: pingResult, status: pingStatus)
-                    DiagnosticRow(label: "DNS Resolution", value: dnsResult, status: dnsStatus)
-                    DiagnosticRow(label: "HTTP/HTTPS", value: httpResult, status: httpStatus)
+                    NetworkDiagnosticRow(label: "Ping (8.8.8.8)", value: pingResult, status: pingStatus)
+                    NetworkDiagnosticRow(label: "DNS Resolution", value: dnsResult, status: dnsStatus)
+                    NetworkDiagnosticRow(label: "HTTP/HTTPS", value: httpResult, status: httpStatus)
                     
                     Button("Run All Tests") {
                         runTests()
@@ -387,15 +387,15 @@ struct NetworkDiagnosticsDetailView: View {
         }
     }
     
-    var pingStatus: DiagnosticRow.Status {
+    var pingStatus: NetworkDiagnosticRow.Status {
         pingResult.contains("ms") ? .ok : .error
     }
     
-    var dnsStatus: DiagnosticRow.Status {
+    var dnsStatus: NetworkDiagnosticRow.Status {
         dnsResult.contains("Resolved") ? .ok : .error
     }
     
-    var httpStatus: DiagnosticRow.Status {
+    var httpStatus: NetworkDiagnosticRow.Status {
         httpResult.contains("200") ? .ok : .error
     }
     
@@ -525,7 +525,7 @@ struct TailscaleStatusDetailView: View {
 struct StatusRow: View {
     let label: String
     let value: String
-    let status: DiagnosticRow.Status
+    let status: NetworkDiagnosticRow.Status
     
     var body: some View {
         HStack {
@@ -607,7 +607,7 @@ struct ServiceRow: View {
     }
 }
 
-struct DiagnosticRow: View {
+struct NetworkDiagnosticRow: View {
     let label: String
     let value: String
     let status: Status

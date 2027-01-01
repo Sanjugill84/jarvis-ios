@@ -61,6 +61,12 @@ struct JARVISSendMessageIntent: AppIntent {
     @Parameter(title: "Message")
     var message: String
 
+    init() {}
+
+    init(message: String) {
+        self.message = message
+    }
+
     func perform() async throws -> some IntentResult {
         // Implementation would send message
         return .result()
@@ -73,6 +79,12 @@ struct JARVISSwitchModelIntent: AppIntent {
 
     @Parameter(title: "Model")
     var model: String
+
+    init() {}
+
+    init(model: String) {
+        self.model = model
+    }
 
     func perform() async throws -> some IntentResult {
         // Implementation would switch model

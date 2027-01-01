@@ -19,14 +19,22 @@ final class AppState: ObservableObject {
     @Published var voiceEnabled = true
     @Published var autoConnectMCP = true
 
-    // Managers (set via environment objects)
-    var voiceManager: VoiceManager?
-    var memoryManager: MemoryManager?
-    var modelManager: ModelManager?
-    var inferenceManager: InferenceManager?
-    var mcpClient: MCPClient?
+    // Diagnostics
+    @Published var diagnostics: DiagnosticsReport?
+
+    // Managers (shared singletons; injected as environment objects at app launch)
+    let voiceManager = VoiceManager.shared
+    let memoryManager = MemoryManager.shared
+    let modelManager = ModelManager.shared
+    let inferenceManager = InferenceManager.shared
+    let mcpClient = MCPClient.shared
 
     private init() {}
+
+    /// Human-readable connection mode label.
+    var connectionModeLabel: String {
+        connectionMode.label
+    }
 
     func initialize() {
         loadConversations()
@@ -66,16 +74,14 @@ final class AppState: ObservableObject {
 
     private func loadConversations() {
         // Load from memory manager or persistence
-        if let memoryManager = memoryManager {
-            conversations = memoryManager.loadConversations()
-            if let first = conversations.first {
-                activeConversation = first
-            }
+        conversations = memoryManager.loadConversations()
+        if let first = conversations.first {
+            activeConversation = first
         }
     }
 
     private func saveConversations() {
-        memoryManager?.saveConversations(conversations)
+        memoryManager.saveConversations(conversations)
     }
 
     // MARK: - Model Management
@@ -88,14 +94,10 @@ final class AppState: ObservableObject {
     }
     
     private func loadModelAsync(_ modelInfo: ModelInfo) {
-        Task { @MainActor [weak self] in
-            guard let self = self else { return }
-            do {
-                try await self.inferenceManager?.loadModel(modelInfo)
-                self.currentModel = self.inferenceManager?.currentModel
-            } catch {
-                self.mcpError = error.localizedDescription
-            }
+        Task { [weak self] in
+            guard let self else { return }
+            await self.inferenceManager.loadModel(modelInfo)
+            self.currentModel = self.inferenceManager.runtimeInfo
         }
     }
 
@@ -122,19 +124,19 @@ final class AppState: ObservableObject {
     }
 
     func reloadCurrentModel() {
-        guard let model = modelManager?.localModels.first(where: { $0.id == currentModel?.id }) else { return }
+        guard let model = modelManager.localModels.first(where: { $0.id == currentModel?.id }) else { return }
         selectModel(model)
     }
 
     func refreshModelStatus() async {
-        modelManager?.loadLocalModels()
+        modelManager.loadLocalModels()
     }
 
     // MARK: - MCP Connection
 
     func connectMCP(token: String) async {
         do {
-            try await mcpClient?.connectToJarvisMCP(token: token)
+            try await mcpClient.connectToJarvisMCP(token: token)
             mcpConnected = true
             mcpError = nil
         } catch {
@@ -144,7 +146,7 @@ final class AppState: ObservableObject {
     }
 
     func disconnectMCP() {
-        mcpClient?.disconnect()
+        mcpClient.disconnect()
         mcpConnected = false
     }
 
@@ -163,7 +165,7 @@ final class AppState: ObservableObject {
                 try FileManager.default.removeItem(at: destURL)
             }
             try FileManager.default.copyItem(at: url, to: destURL)
-            modelManager?.loadLocalModels()
+            modelManager.loadLocalModels()
         } catch {
             mcpError = "Import failed: \(error.localizedDescription)"
         }
@@ -181,11 +183,13 @@ final class AppState: ObservableObject {
 enum ConnectionMode: Equatable {
     case local
     case remote(String)
+    case hybrid
 
     var label: String {
         switch self {
         case .local: return "Local"
         case .remote(let url): return "Remote: \(url)"
+        case .hybrid: return "Hybrid"
         }
     }
 }

@@ -10,16 +10,7 @@ import Darwin
 
 // ModelInfo is defined at top level in InferenceEvents.swift
 // LoadedModelSummary is defined at top level in LlamaEngine.swift
-typealias LlamaLoadedModelSummary = LoadedModelSummary
-
-/// Events emitted by the unified inference stream.
-enum InferenceEvent: Sendable {
-    case delta(String)
-    case toolStarted(ToolCall)
-    case toolFinished(ToolResult)
-    case stats(GenerationStats)
-    case status(String)
-}
+public typealias LlamaLoadedModelSummary = LoadedModelSummary
 
 /// Holds back trailing characters that might be the start of a tool-call marker,
 /// and suppresses everything from a tool-call marker onward so raw markup never
@@ -140,7 +131,7 @@ public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
         self.gpuOffloadSupported = llamaSummary.gpuOffloadSupported
         self.loadTimeMs = llamaSummary.loadTimeMs
         self.isQwen35 = llamaSummary.isQwen35
-        self.isQwen25 = llamaSummary.isQwen25 || llamaSummary.isThinkingEnabled
+        self.isQwen25 = llamaSummary.isThinkingEnabled
         self.gpuLayers = llamaSummary.gpuLayers
         self.threads = llamaSummary.threads
         self.batchSize = llamaSummary.batchSize

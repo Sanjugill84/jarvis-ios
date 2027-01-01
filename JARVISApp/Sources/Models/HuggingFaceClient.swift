@@ -667,7 +667,7 @@ public final class HuggingFaceKeychainManager: ObservableObject, Sendable {
         SecItemDelete(query as CFDictionary)
         let status = SecItemAdd(query as CFDictionary, nil)
         guard status == errSecSuccess else {
-            throw KeychainError.unhandledError(status: status)
+            throw HFKeychainError.unhandledError(status: status)
         }
     }
 
@@ -689,7 +689,7 @@ public final class HuggingFaceKeychainManager: ObservableObject, Sendable {
             if status == errSecItemNotFound {
                 return ""
             }
-            throw KeychainError.unhandledError(status: status)
+            throw HFKeychainError.unhandledError(status: status)
         }
         return token
     }
@@ -702,12 +702,12 @@ public final class HuggingFaceKeychainManager: ObservableObject, Sendable {
         ]
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw KeychainError.unhandledError(status: status)
+            throw HFKeychainError.unhandledError(status: status)
         }
     }
 }
 
-public enum KeychainError: Error, LocalizedError, Sendable {
+public enum HFKeychainError: Error, LocalizedError, Sendable {
     case unhandledError(status: OSStatus)
 
     public var errorDescription: String? {

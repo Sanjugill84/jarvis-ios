@@ -126,10 +126,10 @@ struct PremiumChatView: View {
 
                                 // Active tool call cards
                                 ForEach(activeToolCalls) { card in
-                                    ToolCallCardView(card: card)
+                                    PremiumToolCallCardView(card: card)
                                 }
                             } else {
-                                EmptyChatState()
+                                PremiumEmptyChatState()
                             }
                         }
                         .padding(.horizontal, 20)
@@ -342,7 +342,7 @@ struct PremiumChatView: View {
                 )
                 .accessibilityLabel(showingVoice ? "Stop voice input" : "Start voice input")
 
-                ModelStatusButton(
+                PremiumModelStatusButton(
                     isLoaded: appState.inferenceManager.isModelLoaded,
                     modelName: appState.currentModel?.name ?? "No Model"
                 ) {
@@ -370,7 +370,7 @@ struct PremiumChatView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(activeToolCalls) { card in
-                            ToolCallCardView(card: card)
+                            PremiumToolCallCardView(card: card)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -797,48 +797,6 @@ struct PremiumChatView: View {
 
 // MARK: - Supporting Types
 
-struct ThinkingBlock: Identifiable {
-    let id = UUID()
-    let text: String
-    let startTime: Date
-    let endTime: Date?
-    var isExpanded: Bool = false
-
-    var duration: TimeInterval {
-        (endTime ?? Date()).timeIntervalSince(startTime)
-    }
-
-    var formattedDuration: String {
-        let seconds = Int(duration)
-        if seconds < 60 {
-            return "\(seconds)s"
-        } else {
-            let minutes = seconds / 60
-            let remainingSeconds = seconds % 60
-            return "\(minutes)m \(remainingSeconds)s"
-        }
-    }
-
-    var summary: String {
-        "Thought for \(formattedDuration)"
-    }
-}
-
-struct AttachedImage: Identifiable {
-    let id = UUID()
-    let image: UIImage
-    let filename: String
-    var thumbnail: UIImage? {
-        image.resize(to: CGSize(width: 60, height: 60))
-    }
-}
-
-struct AttachedDocument: Identifiable {
-    let id = UUID()
-    let content: String
-    let filename: String
-}
-
 struct ToolCallCard: Identifiable {
     let id = UUID()
     let toolName: String
@@ -851,50 +809,6 @@ struct ToolCallCard: Identifiable {
         case executing
         case completed
         case failed
-    }
-}
-
-struct StreamingToolFilter {
-    private static let markers = ["\u{3C}tool_call", "\u{3C}tool:", "\u{3C}function="]
-    private var raw = ""
-    private(set) var emitted = ""
-
-    mutating func consume(_ delta: String) -> String {
-        raw += delta
-
-        var cut = raw.endIndex
-        for marker in Self.markers {
-            if let range = raw.range(of: marker, options: [.caseInsensitive]), range.lowerBound < cut {
-                cut = range.lowerBound
-            }
-        }
-
-        let prefix = raw[raw.startIndex..<cut]
-        let maxMarkerLength = Self.markers.map(\.count).max() ?? 16
-        var holdCount = 0
-        let tailLength = min(maxMarkerLength - 1, prefix.count)
-        if tailLength > 0 {
-            for length in stride(from: tailLength, through: 1, by: -1) {
-                let suffix = String(prefix.suffix(length)).lowercased()
-                if Self.markers.contains(where: { $0.hasPrefix(suffix) }) {
-                    holdCount = length
-                    break
-                }
-            }
-        }
-
-        var visibleEnd = cut
-        if holdCount > 0 {
-            visibleEnd = raw.index(visibleEnd, offsetBy: -holdCount)
-        }
-        guard visibleEnd >= raw.startIndex, visibleEnd <= raw.endIndex else { return "" }
-
-        let visible = String(raw[raw.startIndex..<visibleEnd])
-        guard visible.count > emitted.count, visible.hasPrefix(emitted) else { return "" }
-        let start = visible.index(visible.startIndex, offsetBy: emitted.count)
-        let newText = String(visible[start...])
-        emitted = visible
-        return newText
     }
 }
 
@@ -1220,11 +1134,11 @@ struct ReasoningBlocksView: View {
     var body: some View {
         VStack(spacing: 8) {
             ForEach(blocks) { block in
-                ThinkingBlockView(block: block, isStreaming: isStreaming && block.endTime == nil)
+                PremiumThinkingBlockView(block: block, isStreaming: isStreaming && block.endTime == nil)
             }
 
             if isStreaming && !currentReasoning.isEmpty {
-                ThinkingBlockView(
+                PremiumThinkingBlockView(
                     block: ThinkingBlock(text: currentReasoning, startTime: Date(), endTime: nil),
                     isStreaming: true
                 )
@@ -1233,7 +1147,7 @@ struct ReasoningBlocksView: View {
     }
 }
 
-struct ThinkingBlockView: View {
+struct PremiumThinkingBlockView: View {
     let block: ThinkingBlock
     let isStreaming: Bool
     @State private var isExpanded = false
@@ -1296,9 +1210,9 @@ struct ThinkingBlockView: View {
     }
 }
 
-// MARK: - ToolCallCardView
+// MARK: - PremiumToolCallCardView
 
-struct ToolCallCardView: View {
+struct PremiumToolCallCardView: View {
     let card: ToolCallCard
 
     var body: some View {
@@ -1524,9 +1438,9 @@ struct ChatBubble: View {
     }
 }
 
-// MARK: - EmptyChatState
+// MARK: - PremiumEmptyChatState
 
-struct EmptyChatState: View {
+struct PremiumEmptyChatState: View {
     @EnvironmentObject var appState: AppState
 
     var body: some View {
@@ -1737,9 +1651,9 @@ struct VoiceButton: View {
     }
 }
 
-// MARK: - ModelStatusButton
+// MARK: - PremiumModelStatusButton
 
-struct ModelStatusButton: View {
+struct PremiumModelStatusButton: View {
     let isLoaded: Bool
     let modelName: String
     let action: () -> Void

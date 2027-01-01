@@ -657,23 +657,6 @@ struct DiagnosticsDetailView: View {
     }
 }
 
-struct DiagnosticRow: View {
-    let title: String
-    let value: String
-    var isError: Bool = false
-
-    var body: some View {
-        HStack {
-            Text(title)
-                .font(JARVISFont.body)
-                .foregroundColor(Color.jarvisTextPrimary)
-            Spacer()
-            Text(value)
-                .font(JARVISFont.body.monospaced())
-                .foregroundColor(isError ? Color.jarvisOffline : Color.jarvisTextSecondary)
-        }
-    }
-}
 
 struct DiagnosticResult {
     let name: String

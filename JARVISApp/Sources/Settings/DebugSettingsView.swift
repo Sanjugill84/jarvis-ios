@@ -565,25 +565,25 @@ struct MemoryInspectorView: View {
     var body: some View {
         List {
             Section("App Memory") {
-                MemoryRow(label: "Total Allocated", value: formatBytes(memoryInfo.totalAllocated))
-                MemoryRow(label: "Resident", value: formatBytes(memoryInfo.resident))
-                MemoryRow(label: "Virtual", value: formatBytes(memoryInfo.virtual))
-                MemoryRow(label: "Compressed", value: formatBytes(memoryInfo.compressed))
-                MemoryRow(label: "Swap", value: formatBytes(memoryInfo.swap))
+                DebugMemoryRow(label: "Total Allocated", value: formatBytes(memoryInfo.totalAllocated))
+                DebugMemoryRow(label: "Resident", value: formatBytes(memoryInfo.resident))
+                DebugMemoryRow(label: "Virtual", value: formatBytes(memoryInfo.virtual))
+                DebugMemoryRow(label: "Compressed", value: formatBytes(memoryInfo.compressed))
+                DebugMemoryRow(label: "Swap", value: formatBytes(memoryInfo.swap))
             }
             
             Section("Categories") {
-                MemoryRow(label: "LLM Models", value: formatBytes(memoryInfo.models), color: .jarvisCyan)
-                MemoryRow(label: "KV Cache", value: formatBytes(memoryInfo.kvCache), color: .jarvisTeal)
-                MemoryRow(label: "Embeddings", value: formatBytes(memoryInfo.embeddings), color: .jarvisAmber)
-                MemoryRow(label: "UI & Framework", value: formatBytes(memoryInfo.ui), color: .purple)
-                MemoryRow(label: "Other", value: formatBytes(memoryInfo.other), color: .jarvisTextTertiary)
+                DebugMemoryRow(label: "LLM Models", value: formatBytes(memoryInfo.models), color: .jarvisCyan)
+                DebugMemoryRow(label: "KV Cache", value: formatBytes(memoryInfo.kvCache), color: .jarvisTeal)
+                DebugMemoryRow(label: "Embeddings", value: formatBytes(memoryInfo.embeddings), color: .jarvisAmber)
+                DebugMemoryRow(label: "UI & Framework", value: formatBytes(memoryInfo.ui), color: .purple)
+                DebugMemoryRow(label: "Other", value: formatBytes(memoryInfo.other), color: .jarvisTextTertiary)
             }
             
             Section("Limits") {
-                MemoryRow(label: "Memory Limit", value: formatBytes(memoryInfo.limit), color: .jarvisOffline)
-                MemoryRow(label: "Available", value: formatBytes(memoryInfo.available), color: .jarvisOnline)
-                MemoryRow(label: "Pressure Level", value: memoryInfo.pressureLevel, color: pressureColor(memoryInfo.pressureLevel))
+                DebugMemoryRow(label: "Memory Limit", value: formatBytes(memoryInfo.limit), color: .jarvisOffline)
+                DebugMemoryRow(label: "Available", value: formatBytes(memoryInfo.available), color: .jarvisOnline)
+                DebugMemoryRow(label: "Pressure Level", value: memoryInfo.pressureLevel, color: pressureColor(memoryInfo.pressureLevel))
             }
         }
         .navigationTitle("Memory Inspector")
@@ -623,7 +623,7 @@ struct MemoryInfo {
     var pressureLevel: String = "Normal"
 }
 
-struct MemoryRow: View {
+struct DebugMemoryRow: View {
     let label: String
     let value: String
     var color: Color = .jarvisTextSecondary

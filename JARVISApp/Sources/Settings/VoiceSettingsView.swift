@@ -544,30 +544,30 @@ struct VoiceDiagnosticsView: View {
             }
             
             Section("Whisper.cpp Status") {
-                DiagnosticRow(label: "Model Loaded", value: "base", status: .ok)
-                DiagnosticRow(label: "Metal Support", value: "Available", status: .ok)
-                DiagnosticRow(label: "VAD Active", value: "Yes", status: .ok)
-                DiagnosticRow(label: "Last Inference", value: "45ms", status: .ok)
+                VoiceDiagnosticRow(label: "Model Loaded", value: "base", status: .ok)
+                VoiceDiagnosticRow(label: "Metal Support", value: "Available", status: .ok)
+                VoiceDiagnosticRow(label: "VAD Active", value: "Yes", status: .ok)
+                VoiceDiagnosticRow(label: "Last Inference", value: "45ms", status: .ok)
             }
             
             Section("TTS Status") {
-                DiagnosticRow(label: "Engine", value: "Kokoro", status: .ok)
-                DiagnosticRow(label: "Voice", value: "af_heart", status: .ok)
-                DiagnosticRow(label: "Core ML", value: "Available", status: .ok)
-                DiagnosticRow(label: "Streaming", value: "Enabled", status: .ok)
+                VoiceDiagnosticRow(label: "Engine", value: "Kokoro", status: .ok)
+                VoiceDiagnosticRow(label: "Voice", value: "af_heart", status: .ok)
+                VoiceDiagnosticRow(label: "Core ML", value: "Available", status: .ok)
+                VoiceDiagnosticRow(label: "Streaming", value: "Enabled", status: .ok)
             }
             
             Section("Wake Word") {
-                DiagnosticRow(label: "Model", value: "hey_jarvis", status: .ok)
-                DiagnosticRow(label: "Background Mode", value: "Disabled", status: .warning)
-                DiagnosticRow(label: "False Positives (24h)", value: "2", status: .ok)
+                VoiceDiagnosticRow(label: "Model", value: "hey_jarvis", status: .ok)
+                VoiceDiagnosticRow(label: "Background Mode", value: "Disabled", status: .warning)
+                VoiceDiagnosticRow(label: "False Positives (24h)", value: "2", status: .ok)
             }
             
             Section("Audio Session") {
-                DiagnosticRow(label: "Category", value: "PlayAndRecord", status: .ok)
-                DiagnosticRow(label: "Sample Rate", value: "48000 Hz", status: .ok)
-                DiagnosticRow(label: "Channels", value: "1 (Mono)", status: .ok)
-                DiagnosticRow(label: "Buffer Size", value: "1024 frames", status: .ok)
+                VoiceDiagnosticRow(label: "Category", value: "PlayAndRecord", status: .ok)
+                VoiceDiagnosticRow(label: "Sample Rate", value: "48000 Hz", status: .ok)
+                VoiceDiagnosticRow(label: "Channels", value: "1 (Mono)", status: .ok)
+                VoiceDiagnosticRow(label: "Buffer Size", value: "1024 frames", status: .ok)
             }
         }
         .navigationTitle("Voice Diagnostics")
@@ -578,7 +578,7 @@ struct VoiceDiagnosticsView: View {
     }
 }
 
-struct DiagnosticRow: View {
+struct VoiceDiagnosticRow: View {
     let label: String
     let value: String
     let status: Status

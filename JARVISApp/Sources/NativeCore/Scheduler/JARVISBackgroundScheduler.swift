@@ -37,7 +37,7 @@ final class JARVISBackgroundScheduler: ObservableObject {
         }
     }
 
-    func ensureRecurringTask(_ type: TaskType, scheduledAt: Date) {
+    func ensureRecurringTask(_ type: BackgroundTaskType, scheduledAt: Date) {
         let existing = scheduledTasks.first { $0.type == type && $0.scheduledAt > Date() }
         guard existing == nil else { return }
 
@@ -207,7 +207,7 @@ final class JARVISBackgroundScheduler: ObservableObject {
 
 // MARK: - Task Types
 
-enum TaskType: Hashable {
+enum BackgroundTaskType: Hashable {
     case healthCheck
     case dataPrune
     case modelUpdate
@@ -227,7 +227,7 @@ enum TaskType: Hashable {
 
 struct ScheduledTask: Identifiable {
     let id: String
-    let type: TaskType
+    let type: BackgroundTaskType
     let scheduledAt: Date
     let recurrence: DateComponents?
     var isScheduled: Bool = false
@@ -237,7 +237,7 @@ struct ScheduledTask: Identifiable {
 struct CompletedTask: Identifiable {
     let id = UUID()
     let taskId: String
-    let type: TaskType
+    let type: BackgroundTaskType
     let completedAt: Date
     let success: Bool
     var error: String?
