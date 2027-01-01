@@ -82,7 +82,13 @@ final class AppState: ObservableObject {
 
     func selectModel(_ model: LocalModel) {
         let modelInfo = model.toModelInfo()
-        Task.detached { @MainActor [weak self] in
+        
+        // Load model asynchronously
+        loadModelAsync(modelInfo)
+    }
+    
+    private func loadModelAsync(_ modelInfo: ModelInfo) {
+        Task { @MainActor [weak self] in
             guard let self = self else { return }
             do {
                 try await self.inferenceManager?.loadModel(modelInfo)
