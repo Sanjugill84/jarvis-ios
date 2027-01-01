@@ -1251,6 +1251,10 @@ public enum ModelCatalog {
         for model in models {
             dict[model.family, default: []].append(model)
         }
+    /// Convenience: default quantization format as string.
+    public var quantization: String {
+        defaultQuantization.rawValue
+    }
         // Sort within each family by parameter count (descending)
         for key in dict.keys {
             dict[key]?.sort { lhs, rhs in

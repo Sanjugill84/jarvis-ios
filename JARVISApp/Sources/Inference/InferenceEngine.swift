@@ -1,3 +1,34 @@
+
+// MARK: - Remote Inference Client (Stub)
+
+/// Stub for remote MCP-based inference client.
+/// In production, this would connect to a remote JARVIS MCP server.
+final class RemoteInferenceClient: ObservableObject {
+    static let shared = RemoteInferenceClient()
+    
+    @Published var isConnected = false
+    @Published var currentModel: ModelInfo?
+    
+    private init() {}
+    
+    func connect(model: ModelInfo) async throws {
+        // Stub: would connect to remote MCP server
+        currentModel = model
+        isConnected = true
+    }
+    
+    func disconnect() async {
+        isConnected = false
+        currentModel = nil
+    }
+    
+    func streamEvents(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
+        return AsyncThrowingStream { continuation in
+            continuation.finish(throwing: InferenceEngineError.remoteNotConfigured)
+        }
+    }
+}
+
 //
 //  InferenceEngine.swift
 //  JARVISApp

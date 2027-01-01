@@ -220,16 +220,16 @@ struct ChatView: View {
 
     private func toggleVoice() {
         if showingVoice {
-            voiceManager.stopListening()
+            Task { await voiceManager.stopListening() }
             showingVoice = false
         } else {
             showingVoice = true
-            voiceManager.startListening { text in
+            Task { await voiceManager.startListening { text in
                 inputText = text
                 if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     sendMessage()
                 }
-            }
+            } }
         }
     }
 
@@ -252,12 +252,13 @@ struct ChatView: View {
         Task {
             do {
                 let messages = appState.activeConversation?.messages ?? []
-                let model = appState.currentModel
+                let loadedModel = appState.currentModel
+                let modelInfo = loadedModel?.toModelInfo()
 
                 for try await chunk in appState.inferenceManager.streamChat(
                     messages: messages,
                     systemPrompt: appState.activeConversation?.systemPrompt,
-                    model: model,
+                    model: modelInfo,
                     connectionMode: appState.connectionMode
                 ) {
                     streamingText += chunk
@@ -342,11 +343,12 @@ struct MessageBubble: View {
                             .foregroundColor(Color.jarvisTextTertiary)
                     }
 
-                    if let tps = message.tokensPerSecond, !message.isUser {
-                        Text("\(String(format: "%.1f", tps)) tok/s")
-                            .font(JARVISFont.caption2.monospaced())
-                            .foregroundColor(Color.jarvisCyan)
-                    }
+                    // tokensPerSecond not available on Message
+                    // if let tps = message.tokensPerSecond, !message.isUser {
+                    //     Text("\(String(format: "%.1f", tps)) tok/s")
+                    //         .font(JARVISFont.caption2.monospaced())
+                    //         .foregroundColor(Color.jarvisCyan)
+                    // }
                 }
                 .padding(.horizontal, 4)
             }

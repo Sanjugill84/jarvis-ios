@@ -314,7 +314,7 @@ public struct QuantizationRecommendation: Sendable, Codable, Hashable {
         return recommendations.sorted { $0.confidence > $1.confidence }
     }
 
-    private static func estimateBaselineTPS(parameterCount: Double) -> Double {
+    static func estimateBaselineTPS(parameterCount: Double) -> Double {
         // Rough estimates for iPhone 17 Pro with Q4_K_M
         switch parameterCount {
         case 0..<0.5: return 120
@@ -459,7 +459,7 @@ public final class QuantizationManager: ObservableObject, Sendable {
             deviceRAMGB = ram
         } else {
             // Try to get from DeviceCapabilityRegistry if available
-            deviceRAMGB = ProcessInfo.processInfo.physicalMemory / 1_073_741_824
+            deviceRAMGB = Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824
         }
     }
 

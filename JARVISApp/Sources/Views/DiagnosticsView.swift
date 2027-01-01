@@ -28,7 +28,7 @@ struct DiagnosticsView: View {
                     DiagnosticRow(title: "Model Loaded", value: appState.inferenceManager.isModelLoaded ? "Yes" : "No")
                     if let model = appState.currentModel {
                         DiagnosticRow(title: "Model Name", value: model.name)
-                        DiagnosticRow(title: "Quantization", value: model.quantization)
+                        DiagnosticRow(title: "Quantization", value: model.quantization ?? "Unknown")
                         DiagnosticRow(title: "Context Length", value: "\(model.contextLength)")
                     }
                     DiagnosticRow(title: "Last Latency", value: "\(Int(appState.inferenceManager.inferenceLatencyMs)) ms")

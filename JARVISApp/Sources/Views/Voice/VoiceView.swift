@@ -4,6 +4,30 @@ import SwiftUI
 struct VoiceView: View {
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var voiceManager: VoiceManager
+
+    // Workaround for @EnvironmentObject dynamic member lookup
+    private var voiceEnabledBinding: Binding<Bool> {
+        Binding(get: { voiceManager.voiceEnabled }, set: { voiceManager.voiceEnabled = $0 })
+    }
+    private var isInitializedBinding: Binding<Bool> {
+        Binding(get: { voiceManager.isInitialized }, set: { _ in })
+    }
+    private var isListeningBinding: Binding<Bool> {
+        Binding(get: { voiceManager.isListening }, set: { _ in })
+    }
+    private var isSpeakingBinding: Binding<Bool> {
+        Binding(get: { voiceManager.isSpeaking }, set: { _ in })
+    }
+    private var currentTranscriptionBinding: Binding<String> {
+        Binding(get: { voiceManager.currentTranscription }, set: { voiceManager.currentTranscription = $0 })
+    }
+    private var selectedVoiceBinding: Binding<String> {
+        Binding(get: { voiceManager.selectedVoice?.id ?? "" }, set: { newId in
+            if let voice = voiceManager.availableVoices.first(where: { $0.id == newId }) {
+                voiceManager.setVoice(voice)
+            }
+        })
+    }
     @State private var showingVoiceSettings = false
     @State private var waveformAmplitudes: [CGFloat] = Array(repeating: 0.1, count: 50)
     @State private var animationTimer: Timer?
@@ -83,12 +107,12 @@ struct VoiceView: View {
                 // Status indicator
                 HStack(spacing: 8) {
                     StatusBadge(
-                        label: voiceManager.isInitialized ? "Ready" : "Initializing",
-                        color: voiceManager.isInitialized ? .jarvisOnline : .jarvisAmber
+                        label: isInitializedBinding.wrappedValue ? "Ready" : "Initializing",
+                        color: isInitializedBinding.wrappedValue ? .jarvisOnline : .jarvisAmber
                     )
-                    if voiceManager.isListening {
+                    if isListeningBinding.wrappedValue {
                         StatusBadge(label: "Listening", color: .jarvisOffline, pulsing: true)
-                    } else if voiceManager.isSpeaking {
+                    } else if isSpeakingBinding.wrappedValue {
                         StatusBadge(label: "Speaking", color: .jarvisTeal)
                     }
                 }
@@ -194,7 +218,7 @@ struct VoiceView: View {
                         .frame(width: 100, height: 100)
 
                     // Middle ring - animated when listening
-                    if voiceManager.isListening {
+                    if isListeningBinding.wrappedValue {
                         Circle()
                             .stroke(Color.jarvisOffline, lineWidth: 3)
                             .frame(width: 100, height: 100)
@@ -213,13 +237,13 @@ struct VoiceView: View {
                     Image(systemName: mainButtonIcon)
                         .font(.system(size: 32, weight: .medium))
                         .foregroundColor(.white)
-                        .symbolEffect(.bounce, value: voiceManager.isListening)
+                        .symbolEffect(.bounce, value: isListeningBinding.wrappedValue)
                 }
             }
             .buttonStyle(PlainButtonStyle())
-            .disabled(!voiceManager.voiceEnabled)
-            .scaleEffect(voiceManager.isListening ? 1.05 : 1.0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: voiceManager.isListening)
+            .disabled(!voiceEnabledBinding.wrappedValue)
+            .scaleEffect(isListeningBinding.wrappedValue ? 1.05 : 1.0)
+            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: isListeningBinding.wrappedValue)
 
             // Secondary controls
             HStack(spacing: 20) {
@@ -229,13 +253,13 @@ struct VoiceView: View {
                         icon: "stop.circle.fill",
                         label: "Stop",
                         color: .jarvisAmber,
-                        isActive: voiceManager.isSpeaking
+                        isActive: isSpeakingBinding.wrappedValue
                     )
                 }
-                .disabled(!voiceManager.isSpeaking)
+                .disabled(!isSpeakingBinding.wrappedValue)
 
                 // Clear transcription
-                Button(action: { voiceManager.currentTranscription = "" }) {
+                Button(action: { currentTranscriptionBinding.wrappedValue = "" }) {
                     ControlButton(
                         icon: "trash",
                         label: "Clear",
@@ -253,7 +277,7 @@ struct VoiceView: View {
                         isProminent: true
                     )
                 }
-                .disabled(voiceManager.currentTranscription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(currentTranscriptionBinding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
     }
@@ -316,7 +340,7 @@ struct VoiceView: View {
         if !voiceManager.voiceEnabled {
             return Color.jarvisTextTertiary
         }
-        if voiceManager.isListening {
+        if isListeningBinding.wrappedValue {
             return Color.jarvisOffline
         }
         if voiceManager.isSpeaking {
@@ -329,7 +353,7 @@ struct VoiceView: View {
         if !voiceManager.voiceEnabled {
             return "mic.slash"
         }
-        if voiceManager.isListening {
+        if isListeningBinding.wrappedValue {
             return "mic.fill"
         }
         if voiceManager.isSpeaking {
@@ -341,9 +365,9 @@ struct VoiceView: View {
     // MARK: - Actions
 
     private func toggleVoice() {
-        if voiceManager.isListening {
+        if isListeningBinding.wrappedValue {
             voiceManager.stopListening()
-        } else if voiceManager.isSpeaking {
+        } else if isSpeakingBinding.wrappedValue {
             voiceManager.stopSpeaking()
         } else {
             voiceManager.startListening { text in
@@ -353,7 +377,7 @@ struct VoiceView: View {
     }
 
     private func sendToChat() {
-        let text = voiceManager.currentTranscription.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = currentTranscriptionBinding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
 
         // Switch to chat tab and send message
@@ -369,7 +393,7 @@ struct VoiceView: View {
             }
         }
 
-        voiceManager.currentTranscription = ""
+        currentTranscriptionBinding.wrappedValue = ""
         voiceManager.stopListening()
     }
 
@@ -377,10 +401,10 @@ struct VoiceView: View {
         stopWaveformAnimation()
         animationTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
             Task { @MainActor in
-                if voiceManager.isListening {
+                if isListeningBinding.wrappedValue {
                     // Simulate audio level
                     waveformAmplitudes = waveformAmplitudes.map { _ in CGFloat.random(in: 0.2...1.0) }
-                } else if voiceManager.isSpeaking {
+                } else if isSpeakingBinding.wrappedValue {
                     waveformAmplitudes = waveformAmplitudes.map { _ in CGFloat.random(in: 0.1...0.6) }
                 } else {
                     waveformAmplitudes = waveformAmplitudes.map { _ in CGFloat.random(in: 0.05...0.15) }
@@ -608,10 +632,7 @@ struct VoiceViewSettingsView: View {
                 }
 
                 Section("Voice Settings") {
-                    Toggle("Voice Enabled", isOn: Binding(
-                        get: { voiceManager.voiceEnabled },
-                        set: { voiceManager.setVoiceEnabled($0) }
-                    ))
+                    Toggle("Voice Enabled", isOn: voiceEnabledBinding)
 
                     if !voiceManager.availableVoices.isEmpty {
                         Picker("Voice", selection: Binding(

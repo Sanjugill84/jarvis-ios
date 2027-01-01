@@ -73,7 +73,7 @@ struct MCPView: View {
                 }
 
                 Section("Server Info") {
-                    if let info = appState.mcpClient?.serverInfo {
+                    if let info = appState.mcpClient.serverInfo {
                         HStack { Text("Name"); Spacer(); Text(info.name) }
                         HStack { Text("Version"); Spacer(); Text(info.version) }
                         HStack { Text("Tools"); Spacer(); Text("\(info.tools)") }

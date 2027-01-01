@@ -813,7 +813,7 @@ public actor LlamaEngine {
     public func runComprehensiveBenchmark(
         tokens: Int = 128,
         runs: Int = 3
-    ) async -> BenchmarkResult? {
+    ) async -> LlamaBenchmarkResult? {
         guard isLoaded, let model, let context else { return nil }
 
         var allStats: [GenerationStats] = []

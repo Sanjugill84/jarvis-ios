@@ -726,30 +726,20 @@ extension ExportedSettings {
 
 extension ExportedBenchmark {
     init(from benchmark: BenchmarkResult) {
-        self.init(
-            id: benchmark.id.uuidString,
-            modelId: benchmark.modelId,
-            modelName: benchmark.modelName,
-            quantization: benchmark.quantization,
-            promptTokens: benchmark.promptTokens,
-            generationTokens: benchmark.generationTokens,
-            promptProcessingTPS: benchmark.promptProcessingTPS,
-            tokenGenerationTPS: benchmark.tokenGenerationTPS,
-            peakMemoryMB: benchmark.peakMemoryMB,
-            kvCacheSizeMB: benchmark.kvCacheSizeMB,
-            timestamp: benchmark.timestamp,
-            deviceModel: UIDevice.current.modelIdentifier,
-            iOSVersion: UIDevice.current.systemVersion,
-            settings: BenchmarkSettings(
-                gpuLayers: benchmark.gpuLayers,
-                flashAttention: benchmark.flashAttention,
-                kvCacheType: benchmark.kvCacheType,
-                contextLength: benchmark.contextLength,
-                batchSize: benchmark.batchSize,
-                cpuThreads: benchmark.cpuThreads
-            )
-        )
-    }
+        self.id = benchmark.id
+        self.modelId = benchmark.config.modelId
+        self.modelName = benchmark.config.modelName
+        self.quantization = benchmark.config.quantization
+        self.promptTokens = benchmark.runs.first?.promptTokens ?? 0
+        self.generatedTokens = benchmark.runs.first?.generatedTokens ?? 0
+        self.promptProcessingTPS = benchmark.medianPromptTokensPerSecond
+        self.tokenGenerationTPS = benchmark.medianTokensPerSecond
+        self.peakMemoryMB = benchmark.peakMemoryMB
+        self.kvCacheSizeMB = 0 // Not in canonical
+        self.timestamp = benchmark.startTime
+        self.deviceModel = UIDevice.current.modelIdentifier
+        self.iOSVersion = UIDevice.current.systemVersion
+    }   }
 }
 
 extension ExportedSystemInfo {

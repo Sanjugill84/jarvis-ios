@@ -16,6 +16,7 @@
 //
 
 import Foundation
+import Combine
 
 // MARK: - Tool Capability Requirements
 
@@ -349,7 +350,6 @@ public final class JARVISToolManager: ObservableObject, Sendable {
     @Published public var activeExecutions: [UUID: ToolExecutionResult] = [:]
 
     private var toolInstances: [String: any JARVISTool] = [:]
-    private var executionLock = NSLock()
 
     private init() {}
 

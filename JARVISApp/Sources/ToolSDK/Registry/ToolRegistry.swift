@@ -97,7 +97,7 @@ struct LegacyToolResult {
     let metadata: [String: Any]?
 }
 
-struct ToolCategory {
+struct ToolCategory: Identifiable {
     typealias ID = String
     let id: ID
     let name: String

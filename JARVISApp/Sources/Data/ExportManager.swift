@@ -12,6 +12,7 @@
 //
 
 import Foundation
+import UIKit
 import UniformTypeIdentifiers
 import CryptoKit
 import os.log
@@ -566,7 +567,7 @@ public final class ExportManager: ObservableObject, Sendable {
             var data = try Data(contentsOf: url)
             
             // Check if encrypted
-            let isEncrypted = data.count > 16 && try? isEncryptedData(data) == true
+            let isEncrypted = data.count > 16 && (try? isEncryptedData(data)) == true
             if isEncrypted {
                 guard let password = password, !password.isEmpty else {
                     throw ExportError.passwordRequired

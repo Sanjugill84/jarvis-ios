@@ -299,6 +299,6 @@ enum FoundationModelsManagerError: LocalizedError {
 
 // MARK: - Preview
 
-#Preview {
-    FoundationModelsManager.shared
-}
+// #Preview {
+//     FoundationModelsManager.shared
+// }

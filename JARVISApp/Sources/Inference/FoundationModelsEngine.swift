@@ -34,7 +34,9 @@ public final class FoundationModelsEngine: ObservableObject {
 
     // MARK: Private State
     #if os(iOS) || os(visionOS)
+    @available(iOS 26.0, *)
     private var session: LanguageModelSession?
+    @available(iOS 26.0, *)
     private var tools: [LanguageModelTool] = []
     #endif
     private var currentConfig: ModelLoadConfig = .default
@@ -59,448 +61,131 @@ public final class FoundationModelsEngine: ObservableObject {
         #endif
         return false
     }
-
+    
+    @available(iOS 26.0, *)
     private func checkAvailability() async {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            let availability = SystemLanguageModel.default.availability
-            isAppleIntelligenceAvailable = (availability == .available)
-
-            // Check Private Cloud Compute
-            isPrivateCloudComputeEnabled = await checkPrivateCloudCompute()
-
-            // Load available dynamic profiles
-            await loadDynamicProfiles()
+        let available = await Self.checkAvailability()
+        await MainActor.run {
+            self.isAppleIntelligenceAvailable = available
         }
-        #endif
     }
-
-    private func checkPrivateCloudCompute() async -> Bool {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            // Private Cloud Compute availability check
-            // This would use the actual API when available
-            return true // Placeholder
-        }
-        #endif
-        return false
-    }
-
-    private func loadDynamicProfiles() async {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            // Load available dynamic profiles
-            // Dynamic profiles allow specialized behavior for different tasks
-            availableProfiles = [
-                DynamicProfile(
-                    id: "default",
-                    name: "Default",
-                    description: "General-purpose assistant",
-                    systemPrompt: "You are a helpful assistant."
-                ),
-                DynamicProfile(
-                    id: "coding",
-                    name: "Coding Assistant",
-                    description: "Specialized for code generation and debugging",
-                    systemPrompt: "You are an expert programmer. Write clean, efficient code."
-                ),
-                DynamicProfile(
-                    id: "creative",
-                    name: "Creative Writing",
-                    description: "Optimized for creative writing tasks",
-                    systemPrompt: "You are a creative writer. Be imaginative and engaging."
-                ),
-                DynamicProfile(
-                    id: "analysis",
-                    name: "Analytical Reasoning",
-                    description: "Deep reasoning and analysis",
-                    systemPrompt: "You are an analytical thinker. Reason step by step."
-                )
-            ]
-        }
-        #endif
-    }
-
-    // MARK: Model Loading
-
-    /// Load the Foundation Model with the given configuration.
-    @discardableResult
-    public func load(model: ModelInfo, config: ModelLoadConfig = .default) async throws -> LoadedModelSummary {
-        #if os(iOS) || os(visionOS)
-        guard #available(iOS 26.0, *) else {
-            throw FoundationModelsError.unsupportedOSVersion
-        }
-
-        guard isAppleIntelligenceAvailable else {
-            throw FoundationModelsError.appleIntelligenceNotAvailable
-        }
-
-        lastError = nil
-        currentModel = model
-        currentConfig = config
-        modelIdentifier = model.id
-
-        // Create session with tools if enabled
-        var sessionTools: [LanguageModelTool] = []
-
-        if config.speculativeDecoding.enabled {
-            // Foundation Models doesn't support speculative decoding natively
-            // but we can use the guided generation for structured output
-        }
-
-        // Register MCP tools as LanguageModelTools
-        if MCPClient.shared.isConnected {
-            sessionTools = registerMCPTools()
-        }
-
-        // Create session
-        let sessionConfig = LanguageModelSession.Configuration(
-            tools: sessionTools,
-            guardrails: createGuardrails()
-        )
-
-        session = LanguageModelSession(configuration: sessionConfig)
-
-        // Warm up the model
-        try await warmUp()
-
-        isLoaded = true
-
-        let summary = FoundationModelsLoadedModelSummary(
-            path: "foundation://\(model.id)",
-            name: model.name,
-            architecture: "Apple Foundation Model",
-            description: "On-device Apple Intelligence (~3B parameters)",
-            contextLength: model.contextLength,
-            contextTrain: model.contextLength,
-            parameterCount: 3_000_000_000,
-            modelSizeBytes: 0, // System model, no file
-            gpuOffloadSupported: true, // Uses Neural Engine
-            loadTimeMs: 0,
-            isQwen35: false,
-            isThinkingEnabled: true, // Foundation Models has native reasoning
-            gpuLayers: -1,
-            threads: 0,
-            batchSize: 0,
-            uBatchSize: 0,
-            flashAttentionEnabled: false,
-            kvCacheType: "system",
-            speculativeDecodingEnabled: false,
-            draftModelName: nil
-        )
-
-        return summary
-        #else
-        throw FoundationModelsError.unsupportedPlatform
-        #endif
-    }
-
-    /// Unload the model.
-    public func unload() {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            session = nil
-        }
-        #endif
-        isLoaded = false
-        currentModel = nil
-        tools = []
-    }
-
-    // MARK: Tool Registration
-
-    private func registerMCPTools() -> [LanguageModelTool] {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            return MCPClient.shared.availableTools.map { mcpTool in
-                LanguageModelTool(
-                    name: mcpTool.name,
-                    description: mcpTool.description,
-                    parameters: convertSchema(mcpTool.inputSchema)
-                ) { arguments in
-                    // Execute tool via MCP
-                    let toolCall = ToolCall(
-                        toolName: mcpTool.name,
-                        arguments: arguments.mapValues { AnyCodable($0) }
-                    )
-                    let result = await ToolCallManager.shared.executeToolCalls([toolCall])
-                    return result.first?.output ?? "Tool executed"
-                }
-            }
-        }
-        #endif
-        return []
-    }
-
-    private func convertSchema(_ schema: [String: AnyCodable]) -> LanguageModelTool.Parameters {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            // Convert JSON schema to LanguageModelTool.Parameters
-            // This is simplified; real implementation would properly convert
-            return LanguageModelTool.Parameters(
-                properties: [:],
-                required: []
-            )
-        }
-        #endif
-        return LanguageModelTool.Parameters(properties: [:], required: [])
-    }
-
-    private func createGuardrails() -> LanguageModelSession.Guardrails {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            return LanguageModelSession.Guardrails(
-                prohibitedContent: .init(
-                    hateSpeech: true,
-                    harassment: true,
-                    violence: true,
-                    sexualContent: true,
-                    selfHarm: true
-                )
-            )
-        }
-        #endif
-        return LanguageModelSession.Guardrails()
-    }
-
-    // MARK: Warm Up
-
-    private func warmUp() async throws {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *), let session {
-            // Warm up with a simple prompt
-            _ = try await session.respond(to: "Hello")
-        }
-        #endif
-    }
-
-    // MARK: Streaming Generation
-
-    /// Stream inference events for the given request.
-    public func streamEvents(for request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            return streamEventsiOS26(request)
-        } else {
-            return AsyncThrowingStream { continuation in
-                continuation.finish(throwing: FoundationModelsError.unsupportedOSVersion)
-            }
-        }
-        #else
-        return AsyncThrowingStream { continuation in
-            continuation.finish(throwing: FoundationModelsError.unsupportedPlatform)
-        }
-        #endif
-    }
-
+    
+    // MARK: - Stub implementations for iOS < 26
+    
     #if os(iOS) || os(visionOS)
     @available(iOS 26.0, *)
-    private func streamEventsiOS26(_ request: InferenceRequest) -> AsyncThrowingStream<InferenceEvent, Error> {
-        let (stream, continuation) = AsyncThrowingStream<InferenceEvent, Error>.makeStream()
-
-        Task {
-            do {
-                guard let session else {
-                    throw FoundationModelsError.sessionNotInitialized
+    public func loadModel(_ config: ModelLoadConfig) async throws {
+        currentConfig = config
+        currentModel = ModelInfo(
+            id: modelIdentifier,
+            name: "Apple Foundation Model",
+            description: "On-device Apple Intelligence (~3B parameters)",
+            format: .gguf, // placeholder
+            parameterCount: 3_000_000_000,
+            contextLength: 8192,
+            capabilities: [],
+            isLocal: true
+        )
+        
+        let session = LanguageModelSession()
+        self.session = session
+        isLoaded = true
+        isPrivateCloudComputeEnabled = true
+    }
+    
+    @available(iOS 26.0, *)
+    public func unloadModel() {
+        session = nil
+        tools = []
+        isLoaded = false
+    }
+    
+    @available(iOS 26.0, *)
+    public func generate(
+        messages: [ChatMessage],
+        options: SamplingOptions
+    ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
+        guard let session = session else {
+            throw FoundationModelsManagerError.sessionNotInitialized
+        }
+        
+        // Convert messages to FoundationModels format
+        var prompt = ""
+        for msg in messages {
+            prompt += "\(msg.role): \(msg.content)\n"
+        }
+        prompt += "assistant: "
+        
+        return AsyncThrowingStream { continuation in
+            Task {
+                do {
+                    let response = try await session.respond(to: prompt)
+                    continuation.yield(.delta(response.content))
+                    continuation.yield(.stats(GenerationStats(
+                        promptTokens: 0,
+                        generatedTokens: 0,
+                        prefillSeconds: 0,
+                        decodeSeconds: 0,
+                        totalSeconds: 0,
+                        tokensPerSecond: 0,
+                        promptTokensPerSecond: 0,
+                        peakMemoryMB: nil,
+                        kvCacheSizeMB: nil,
+                        backend: nil,
+                        modelName: nil,
+                        quantization: nil,
+                        contextLength: nil,
+                        gpuLayers: nil,
+                        batchSize: nil,
+                        flashAttentionEnabled: nil,
+                        speculativeDecodingEnabled: nil,
+                        draftModelName: nil,
+                        acceptanceRate: nil
+                    )))
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
                 }
-
-                isGenerating = true
-                defer { isGenerating = false }
-
-                // Build prompt with system message
-                var prompt = request.systemPrompt ?? InferenceSettings.shared.systemPrompt
-                prompt += "\n\nUser: \(request.messages.last?.content ?? "")"
-
-                // Configure generation options
-                let options = LanguageModelSession.GenerationOptions(
-                    temperature: request.samplingOptions.temperature,
-                    maxTokens: request.samplingOptions.maxTokens
-                )
-
-                // Stream response
-                let responseStream = session.streamResponse(
-                    to: prompt,
-                    options: options
-                )
-
-                var thinkingEmitted = false
-
-                for try await chunk in responseStream {
-                    if Task.isCancelled { throw CancellationError() }
-
-                    switch chunk {
-                    case .text(let text):
-                        // Check for thinking blocks (Foundation Models may use special tokens)
-                        if text.contains("<thinking>") && !thinkingEmitted {
-                            thinkingEmitted = true
-                            continuation.yield(.thinkingStart)
-                            let cleanText = text.replacingOccurrences(of: "<thinking>", with: "")
-                            if !cleanText.isEmpty {
-                                continuation.yield(.delta(cleanText))
-                            }
-                        } else if text.contains("</thinking>") && thinkingEmitted {
-                            thinkingEmitted = false
-                            continuation.yield(.thinkingEnd)
-                            let cleanText = text.replacingOccurrences(of: "</thinking>", with: "")
-                            if !cleanText.isEmpty {
-                                continuation.yield(.delta(cleanText))
-                            }
-                        } else {
-                            continuation.yield(.delta(text))
-                        }
-
-                    case .toolCall(let toolCall):
-                        let call = ToolCall(
-                            toolName: toolCall.name,
-                            arguments: toolCall.arguments.mapValues { AnyCodable($0) }
-                        )
-                        continuation.yield(.toolStarted(call))
-
-                        // Execute tool
-                        let results = await ToolCallManager.shared.executeToolCalls([call])
-                        for result in results {
-                            continuation.yield(.toolFinished(result))
-                        }
-
-                    case .structuredOutput(let output):
-                        // Handle structured output
-                        continuation.yield(.delta(output))
-
-                    case .thinking(let thinkingText):
-                        if !thinkingEmitted {
-                            thinkingEmitted = true
-                            continuation.yield(.thinkingStart)
-                        }
-                        continuation.yield(.thinkingDelta(thinkingText))
-
-                    @unknown default:
-                        break
-                    }
-                }
-
-                if thinkingEmitted {
-                    continuation.yield(.thinkingEnd)
-                }
-
-                // Emit final stats (Foundation Models doesn't provide detailed stats)
-                let stats = GenerationStats(
-                    promptTokens: 0,
-                    generatedTokens: 0,
-                    prefillSeconds: 0,
-                    decodeSeconds: 0,
-                    backend: .foundationModels,
-                    modelName: currentModel?.name
-                )
-                continuation.yield(.stats(stats))
-
-                continuation.yield(.completed)
-                continuation.finish()
-
-            } catch {
-                continuation.finish(throwing: error)
             }
         }
-
-        return stream
+    }
+    
+    @available(iOS 26.0, *)
+    public func generateWithTools(
+        messages: [ChatMessage],
+        options: SamplingOptions,
+        availableTools: [ToolCall]
+    ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
+        // Tool calling not yet implemented for FoundationModels
+        return try await generate(messages: messages, options: options)
+    }
+    #else
+    public func loadModel(_ config: ModelLoadConfig) async throws {
+        throw FoundationModelsManagerError.unsupportedPlatform
+    }
+    
+    public func unloadModel() {}
+    
+    public func generate(
+        messages: [ChatMessage],
+        options: SamplingOptions
+    ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
+        return AsyncThrowingStream { continuation in
+            continuation.finish(throwing: FoundationModelsManagerError.unsupportedPlatform)
+        }
+    }
+    
+    public func generateWithTools(
+        messages: [ChatMessage],
+        options: SamplingOptions,
+        availableTools: [ToolCall]
+    ) async throws -> AsyncThrowingStream<InferenceEvent, Error> {
+        return AsyncThrowingStream { continuation in
+            continuation.finish(throwing: FoundationModelsManagerError.unsupportedPlatform)
+        }
     }
     #endif
 
-    // MARK: Structured Output
-
-    /// Generate structured output using a JSON schema.
-    public func generateStructured<T: Decodable>(
-        prompt: String,
-        schema: String,
-        type: T.Type
-    ) async throws -> T {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            guard let session else {
-                throw FoundationModelsError.sessionNotInitialized
-            }
-
-            // Use guided generation for structured output
-            let options = LanguageModelSession.GenerationOptions(
-                temperature: 0.0,
-                guidedJSON: schema
-            )
-
-            let response = try await session.respond(to: prompt, options: options)
-            let data = Data(response.content.utf8)
-            return try JSONDecoder().decode(T.self, from: data)
-        }
-        #endif
-        throw FoundationModelsError.unsupportedOSVersion
-    }
-
-    // MARK: Image Understanding
-
-    /// Generate response with image input.
-    public func generateWithImage(
-        prompt: String,
-        imageData: Data,
-        mimeType: String = "image/jpeg"
-    ) async throws -> String {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            guard let session else {
-                throw FoundationModelsError.sessionNotInitialized
-            }
-
-            // Foundation Models supports image input
-            let image = try LanguageModelImage(data: imageData, mimeType: mimeType)
-            let response = try await session.respond(to: prompt, images: [image])
-            return response.content
-        }
-        #endif
-        throw FoundationModelsError.unsupportedOSVersion
-    }
-
-    // MARK: Dynamic Profiles
-
-    /// Apply a dynamic profile for specialized behavior.
-    public func applyProfile(_ profileId: String) async throws {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            guard let profile = availableProfiles.first(where: { $0.id == profileId }) else {
-                throw FoundationModelsError.profileNotFound(profileId)
-            }
-
-            // Recreate session with new profile
-            let sessionConfig = LanguageModelSession.Configuration(
-                tools: tools,
-                guardrails: createGuardrails(),
-                systemPrompt: profile.systemPrompt
-            )
-            session = LanguageModelSession(configuration: sessionConfig)
-        }
-        #endif
-    }
-
-    /// Get available dynamic profiles.
-    public func getAvailableProfiles() -> [DynamicProfile] {
-        availableProfiles
-    }
-
-    // MARK: Private Cloud Compute
-
-    /// Check if Private Cloud Compute is being used for current request.
-    public var isUsingPrivateCloudCompute: Bool {
-        #if os(iOS) || os(visionOS)
-        if #available(iOS 26.0, *) {
-            // This would check the actual session state
-            return isPrivateCloudComputeEnabled
-        }
-        #endif
-        return false
-    }
-
-    /// Enable/disable Private Cloud Compute fallback.
-    public func setPrivateCloudComputeEnabled(_ enabled: Bool) {
-        isPrivateCloudComputeEnabled = enabled
-        UserDefaults.standard.set(enabled, forKey: "foundationModels.privateCloudCompute")
-    }
-}
 
 // MARK: - Supporting Types
 

@@ -300,7 +300,7 @@ struct BrainView: View {
             if let model = appState.currentModel {
                 ModelStatusTile(
                     name: model.name,
-                    format: model.format.rawValue.uppercased(),
+                    format: model.quantization.rawValue.uppercased(),
                     size: "Local",
                     isLoaded: appState.inferenceManager.isModelLoaded,
                     context: effectiveContextLength,
@@ -409,8 +409,8 @@ struct BrainView: View {
 
             let filteredModels: [CatalogModel] = ModelCatalog.models.filter { model in
                 let matchesFamily = selectedFamily == "All" ||
-                    (selectedFamily == "Downloaded" && appState.modelManager?.localModel(forCatalogModel: model) != nil) ||
-                    (selectedFamily == "Not Downloaded" && appState.modelManager?.localModel(forCatalogModel: model) == nil) ||
+                    (selectedFamily == "Downloaded" && appState.modelManager.localModel(forCatalogModel: model) != nil) ||
+                    (selectedFamily == "Not Downloaded" && appState.modelManager.localModel(forCatalogModel: model) == nil) ||
                     model.family == selectedFamily
 
                 let matchesSearch = searchText.isEmpty ||
@@ -439,10 +439,10 @@ struct BrainView: View {
             ForEach(sortedModels) { catalogModel in
                 CatalogModelRow(
                     catalogModel: catalogModel,
-                    isDownloaded: appState.modelManager?.localModel(forCatalogModel: catalogModel) != nil,
-                    isDownloading: appState.modelManager?.isDownloading(catalogModel) ?? false,
-                    progress: appState.modelManager?.downloadsInProgress[catalogModel.id] ?? 0,
-                    error: appState.modelManager?.downloadErrors[catalogModel.id],
+                    isDownloaded: appState.modelManager.localModel(forCatalogModel: catalogModel) != nil,
+                    isDownloading: appState.modelManager.isDownloading(catalogModel) ?? false,
+                    progress: appState.modelManager.downloadsInProgress[catalogModel.id] ?? 0,
+                    error: appState.modelManager.downloadErrors[catalogModel.id],
                     onDownload: {
                         let task = DownloadTask(
                             model: catalogModel,
@@ -451,11 +451,11 @@ struct BrainView: View {
                         )
                         downloadQueue.append(task)
                         Task {
-                            try? await appState.modelManager?.downloadCatalogModel(catalogModel)
+                            try? await appState.modelManager.downloadCatalogModel(catalogModel)
                         }
                     },
                     onClearError: {
-                        appState.modelManager?.clearDownloadError(for: catalogModel.id)
+                        appState.modelManager.clearDownloadError(for: catalogModel.id)
                     },
                     onDetail: {
                         selectedCatalogModel = catalogModel
@@ -513,7 +513,7 @@ struct BrainView: View {
                 .buttonStyle(PlainButtonStyle())
             }
 
-            if let models = appState.modelManager?.localModels, !models.isEmpty {
+            if let models = appState.modelManager.localModels, !models.isEmpty {
                 LazyVStack(spacing: 10) {
                     ForEach(models) { model in
                         LocalModelRow(
@@ -524,7 +524,7 @@ struct BrainView: View {
                                 appState.selectModel(model)
                             },
                             onDelete: {
-                                try? appState.modelManager?.deleteModel(model)
+                                try? appState.modelManager.deleteModel(model)
                             },
                             onExport: {
                                 // Export model
@@ -572,7 +572,7 @@ struct BrainView: View {
             .glassPanel(cornerRadius: 14)
             .contentShape(Rectangle())
             .onTapGesture {
-                if let remote = appState.modelManager?.remoteModels.first(where: { $0.id == ModelManager.remoteVMId }) {
+                if let remote = appState.modelManager.remoteModels.first(where: { $0.id == ModelManager.remoteVMId }) {
                     appState.selectRemoteModel(remote)
                 }
             }
@@ -760,7 +760,7 @@ struct DownloadTaskRow: View {
                     Text(task.model.name)
                         .font(JARVISFont.body)
                         .foregroundColor(Color.jarvisTextPrimary)
-                    Text("\(task.model.quantization) · \(task.model.formattedSize)")
+                    Text("\(task.model.quantization) · \(task.model.quantizationtedSize)")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextSecondary)
                 }
@@ -867,7 +867,7 @@ struct ModelDetailView: View {
     @Environment(\.dismiss) var dismiss
 
     var isDownloaded: Bool {
-        appState.modelManager?.localModel(forCatalogModel: catalogModel) != nil
+        appState.modelManager.localModel(forCatalogModel: catalogModel) != nil
     }
 
     var body: some View {
@@ -910,7 +910,7 @@ struct ModelDetailView: View {
 
                     // Specs
                     VStack(alignment: .leading, spacing: 8) {
-                        SpecRow(label: "Size", value: catalogModel.formattedSize)
+                        SpecRow(label: "Size", value: catalogModel.quantizationtedSize)
                         SpecRow(label: "Quantization", value: catalogModel.quantization)
                         SpecRow(label: "Est. RAM", value: "~\(String(format: "%.1f", catalogModel.approxRAMGB)) GB")
                         SpecRow(label: "License", value: catalogModel.license)
@@ -936,8 +936,8 @@ struct ModelDetailView: View {
                             .buttonStyle(PlainButtonStyle())
 
                             Button(role: .destructive) {
-                                if let localModel = appState.modelManager?.localModel(forCatalogModel: catalogModel) {
-                                    try? appState.modelManager?.deleteModel(localModel)
+                                if let localModel = appState.modelManager.localModel(forCatalogModel: catalogModel) {
+                                    try? appState.modelManager.deleteModel(localModel)
                                 }
                                 dismiss()
                             } label: {
@@ -953,10 +953,10 @@ struct ModelDetailView: View {
                         } else {
                             Button {
                                 Task {
-                                    try? await appState.modelManager?.downloadCatalogModel(catalogModel)
+                                    try? await appState.modelManager.downloadCatalogModel(catalogModel)
                                 }
                             } label: {
-                                Label("Download (\(catalogModel.formattedSize))", systemImage: "arrow.down.circle.fill")
+                                Label("Download (\(catalogModel.quantizationtedSize))", systemImage: "arrow.down.circle.fill")
                                     .font(JARVISFont.body.weight(.medium))
                                     .foregroundColor(Color.white)
                                     .frame(maxWidth: .infinity)
@@ -1131,7 +1131,7 @@ struct CatalogModelRow: View {
                                 .foregroundColor(Color.jarvisAmber)
                         }
                     }
-                    Text("\(catalogModel.family) · \(catalogModel.quantization) · \(catalogModel.formattedSize)")
+                    Text("\(catalogModel.family) · \(catalogModel.quantization) · \(catalogModel.quantizationtedSize)")
                         .font(JARVISFont.caption2)
                         .foregroundColor(Color.jarvisTextSecondary)
                 }
@@ -1224,7 +1224,7 @@ struct LocalModelRow: View {
                             .font(.system(size: 14))
                     }
                 }
-                Text("\(model.format.rawValue) · \(model.quantization) · \(model.formattedSize)")
+                Text("\(model.quantization.rawValue) · \(model.quantization) · \(model.quantizationtedSize)")
                     .font(JARVISFont.caption2)
                     .foregroundColor(Color.jarvisTextSecondary)
             }

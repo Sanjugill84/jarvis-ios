@@ -1,3 +1,4 @@
+import UIKit
 //
 //  VoiceManager.swift
 //  JARVISApp
@@ -16,6 +17,7 @@ import SwiftUI
 @MainActor
 final class VoiceManager: ObservableObject {
     static let shared = VoiceManager()
+    @Published var isInitialized = false
     
     // MARK: - Published State
     
@@ -33,6 +35,17 @@ final class VoiceManager: ObservableObject {
     @Published var pipelineState: PipelineState = .idle
     @Published var audioLevel: Float = 0.0
     @Published var tokensPerSecond: Double = 0.0
+
+    // Available voices (from TTS providers)
+    @Published var availableVoices: [VoiceOption] = []
+    @Published var selectedVoice: VoiceOption?
+    
+    struct VoiceOption: Identifiable, Sendable {
+        let id: String
+        let name: String
+        let language: String
+        let provider: String
+    }
     
     // MARK: - Configuration
     
@@ -92,7 +105,7 @@ final class VoiceManager: ObservableObject {
         case error = "Error"
     }
     
-    enum VoiceError: Error, LocalizedError, Sendable {
+    enum VoiceError: Error, LocalizedError, Sendable, Equatable {
         case notEnabled
         case notAuthorized
         case sttFailed(String)
@@ -680,6 +693,68 @@ final class VoiceManager: ObservableObject {
         let ttsVoice: String
         let wakeWordModel: String
     }
+    /// Initialize voice components (STT, TTS, WakeWord)
+    func initialize() async {
+        guard !isInitialized else { return }
+        do {
+            try await stt.loadModel(.tiny)
+            try await wakeWord.loadModel(.heyJarvis)
+            // TTS is ready on init
+            isInitialized = true
+        loadAvailableVoices()
+            print("VoiceManager initialized")
+        } catch {
+            print("VoiceManager init failed: \(error)")
+        }
+    }
+
+    /// Start listening with callback
+    func startListening(onResult: @escaping @Sendable (String) -> Void) async {
+        guard voiceEnabled else { return }
+        pipelineState = .recording
+        isListening = true
+        // STT callback
+        await stt.startTranscribing { result in
+            Task { @MainActor in
+                switch result {
+                case .success(let text):
+                    onResult(text)
+                case .failure(let error):
+                    self.handleError(VoiceError.sttFailed(error.localizedDescription))
+                }
+            }
+        }
+    }
+
+    /// Stop listening
+    func stopListening() async {
+        await stt.stopTranscribing()
+        isListening = false
+        if pipelineState == .recording || pipelineState == .transcribing {
+            pipelineState = .idle
+        }
+    }
+
+    /// Stop TTS speaking
+    func stopSpeaking() {
+        tts.stopSpeaking()
+        isSpeaking = false
+    }
+
+    /// Enable/disable voice
+    func setVoiceEnabled(_ enabled: Bool) {
+        voiceEnabled = enabled
+        if !enabled {
+            Task { await stopListening(); stopSpeaking() }
+        }
+    }
+
+    /// Push-to-talk start
+    func startPushToTalk() async {
+        await startListening { _ in }
+    }
+
+
 }
 
 // MARK: - Protocol for TTS Providers

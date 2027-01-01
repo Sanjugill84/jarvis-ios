@@ -43,7 +43,7 @@ public final class CaptureThoughtTool: JARVISTool {
         [
             "thought": AnyCodable(""),
             "importance": AnyCodable(1.0),
-            "tags": AnyCodable([]),
+            "tags": AnyCodable([String]()),
             "source": AnyCodable("voice")
         ]
     }
@@ -85,16 +85,18 @@ public final class CaptureThoughtTool: JARVISTool {
         )
 
         // Persist via MemoryManager (runs on MainActor)
-        let (conv, _) = await MainActor.run {
-            if let existing = MemoryManager.shared.allConversations.first {
-                return (existing, false)
-            } else {
-                let newConv = MemoryManager.shared.createConversation(title: "Thoughts \(Date().formatted(.dateTime.month().day().year()))")
-                return (newConv, true)
-            }
-        }
         await MainActor.run {
-            MemoryManager.shared.addMessage(message, to: conv)
+            let manager = MemoryManager.shared
+            let conversation: ChatConversation
+            if let existing = manager.conversations.first {
+                conversation = existing
+            } else {
+                conversation = ChatConversation(
+                    title: "Thoughts \(Date().formatted(.dateTime.month().day().year()))"
+                )
+                manager.saveConversations(manager.conversations + [conversation])
+            }
+            manager.addMessage(message, to: conversation)
         }
 
         let output = ToolOutput([
@@ -127,6 +129,52 @@ public struct CaptureThoughtToolTestSuite: JARVISToolTestSuite {
                 "tags": AnyCodable(["test"]),
                 "source": AnyCodable("test")
             ]),
+            expectedSuccess: true,
+            maxDurationSeconds: 2.0
+        ),
+        JARVISToolTestCase(
+            name: "empty_thought_rejected",
+            input: ToolInput([
+                "thought": AnyCodable(""),
+                "importance": AnyCodable(1.0),
+                "tags": AnyCodable([String]()),
+                "source": AnyCodable("test")
+            ]),
+            expectedSuccess: false,
+            maxDurationSeconds: 1.0
+        ),
+        JARVISToolTestCase(
+            name: "whitespace_only_thought_rejected",
+            input: ToolInput([
+                "thought": AnyCodable("   \n\t  "),
+                "importance": AnyCodable(1.0),
+                "tags": AnyCodable([String]()),
+                "source": AnyCodable("test")
+            ]),
+            expectedSuccess: false,
+            maxDurationSeconds: 1.0
+        )
+    ]
+
+    public static func runAllTests(tool: CaptureThoughtTool) async -> [ToolTestResult] {
+        let toolId = await MainActor.run { CaptureThoughtTool.toolId }
+        var results: [ToolTestResult] = []
+        for testCase in testCases {
+            let start = Date()
+            let result = await tool.execute(testCase.input)
+            let duration = Date().timeIntervalSince(start) * 1000
+            let passed = (result.success == testCase.expectedSuccess) && (duration < testCase.maxDurationSeconds * 1000)
+            results.append(ToolTestResult(
+                toolId: toolId,
+                testName: testCase.name,
+                passed: passed,
+                error: passed ? nil : "Expected success=\(testCase.expectedSuccess), got success=\(result.success). Duration=\(duration)ms",
+                durationMs: duration
+            ))
+        }
+        return results
+    }
+}
             expectedSuccess: true,
             maxDurationSeconds: 2.0
         ),

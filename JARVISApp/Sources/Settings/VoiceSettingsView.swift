@@ -423,7 +423,7 @@ struct VoiceSettingsView: View {
                     .foregroundColor(Color.jarvisCyan)
                     
                     Button("Test TTS Playback") {
-                        appState.voiceManager.speak("JARVIS voice system test. All systems nominal.")
+                        Task { await appState.voiceManager.speak("JARVIS voice system test. All systems nominal.") }
                     }
                     .foregroundColor(Color.jarvisCyan)
                     

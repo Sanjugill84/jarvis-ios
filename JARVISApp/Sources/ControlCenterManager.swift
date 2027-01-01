@@ -119,11 +119,14 @@ struct JARVISControlWidget: ControlWidget {
 
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind) {
-            ControlWidgetButton("JARVIS Voice") {
-                // Start voice session
-            } label: {
-                Label("JARVIS", systemImage: "waveform")
-            }
+            ControlWidgetButton(
+                action: {
+                    // Start voice session
+                },
+                label: {
+                    Label("JARVIS", systemImage: "waveform")
+                }
+            )
         }
         .displayName("JARVIS Voice")
         .description("Start a voice session with JARVIS")

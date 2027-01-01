@@ -79,7 +79,24 @@ public struct InferenceLoadedModelSummary: Sendable, Equatable, Codable {
     public let batchSize: Int
     public var tokensPerSecond: Double? = nil
     
-    public init(
+    
+    public var quantization: String? = nil
+
+    /// Convert to ModelInfo for inference calls.
+    public func toModelInfo() -> ModelInfo {
+        ModelInfo(
+            id: id,
+            name: name,
+            description: description,
+            format: ModelFormat.gguf,
+            parameterCount: parameterCount,
+            contextLength: contextLength,
+            capabilities: [],
+            isLocal: true
+        )
+    }
+
+public init(
         id: String,
         path: String,
         name: String,
