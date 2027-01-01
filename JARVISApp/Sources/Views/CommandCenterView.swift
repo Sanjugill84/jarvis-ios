@@ -11,6 +11,7 @@ import SwiftUI
 
 struct CommandCenterView: View {
     @EnvironmentObject var appState: AppState
+    @State private var showWorkbench = false
     @State private var greeting: String = ""
     @State private var timeString: String = ""
     @State private var timer: Timer?
@@ -32,6 +33,21 @@ struct CommandCenterView: View {
                 .padding(.horizontal, 24)
                 .padding(.top, 10)
                 .padding(.bottom, 24)
+
+                Button { showWorkbench = true } label: {
+                    HStack {
+                        Image(systemName: "terminal.fill")
+                        Text("Workspace").bold()
+                        Spacer()
+                        Text("Browser · MCP").font(.caption)
+                        Image(systemName: "chevron.right")
+                    }
+                    .padding()
+                    .background(Color.jarvisCyan.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                }
+                .foregroundStyle(Color.jarvisCyan)
+                .padding(.horizontal, 24)
+                .sheet(isPresented: $showWorkbench) { JarvisWorkbench() }
 
                 // MARK: - Animated JARVIS Orb (central AI identity)
                 VStack(spacing: 16) {
