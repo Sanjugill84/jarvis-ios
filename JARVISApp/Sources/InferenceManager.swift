@@ -121,6 +121,26 @@ final class InferenceManager: ObservableObject {
                 await LlamaEngine.shared.unload()
                 guard generation == loadGeneration else { return }
                 runtimeInfo = nil
+                if model.id == ModelManager.remoteVMId {
+                    guard let token = MCPKeychain.load()?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty else {
+                        throw InferenceError.missingToken
+                    }
+                    guard let url = URL(string: "https://jarvis-ec2.taildddc83.ts.net:8444/mcp/tools") else {
+                        throw InferenceError.remoteServerError("Invalid JARVIS endpoint")
+                    }
+                    var request = URLRequest(url: url)
+                    request.timeoutInterval = 12
+                    request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                    let (_, response) = try await URLSession.shared.data(for: request)
+                    guard let http = response as? HTTPURLResponse else {
+                        throw InferenceError.remoteServerError("Invalid server response")
+                    }
+                    if http.statusCode == 401 || http.statusCode == 403 { throw InferenceError.authenticationFailed }
+                    guard (200...299).contains(http.statusCode) else {
+                        throw InferenceError.remoteServerError("Server check HTTP \(http.statusCode)")
+                    }
+                    guard generation == loadGeneration else { return }
+                }
                 isModelLoaded = true
                 lastError = nil
                 statusMessage = nil

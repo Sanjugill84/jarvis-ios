@@ -41,8 +41,8 @@ targets:
     settings:
       base:
         CODE_SIGN_ENTITLEMENTS: JARVISApp/JARVISApp.entitlements
-        CURRENT_PROJECT_VERSION: 7
-        MARKETING_VERSION: 2.2.3
+        CURRENT_PROJECT_VERSION: 8
+        MARKETING_VERSION: 2.2.4
         # Build metadata injected at CI/build time:
         # JARVIS_BUILD_COMMIT = git commit SHA
         # JARVIS_BUILD_TIMESTAMP = ISO 8601 timestamp
