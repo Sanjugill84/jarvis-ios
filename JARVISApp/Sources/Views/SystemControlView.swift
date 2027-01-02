@@ -20,6 +20,7 @@ struct SystemControlView: View {
             VStack(spacing: 24) {
                 header
 
+                OwnerLockControl()
                 serviceStatusGrid
                 deviceTelemetry
                 networkSection

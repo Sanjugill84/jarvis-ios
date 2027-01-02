@@ -730,10 +730,10 @@ struct SettingsView: View {
                 Button("Cancel", role: .cancel) { tokenInput = "" }
                 Button("Connect") {
                     if !tokenInput.isEmpty {
-                        _ = MCPKeychain.store(tokenInput)
+                        let newToken = tokenInput
                         tokenInput = ""
                         Task {
-                            await appState.mcpClient.connectToJarvisMCP(token: MCPKeychain.load())
+                            await appState.mcpClient.connectToJarvisMCP(token: newToken)
                         }
                     }
                 }

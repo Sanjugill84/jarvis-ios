@@ -31,7 +31,10 @@ final class MCPClient: ObservableObject {
         }
 
         if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
-            _ = MCPKeychain.store(token)
+            guard MCPKeychain.store(token) else {
+                lastError = "Unable to save token in Keychain. Connection cancelled."
+                return
+            }
         }
 
         Task {
@@ -51,7 +54,10 @@ final class MCPClient: ObservableObject {
     /// Connect to the user's EC2 FastMCP endpoint through Tailscale Serve.
     func connectToJarvisMCP(token: String? = nil) async {
         if let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
-            _ = MCPKeychain.store(token)
+            guard MCPKeychain.store(token) else {
+                lastError = "Unable to save token in Keychain. Connection cancelled."
+                return
+            }
         }
 
         guard let endpoint = Self.normalizedEndpoint("https://jarvis-ec2.taildddc83.ts.net/mcp") else {

@@ -15,6 +15,7 @@ struct JARVISApp: App {
 
     var body: some Scene {
         WindowGroup {
+            OwnerScreen {
             CommandCenterNavigation()
                 .environmentObject(appState)
                 .environmentObject(toolManager)
@@ -32,6 +33,7 @@ struct JARVISApp: App {
                 .onOpenURL { url in
                     handleOpenURL(url)
                 }
+            }
         }
     }
 

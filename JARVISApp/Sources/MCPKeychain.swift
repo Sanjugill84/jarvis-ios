@@ -12,12 +12,14 @@ enum MCPKeychain {
     static func store(_ token: String) -> Bool {
         guard let tokenData = token.data(using: .utf8) else { return false }
 
-        // Delete any existing item first
-        SecItemDelete([
+        let match: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
-            kSecAttrAccount: account,
-        ] as CFDictionary)
+            kSecAttrAccount: account
+        ]
+        let changes: [CFString: Any] = [kSecValueData: tokenData]
+        let result = SecItemUpdate(match as CFDictionary, changes as CFDictionary)
+        guard result == errSecItemNotFound else { return result == errSecSuccess }
 
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
