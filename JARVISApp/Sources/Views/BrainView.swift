@@ -1004,9 +1004,11 @@ struct ModelDetailView: View {
                     VStack(spacing: 12) {
                         if isDownloaded {
                             Button {
-                                // Open in Files
+                                if let url = URL(string: "shareddocuments://") {
+                                    UIApplication.shared.open(url)
+                                }
                             } label: {
-                                Label("Open in Files", systemImage: "folder")
+                                Label("Open Files App", systemImage: "folder")
                                     .font(JARVISFont.body)
                                     .foregroundColor(Color.jarvisCyan)
                                     .frame(maxWidth: .infinity)
@@ -1017,9 +1019,8 @@ struct ModelDetailView: View {
                             .buttonStyle(PlainButtonStyle())
                             
                             Button(role: .destructive) {
-                                try? appState.modelManager.deleteModel(
-                                    appState.modelManager.localModel(forCatalogModel: catalogModel)!
-                                )
+                                guard let model = appState.modelManager.localModel(forCatalogModel: catalogModel) else { return }
+                                try? appState.modelManager.deleteModel(model)
                                 dismiss()
                             } label: {
                                 Label("Delete Model", systemImage: "trash")

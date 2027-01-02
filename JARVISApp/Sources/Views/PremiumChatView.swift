@@ -368,20 +368,23 @@ struct PremiumChatView: View {
                 .modifier(DropDestinationModifier(handleDrop: handleDrop))
                 
                 // Send button
-                Button(action: sendMessage) {
-                    Image(systemName: "arrow.up.circle.fill")
+                Button(action: {
+                    if isStreaming { appState.inferenceManager.cancelCurrentGeneration() }
+                    else { sendMessage() }
+                }) {
+                    Image(systemName: isStreaming ? "stop.circle.fill" : "arrow.up.circle.fill")
                         .font(.system(size: 30, weight: .medium))
                         .foregroundColor(
-                            (inputText.isEmpty || isStreaming)
+                            (inputText.isEmpty && !isStreaming)
                             ? Color.jarvisTextTertiary
                             : Color.jarvisCyan
                         )
                         .symbolEffect(.bounce, value: isStreaming)
                 }
-                .disabled(inputText.isEmpty || isStreaming)
+                .disabled(inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isStreaming)
                 .scaleEffect((inputText.isEmpty || isStreaming) ? 0.9 : 1.0)
                 .animation(.spring(response: 0.2, dampingFraction: 0.7), value: inputText.isEmpty || isStreaming)
-                .accessibilityLabel("Send message")
+                .accessibilityLabel(isStreaming ? "Stop generation" : "Send message")
                 .accessibilityHint("Send your message to JARVIS")
                 .keyboardShortcut(.defaultAction)
             }
