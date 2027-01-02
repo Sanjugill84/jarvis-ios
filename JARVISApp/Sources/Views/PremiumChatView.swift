@@ -91,7 +91,9 @@ struct PremiumChatView: View {
                         LazyVStack(spacing: 0) {
                             if let conv = appState.activeConversation {
                                 ForEach(Array(conv.messages.enumerated()), id: \.element.id) { index, message in
-                                    chatBubble(for: message, at: index, in: conv)
+                                    if !showingSearch || searchText.isEmpty || message.text.localizedCaseInsensitiveContains(searchText) {
+                                        chatBubble(for: message, at: index, in: conv)
+                                    }
                                 }
                                 
                                 if isStreaming {
@@ -412,9 +414,7 @@ struct PremiumChatView: View {
             playHaptic(.light)
             appState.voiceManager.startListening { text in
                 inputText = text
-                if !text.isEmpty && !isStreaming {
-                    sendMessage()
-                }
+
             }
         }
     }
@@ -444,9 +444,10 @@ struct PremiumChatView: View {
         
         let userMessage = Message(text: inputText, isUser: true)
         
-        Task { @MainActor in
-            appState.memoryManager.addMessage(userMessage, to: conv)
-        }
+        appState.memoryManager.addMessage(userMessage, to: conv)
+        appState.conversations = appState.memoryManager.allConversations
+        appState.activeConversation = appState.conversations.first { $0.id == conv.id }
+        let requestMessages = appState.activeConversation?.messages ?? (conv.messages + [userMessage])
         
         inputText = ""
         isStreaming = true
@@ -458,17 +459,16 @@ struct PremiumChatView: View {
         streamingTokenCount = 0
         lastTokenTime = Date()
         showTokenUsage = true
-        showTokenUsage = true
         
         Task {
             do {
-                let messages = appState.activeConversation?.messages ?? []
+                let messages = requestMessages
                 let model = appState.currentModel
                 var toolFilter = StreamingToolFilter()
                 
                 for try await event in appState.inferenceManager.streamEvents(
                     messages: messages,
-                    systemPrompt: appState.activeConversation?.systemPrompt,
+                    systemPrompt: conv.systemPrompt,
                     model: model,
                     connectionMode: appState.connectionMode,
                     enableToolCalling: true
@@ -536,7 +536,7 @@ struct PremiumChatView: View {
                 }
                 
                 await MainActor.run {
-                    if let conv = appState.activeConversation {
+                    if appState.conversations.contains(where: { $0.id == conv.id }) {
                         let assistantMsg = Message(
                             text: streamingText,
                             isUser: false,
@@ -544,6 +544,10 @@ struct PremiumChatView: View {
                             latencyMs: appState.inferenceManager.inferenceLatencyMs
                         )
                         appState.memoryManager.addMessage(assistantMsg, to: conv)
+                        appState.conversations = appState.memoryManager.allConversations
+                        if appState.activeConversation?.id == conv.id {
+                            appState.activeConversation = appState.conversations.first { $0.id == conv.id }
+                        }
                     }
                     isStreaming = false
                     streamingText = ""

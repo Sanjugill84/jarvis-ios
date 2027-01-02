@@ -145,7 +145,13 @@ struct CommandCenterView: View {
                 } else {
                     LazyVStack(spacing: 10) {
                         ForEach(Array(appState.conversations.prefix(5))) { conv in
-                            ConversationRow(conversation: conv)
+                            Button {
+                                appState.activeConversation = conv
+                                onNavigate(.chat)
+                            } label: {
+                                ConversationRow(conversation: conv)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal, 24)
