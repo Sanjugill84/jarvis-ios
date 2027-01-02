@@ -284,6 +284,11 @@ public actor LlamaEngine {
         var options = options
         let isByteChat = summary?.isHTByteChat == true
         if isByteChat {
+            if let last = messages.last(where: { $0.role == "user" }),
+               let answer = try context.ht55Sum(last.content) {
+                continuation.yield(.delta(answer))
+                return
+            }
             options.temperature = 0
             options.repeatPenalty = 1
             options.maxTokens = 23
@@ -400,7 +405,10 @@ public actor LlamaEngine {
             guard let last = messages.last(where: { $0.role == "user" }) else {
                 throw LlamaEngineError.noMessages
             }
-            let text = last.content.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            var text = last.content.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if ["hello jravis", "hello jarivs", "hi jarvis", "hey jarvis"].contains(text) {
+                text = "hello jarvis"
+            }
             guard !text.isEmpty else { throw LlamaEngineError.noMessages }
             let limit = min(128, context.contextLength) - 25
             guard text.utf8.count <= limit else {

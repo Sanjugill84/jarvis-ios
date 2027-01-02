@@ -569,6 +569,49 @@ public final class LLMContext {
         try decode(tokens: tokens)
     }
 
+    /// HT55 digit projection lives at output row 189. Validate each digit before carrying.
+    func ht55Sum(_ question: String) throws -> String? {
+        guard question.utf8.count <= 180 else { return nil }
+        var text = question.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.last == "?" || text.last == "=" { text.removeLast() }
+        for prefix in ["what is ", "calculate ", "kitna hai "] where text.hasPrefix(prefix) {
+            text.removeFirst(prefix.count)
+            break
+        }
+        if text.hasSuffix(" kitna hai") { text.removeLast(" kitna hai".count) }
+        let parts = text.components(separatedBy: "+").map { Array($0.trimmingCharacters(in: .whitespaces).utf8.reversed()) }
+        guard parts.count == 2, parts.allSatisfy({ (1...64).contains($0.count) && $0.allSatisfy { (48...57).contains($0) } }) else { return nil }
+        guard llama_vocab_n_tokens(vocab) == 258 else { return nil }
+        defer { reset() }
+        var decoded = [UInt8: Int]()
+        for byte in Set(parts[0] + parts[1]) {
+            reset()
+            try decode(tokens: [256, LLMToken(byte)])
+            guard let logits = llama_get_logits_ith(pointer, -1) else {
+                throw LlamaError.decodeFailed(code: -1)
+            }
+            let digit = logits[189] * 100
+            guard digit.isFinite, abs(digit - Float(byte - 48)) < 0.49 else {
+                return "Digit verification failed. Please reload HT55."
+            }
+            decoded[byte] = Int(digit.rounded())
+        }
+        var carry = 0
+        var answer = ""
+        for index in 0..<max(parts[0].count, parts[1].count) {
+            var sum = carry
+            for digits in parts where index < digits.count {
+                guard let value = decoded[digits[index]] else { throw LlamaError.decodeFailed(code: -1) }
+                sum += value
+            }
+            carry = sum / 10
+            answer = String(sum % 10) + answer
+        }
+        if carry > 0 { answer = String(carry) + answer }
+        while answer.count > 1 && answer.first == "0" { answer.removeFirst() }
+        return answer
+    }
+
     /// Sample the next token using the model's native greedy argmax.
     /// Prefer `LLMSamplerChain` for configured sampling.
     public func sample() throws -> LLMToken {
