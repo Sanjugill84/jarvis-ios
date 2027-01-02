@@ -59,21 +59,21 @@ struct CommandCenterView: View {
                             .font(JARVISFont.title)
                             .foregroundColor(Color.jarvisTextPrimary)
 
-                        HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
                             StatusPill(
                                 label: "Model",
                                 status: appState.inferenceManager.isModelLoaded,
                                 detail: appState.currentModel?.name ?? "None"
                             )
                             StatusPill(
-                                label: "Connection",
+                                label: "Network / Mode",
                                 status: appState.isOnline,
                                 detail: appState.connectionModeLabel
                             )
                             StatusPill(
                                 label: "MCP",
                                 status: appState.mcpConnected,
-                                detail: appState.mcpError.map { _ in "Error" } ?? "Ready"
+                                detail: appState.mcpConnected ? "Connected" : (appState.mcpError == nil ? "Disconnected" : "Error")
                             )
                         }
                     }
