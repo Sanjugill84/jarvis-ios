@@ -52,12 +52,12 @@ struct CommandCenterNavigation: View {
     @State private var selectedTab: JARVISTab = .home
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        VStack(spacing: 0) {
             // Content area
             Group {
                 switch selectedTab {
                 case .home:
-                    CommandCenterView()
+                    CommandCenterView(onNavigate: { selectedTab = $0 })
                 case .chat:
                     PremiumChatView()
                 case .brain:
@@ -90,17 +90,17 @@ struct CommandCenterNavigation: View {
                         }
                     }
                 }
-                .frame(height: 86)
+                .frame(height: 60)
                 .background(
                     Color.jarvisSurface
                         .overlay(alignment: .top) {
                             Color.jarvisGlassBorder.frame(height: 0.5)
                         }
                 )
-                .safeAreaPadding(.horizontal, 20)
+                .padding(.horizontal, 4)
             }
         }
-        .ignoresSafeArea(.container, edges: .bottom)
+        .background(Color.jarvisBackground.ignoresSafeArea())
     }
 }
 

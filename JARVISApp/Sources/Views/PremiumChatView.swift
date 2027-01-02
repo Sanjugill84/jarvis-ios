@@ -235,7 +235,7 @@ struct PremiumChatView: View {
     // MARK: - Chat Header
     
     private var chatHeader: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 8) {
             Button {
                 appState.startNewConversation()
             } label: {
@@ -249,10 +249,13 @@ struct PremiumChatView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let conv = appState.activeConversation {
                     Text(conv.title)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                         .font(JARVISFont.headline)
                         .foregroundColor(Color.jarvisTextPrimary)
                     Text("\(conv.messages.count) messages • \(conv.modelId ?? (appState.currentModel?.name ?? "Local"))")
                         .font(JARVISFont.caption2)
+                        .lineLimit(1)
                         .foregroundColor(Color.jarvisTextSecondary)
                 } else {
                     Text("New Conversation")
@@ -261,9 +264,10 @@ struct PremiumChatView: View {
                 }
             }
             
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
             
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 // Search toggle
                 Button {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
@@ -339,7 +343,7 @@ struct PremiumChatView: View {
                             .allowsHitTesting(false)
                     }
                     
-                    TextField("", text: $inputText, axis: .vertical)
+                    TextField("Ask JARVIS...", text: $inputText, axis: .vertical)
                         .font(JARVISFont.body)
                         .foregroundColor(Color.jarvisTextPrimary)
                         .lineLimit(1...6)

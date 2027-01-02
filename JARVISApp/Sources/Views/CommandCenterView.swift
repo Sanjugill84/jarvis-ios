@@ -11,6 +11,7 @@ import SwiftUI
 
 struct CommandCenterView: View {
     @EnvironmentObject var appState: AppState
+    var onNavigate: (JARVISTab) -> Void = { _ in }
     @State private var showWorkbench = false
     @State private var greeting: String = ""
     @State private var timeString: String = ""
@@ -94,6 +95,7 @@ struct CommandCenterView: View {
                         color: Color.jarvisCyan
                     ) {
                         appState.startNewConversation()
+                        onNavigate(.chat)
                     }
 
                     QuickActionCard(
@@ -111,7 +113,7 @@ struct CommandCenterView: View {
                         icon: "brain.fill",
                         color: Color.jarvisCyan
                     ) {
-                        // Navigation handled by tab switch
+                        onNavigate(.brain)
                     }
 
                     QuickActionCard(
@@ -120,7 +122,7 @@ struct CommandCenterView: View {
                         icon: "atom",
                         color: Color.jarvisTeal
                     ) {
-                        // Navigation handled by tab switch
+                        onNavigate(.lab)
                     }
                 }
                 .padding(.horizontal, 24)
