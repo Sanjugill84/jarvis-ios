@@ -39,6 +39,7 @@ final class AppState: ObservableObject {
         // Load available models and the selected model
         availableModels = modelManager.availableModels
         currentModel = modelManager.selectedModel
+        if let model = currentModel { synchronizeConnectionMode(for: model) }
 
         // Set up network monitoring
         networkMonitor.startMonitoring()
@@ -111,6 +112,11 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func synchronizeConnectionMode(for model: ModelInfo) {
+        if connectionMode == .hybrid { return }
+        connectionMode = model.isLocal ? .local : .remote
+    }
+
     private func handleSelectedModel(_ model: ModelInfo?) {
         availableModels = modelManager.availableModels
         guard let model else {
@@ -120,6 +126,7 @@ final class AppState: ObservableObject {
 
         let previousID = inferenceManager.currentModel?.id
         currentModel = model
+        synchronizeConnectionMode(for: model)
 
         if previousID == model.id {
             // Same model selected again: only retry if it is not loaded and not loading.
