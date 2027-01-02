@@ -64,6 +64,9 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DerivedData \
+            JARVIS_BUILD_COMMIT="$GITHUB_SHA" \
+            JARVIS_BUILD_TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            JARVIS_BUILD_RUN_ID="$GITHUB_RUN_ID" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -95,6 +98,9 @@ jobs:
           test -n "$expected_version" && test -n "$expected_build"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/JARVIS.app/Info.plist)" = "$expected_version"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/JARVIS.app/Info.plist)" = "$expected_build"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :JARVISBuildCommit' Payload/JARVIS.app/Info.plist)" = "$GITHUB_SHA"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :JARVISBuildRunID' Payload/JARVIS.app/Info.plist)" = "$GITHUB_RUN_ID"
+          test -n "$(/usr/libexec/PlistBuddy -c 'Print :JARVISBuildTimestamp' Payload/JARVIS.app/Info.plist)"
           file Payload/JARVIS.app/JARVIS || true
           codesign -dv Payload/JARVIS.app 2>&1 || true
 
