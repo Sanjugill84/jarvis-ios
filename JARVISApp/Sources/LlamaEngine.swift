@@ -3,6 +3,9 @@ import LlamaSwift
 
 /// Summary of the currently loaded model in `LlamaEngine`.
 public struct LoadedModelSummary: Sendable, Equatable {
+    public var isHTByteChat: Bool {
+        name == "JARVIS HT55 byte chat preview" && contextTrain == 128 && architecture == "gpt2"
+    }
     public let path: String
     public let name: String
     public let architecture: String
@@ -144,12 +147,14 @@ public actor LlamaEngine {
 
         // Load model with GPU offload
         let loadedModel = try LLMModel(path: path, gpuLayers: gpuLayers)
+        let byteModel = loadedModel.metadata.name == "JARVIS HT55 byte chat preview" && loadedModel.metadata.contextTrain == 128
+        let requestedContext = byteModel ? 128 : config.contextLength
         let loadedContext: LLMContext
 
         do {
             loadedContext = try LLMContext(
                 model: loadedModel,
-                nCtx: config.contextLength,
+                nCtx: requestedContext,
                 threads: threads,
                 batchSize: config.batchSize,
                 useFlashAttention: config.useFlashAttention
@@ -160,7 +165,7 @@ public actor LlamaEngine {
                 let fallbackModel = try LLMModel(path: path, gpuLayers: 0)
                 let fallbackContext = try LLMContext(
                     model: fallbackModel,
-                    nCtx: min(config.contextLength, 2048),
+                    nCtx: min(requestedContext, 2048),
                     threads: threads,
                     batchSize: min(config.batchSize, 256),
                     useFlashAttention: false
@@ -168,8 +173,8 @@ public actor LlamaEngine {
                 loadedContext = fallbackContext
             } else {
                 // Retry with smaller context
-                let fallbackContext = min(config.contextLength, 2048)
-                if fallbackContext < config.contextLength,
+                let fallbackContext = min(requestedContext, 2048)
+                if fallbackContext < requestedContext,
                    let retry = try? LLMContext(
                     model: loadedModel,
                     nCtx: fallbackContext,
@@ -276,7 +281,14 @@ public actor LlamaEngine {
             throw LlamaEngineError.noMessages
         }
 
-        let nCtx = context.contextLength
+        var options = options
+        let isByteChat = summary?.isHTByteChat == true
+        if isByteChat {
+            options.temperature = 0
+            options.repeatPenalty = 1
+            options.maxTokens = 23
+        }
+        let nCtx = isByteChat ? min(128, context.contextLength) : context.contextLength
         let reserve = min(max(64, options.maxTokens), max(64, nCtx / 2))
         let maxPromptTokens = max(256, nCtx - reserve)
 
@@ -384,6 +396,18 @@ public actor LlamaEngine {
         maxPromptTokens: Int,
         enableThinking: Bool
     ) throws -> [LLMToken] {
+        if summary?.isHTByteChat == true {
+            guard let last = messages.last(where: { $0.role == "user" }) else {
+                throw LlamaEngineError.noMessages
+            }
+            let text = last.content.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !text.isEmpty else { throw LlamaEngineError.noMessages }
+            let limit = min(128, context.contextLength) - 25
+            guard text.utf8.count <= limit else {
+                throw LlamaEngineError.promptTooLong(tokens: text.utf8.count, limit: limit)
+            }
+            return [256] + text.utf8.map { LLMToken($0) } + [10]
+        }
         var working = messages
 
         // Keep any system prompt first; the Qwen template only honours the leading system turn.

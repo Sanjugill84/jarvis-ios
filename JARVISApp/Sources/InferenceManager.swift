@@ -371,7 +371,8 @@ final class InferenceManager: ObservableObject {
             systemText = InferenceSettings.defaultSystemPrompt
         }
 
-        if enableToolCalling, MCPClient.shared.isConnected, !MCPClient.shared.availableTools.isEmpty {
+        let byteChat = runtimeInfo?.isHTByteChat == true
+        if !byteChat, enableToolCalling, MCPClient.shared.isConnected, !MCPClient.shared.availableTools.isEmpty {
             let toolPrompt = ToolCallManager.toolCallingSystemPrompt(
                 availableTools: MCPClient.shared.availableTools,
                 nativeQwenFormat: runtimeInfo?.isQwen35 == true
@@ -396,7 +397,7 @@ final class InferenceManager: ObservableObject {
                 continuation.yield(.delta(remainder))
             }
 
-            guard !calls.isEmpty else {
+            guard !byteChat, !calls.isEmpty else {
                 break
             }
             if round == maxRounds - 1 {
